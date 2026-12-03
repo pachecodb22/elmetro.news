@@ -4,7 +4,10 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>El Metropolitano — Periodismo, Análisis y Actualidad</title>
+  <!-- Favicon con el emblema del León Metropolitano -->
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='16' fill='%230F172A'/%3E%3Cpath d='M22 30 L36 18 L50 34 L64 18 L78 30 L74 64 L50 84 L26 64 Z' fill='none' stroke='%23FFFFFF' stroke-width='5' stroke-linejoin='round'/%3E%3Cpath d='M32 34 L50 52 L68 34 M36 52 L50 66 L64 52' fill='none' stroke='%231D4ED8' stroke-width='5' stroke-linecap='round'/%3E%3C/svg%3E" />
   <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Merriweather:ital,wght@0,400;0,700;0,900;1,400;1,700&display=swap" rel="stylesheet">
@@ -38,13 +41,16 @@
     <div class="max-w-7xl mx-auto flex flex-wrap justify-between items-center gap-2">
       <div class="flex items-center space-x-3">
         <span id="fecha-actual" class="capitalize text-slate-300 font-medium"></span>
-        <span class="text-slate-600">|</span>
-        <span class="uppercase tracking-wider font-semibold text-amber-200">Edición Digital</span>
+        <span class="text-slate-600 hidden sm:inline">|</span>
+        <span class="uppercase tracking-wider font-semibold text-amber-200 hidden sm:inline">Edición Digital</span>
       </div>
-      <div class="flex items-center space-x-4">
+      <div class="flex items-center space-x-3 sm:space-x-4">
+        <button id="btn-descargar-pdf" onclick="generarEdicionPDF()" class="bg-rey hover:bg-blue-600 text-white font-bold px-3 py-1 rounded text-[11px] tracking-wide transition flex items-center gap-1.5 shadow-sm">
+          <span>📥 Descarga El Periódico aquí</span>
+        </button>
         <a href="#podcast-section" class="hover:text-amber-200 transition flex items-center gap-1.5 font-medium">
           <span class="w-2 h-2 rounded-full bg-rey inline-block animate-pulse"></span>
-          Escuchar Podcast
+          <span class="hidden sm:inline">Escuchar</span> Podcast
         </a>
       </div>
     </div>
@@ -58,7 +64,15 @@
         <p>Diarismo, reportería de profundidad y análisis independiente.</p>
       </div>
       <div class="text-center">
-        <a href="#" onclick="filtrarSeccion('Todas')" class="inline-block group">
+        <a href="#" onclick="filtrarSeccion('Todas'); return false;" class="inline-flex flex-col items-center group">
+          <!-- Emblema León Metropolitano -->
+          <div class="w-11 h-11 mb-2 bg-marino rounded-lg flex items-center justify-center shadow-sm group-hover:bg-rey transition">
+            <svg viewBox="0 0 100 100" class="w-7 h-7" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <path d="M20 28 L35 16 L50 33 L65 16 L80 28 L75 65 L50 86 L25 65 Z" stroke="#FFFFFF" stroke-width="5.5" stroke-linejoin="round"/>
+              <path d="M29 33 L50 53 L71 33" stroke="#FFFFFF" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round"/>
+              <path d="M35 50 L50 65 L65 50 M42 68 L50 76 L58 68" stroke="#93C5FD" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+          </div>
           <h1 class="font-serif font-black text-4xl sm:text-5xl md:text-6xl tracking-tight text-tinta group-hover:text-marino transition">
             EL METROPOLITANO
           </h1>
@@ -77,10 +91,10 @@
       </div>
     </div>
 
-    <!-- NAVEGACIÓN -->
+    <!-- NAVEGACIÓN + BUSCADOR -->
     <nav class="border-y-2 border-marino bg-white sticky top-0 z-30">
-      <div class="max-w-7xl mx-auto flex items-center justify-between overflow-x-auto py-2.5 px-2">
-        <ul id="nav-secciones" class="flex items-center space-x-1 sm:space-x-2 md:space-x-6 mx-auto text-sm font-bold tracking-tight whitespace-nowrap">
+      <div class="max-w-7xl mx-auto flex flex-col md:flex-row items-center justify-between gap-2 py-2 px-2">
+        <ul id="nav-secciones" class="flex items-center space-x-1 sm:space-x-2 md:space-x-4 overflow-x-auto w-full md:w-auto text-sm font-bold tracking-tight whitespace-nowrap pb-1 md:pb-0">
           <li><button onclick="filtrarSeccion('Todas')" data-sec="Todas" class="nav-btn px-2.5 py-1 rounded text-white bg-rey transition">Portada</button></li>
           <li><button onclick="filtrarSeccion('Venezuela')" data-sec="Venezuela" class="nav-btn px-2.5 py-1 rounded text-tinta hover:text-rey transition">Venezuela</button></li>
           <li><button onclick="filtrarSeccion('Internacional')" data-sec="Internacional" class="nav-btn px-2.5 py-1 rounded text-tinta hover:text-rey transition">Internacional</button></li>
@@ -90,6 +104,21 @@
           <li><button onclick="filtrarSeccion('Especiales')" data-sec="Especiales" class="nav-btn px-2.5 py-1 rounded text-tinta hover:text-rey transition">Especiales</button></li>
           <li><button onclick="filtrarSeccion('Podcast')" data-sec="Podcast" class="nav-btn px-2.5 py-1 rounded text-tinta hover:text-rey transition">Podcast</button></li>
         </ul>
+
+        <!-- CAJA DE BÚSQUEDA -->
+        <div class="relative w-full md:w-64 shrink-0">
+          <input
+            type="search"
+            id="input-buscador"
+            oninput="buscarNoticias(this.value)"
+            placeholder="Buscar noticias, temas o autor..."
+            class="w-full pl-8 pr-7 py-1 text-xs border border-slate-300 rounded focus:outline-none focus:border-rey bg-slate-50 focus:bg-white transition"
+          />
+          <svg class="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-4.35-4.35m0 0A7.5 7.5 0 103.5 10.5a7.5 7.5 0 0013.15 6.15z"/>
+          </svg>
+          <button id="btn-limpiar-busqueda" onclick="limpiarBusqueda()" class="hidden absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-tinta text-xs font-bold">✕</button>
+        </div>
       </div>
     </nav>
 
@@ -102,10 +131,14 @@
 
   <!-- CONTENIDO PRINCIPAL -->
   <main class="max-w-7xl mx-auto px-4 py-4">
+    <!-- VISTA DE SECCIÓN O RESULTADOS DE BÚSQUEDA -->
     <section id="vista-seccion" class="hidden mb-12">
-      <div class="flex items-center justify-between border-b-2 border-rey pb-2 mb-6">
-        <h2 id="titulo-seccion-activa" class="font-serif font-black text-3xl text-marino">Sección</h2>
-        <button onclick="filtrarSeccion('Todas')" class="text-xs font-bold uppercase tracking-wider text-rey hover:underline">← Volver a Portada</button>
+      <div class="flex flex-wrap items-center justify-between gap-2 border-b-2 border-rey pb-2 mb-6">
+        <div>
+          <h2 id="titulo-seccion-activa" class="font-serif font-black text-2xl sm:text-3xl text-marino">Sección</h2>
+          <p id="subtitulo-seccion-activa" class="text-xs text-slate-500 mt-0.5 hidden"></p>
+        </div>
+        <button onclick="limpiarBusqueda(); filtrarSeccion('Todas');" class="text-xs font-bold uppercase tracking-wider text-rey hover:underline">← Volver a Portada</button>
       </div>
       <div id="grid-seccion-filtrada" class="grid grid-cols-1 md:grid-cols-3 gap-8"></div>
     </section>
@@ -130,11 +163,11 @@
           </div>
 
           <div class="mt-8 bg-marino text-white p-5 border-t-4 border-rey">
-            <span class="text-[11px] font-bold uppercase tracking-widest text-amber-200">Reportaje de Fondo</span>
-            <h4 class="font-serif font-bold text-lg mt-1 leading-snug">Investigaciones y crónicas en profundidad</h4>
-            <p class="text-xs text-slate-300 mt-2 leading-relaxed">Explora nuestra selección de trabajos especiales y entrevistas exclusivas.</p>
-            <button onclick="filtrarSeccion('Especiales')" class="mt-4 inline-block text-xs font-bold uppercase tracking-wider text-white border-b border-rey pb-0.5 hover:text-amber-200 transition">
-              Ver especiales →
+            <span class="text-[11px] font-bold uppercase tracking-widest text-amber-200">Edición Impresa Digital</span>
+            <h4 class="font-serif font-bold text-lg mt-1 leading-snug">Edición diaria en PDF</h4>
+            <p class="text-xs text-slate-300 mt-2 leading-relaxed">Llévate un resumen maquetado con la portada, las noticias más recientes y las columnas de opinión para leer sin conexión.</p>
+            <button onclick="generarEdicionPDF()" class="mt-4 inline-block text-xs font-bold uppercase tracking-wider text-white border-b border-rey pb-0.5 hover:text-amber-200 transition">
+              Descarga El Periódico aquí →
             </button>
           </div>
         </aside>
@@ -220,6 +253,7 @@
           <li><button onclick="filtrarSeccion('Opinión')" class="hover:text-white">Opinión</button></li>
           <li><button onclick="filtrarSeccion('Especiales')" class="hover:text-white">Especiales y Entrevistas</button></li>
           <li><button onclick="filtrarSeccion('Podcast')" class="hover:text-white">Podcast</button></li>
+          <li><button onclick="generarEdicionPDF()" class="hover:text-amber-200 font-semibold">Descarga El Periódico aquí</button></li>
         </ul>
       </div>
     </div>
@@ -257,6 +291,14 @@
     const supabaseClient = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
     let ARTICULOS_GLOBALES = [];
 
+    function normalizarTexto(txt) {
+      return (txt || "")
+        .toString()
+        .toLowerCase()
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "");
+    }
+
     async function cargarNoticiasDesdeSupabase() {
       try {
         const { data, error } = await supabaseClient
@@ -282,6 +324,76 @@
       } catch (err) {
         console.error("Error conectando con Supabase:", err.message);
       }
+    }
+
+    function renderizarTarjetasGrid(listaArticulos, contenedor) {
+      contenedor.innerHTML = listaArticulos.map(art => `
+        <article class="border border-slate-200 p-5 hover:border-rey transition group flex flex-col justify-between bg-white">
+          <div onclick="abrirArticulo(${art.id})" class="cursor-pointer">
+            ${art.imagen ? `<img src="${art.imagen}" class="w-full h-44 object-cover mb-4" />` : ''}
+            <span class="text-xs font-bold uppercase tracking-wider text-rey">${art.seccion} ${art.antetitulo ? '· ' + art.antetitulo : ''}</span>
+            <h3 class="font-serif font-bold text-xl text-tinta mt-1 group-hover:text-rey transition">${art.titulo}</h3>
+            <p class="text-sm text-slate-600 mt-2">${art.bajada}</p>
+          </div>
+          <div>
+            ${art.audio_url ? `<audio controls class="w-full mt-4 h-9"><source src="${art.audio_url}"></audio>` : ''}
+            <span class="text-xs text-slate-400 mt-4 block">${art.autor} · ${art.fecha}</span>
+          </div>
+        </article>`).join("");
+    }
+
+    function buscarNoticias(termino) {
+      const q = normalizarTexto(termino).trim();
+      const btnLimpiar = document.getElementById("btn-limpiar-busqueda");
+      const vistaPortada = document.getElementById("vista-portada");
+      const vistaSeccion = document.getElementById("vista-seccion");
+      const subtitulo = document.getElementById("subtitulo-seccion-activa");
+
+      if (!q) {
+        btnLimpiar.classList.add("hidden");
+        subtitulo.classList.add("hidden");
+        filtrarSeccion("Todas");
+        return;
+      }
+
+      btnLimpiar.classList.remove("hidden");
+      document.querySelectorAll(".nav-btn").forEach(btn => {
+        btn.classList.remove("bg-rey", "text-white");
+        btn.classList.add("text-tinta");
+      });
+
+      vistaPortada.classList.add("hidden");
+      vistaSeccion.classList.remove("hidden");
+
+      const resultados = ARTICULOS_GLOBALES.filter(art => {
+        const bloque = normalizarTexto([
+          art.titulo,
+          art.antetitulo,
+          art.bajada,
+          art.seccion,
+          art.autor,
+          (art.cuerpo || []).join(" ")
+        ].join(" "));
+        return bloque.includes(q);
+      });
+
+      document.getElementById("titulo-seccion-activa").textContent = `Resultados para “${termino.trim()}”`;
+      subtitulo.textContent = `${resultados.length} ${resultados.length === 1 ? 'publicación encontrada' : 'publicaciones encontradas'}`;
+      subtitulo.classList.remove("hidden");
+
+      const grid = document.getElementById("grid-seccion-filtrada");
+      if (resultados.length === 0) {
+        grid.innerHTML = `<p class="text-slate-500 col-span-3 py-8">No se encontraron noticias que coincidan con <strong>“${termino}”</strong>. Prueba con otra palabra clave o sección.</p>`;
+      } else {
+        renderizarTarjetasGrid(resultados, grid);
+      }
+    }
+
+    function limpiarBusqueda() {
+      const input = document.getElementById("input-buscador");
+      if (input) input.value = "";
+      document.getElementById("btn-limpiar-busqueda").classList.add("hidden");
+      document.getElementById("subtitulo-seccion-activa").classList.add("hidden");
     }
 
     function renderizarPortada() {
@@ -336,7 +448,6 @@
           <p class="text-xs text-slate-600 mt-3 pt-2 border-t border-slate-200/70">${op.bajada}</p>
         </article>`).join("");
 
-      // Caja destacada de Podcast en portada con reproductor del último episodio
       const ultimoPodcast = lista.find(a => a.seccion === "Podcast" || a.audio_url);
       if (ultimoPodcast) {
         document.getElementById("caja-podcast-portada").innerHTML = `
@@ -375,6 +486,7 @@
     }
 
     function filtrarSeccion(seccion) {
+      limpiarBusqueda();
       document.querySelectorAll(".nav-btn").forEach(btn => {
         if (btn.dataset.sec === seccion) {
           btn.classList.add("bg-rey", "text-white"); btn.classList.remove("text-tinta");
@@ -400,19 +512,7 @@
       if (filtrados.length === 0) {
         grid.innerHTML = `<p class="text-slate-500 col-span-3 py-8">Aún no hay publicaciones cargadas en <strong>${seccion}</strong>. Publica la primera desde tu Suite Editorial.</p>`;
       } else {
-        grid.innerHTML = filtrados.map(art => `
-          <article class="border border-slate-200 p-5 hover:border-rey transition group flex flex-col justify-between">
-            <div onclick="abrirArticulo(${art.id})" class="cursor-pointer">
-              ${art.imagen ? `<img src="${art.imagen}" class="w-full h-44 object-cover mb-4" />` : ''}
-              <span class="text-xs font-bold uppercase tracking-wider text-rey">${art.antetitulo || art.seccion}</span>
-              <h3 class="font-serif font-bold text-xl text-tinta mt-1 group-hover:text-rey transition">${art.titulo}</h3>
-              <p class="text-sm text-slate-600 mt-2">${art.bajada}</p>
-            </div>
-            <div>
-              ${art.audio_url ? `<audio controls class="w-full mt-4 h-9"><source src="${art.audio_url}"></audio>` : ''}
-              <span class="text-xs text-slate-400 mt-4 block">${art.autor}</span>
-            </div>
-          </article>`).join("");
+        renderizarTarjetasGrid(filtrados, grid);
       }
       window.scrollTo({ top: 0, behavior: "smooth" });
     }
@@ -468,6 +568,185 @@
       document.getElementById("modal-video-container").innerHTML = "";
       const modal = document.getElementById("modal-articulo");
       modal.classList.add("hidden"); modal.classList.remove("flex");
+    }
+
+    // ========================================================
+    // GENERADOR DE EDICIÓN DIGITAL DIARIA EN PDF (CLIENT-SIDE)
+    // ========================================================
+    function generarEdicionPDF() {
+      if (!ARTICULOS_GLOBALES.length) {
+        alert("Aún se están cargando las noticias de la edición. Intenta en unos segundos.");
+        return;
+      }
+
+      const { jsPDF } = window.jspdf;
+      const doc = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
+      const pageW = 210;
+      const pageH = 297;
+      const margin = 15;
+      const contentW = pageW - margin * 2;
+      let y = 16;
+
+      const fechaTexto = new Date().toLocaleDateString("es-ES", {
+        weekday: "long", year: "numeric", month: "long", day: "numeric"
+      }).toUpperCase();
+
+      function verificarSalto(alturaNecesaria) {
+        if (y + alturaNecesaria > pageH - 18) {
+          doc.addPage();
+          y = 18;
+          doc.setFont("times", "bold");
+          doc.setFontSize(9);
+          doc.setTextColor(15, 23, 42);
+          doc.text("EL METROPOLITANO · EDICIÓN DIGITAL", margin, 11);
+          doc.setFont("helvetica", "normal");
+          doc.setTextColor(100, 116, 139);
+          doc.text(fechaTexto, pageW - margin, 11, { align: "right" });
+          doc.setDrawColor(203, 213, 225);
+          doc.setLineWidth(0.3);
+          doc.line(margin, 13, pageW - margin, 13);
+        }
+      }
+
+      // 1. CABECERA DE PERIÓDICO (ESTILO PRENSA CLÁSICA)
+      doc.setFillColor(15, 23, 42);
+      doc.rect(margin, y, contentW, 24, "F");
+
+      doc.setTextColor(255, 255, 255);
+      doc.setFont("times", "bold");
+      doc.setFontSize(22);
+      doc.text("EL METROPOLITANO", pageW / 2, y + 12, { align: "center" });
+
+      doc.setTextColor(254, 249, 195);
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(7.5);
+      doc.text("PERIODISMO EN PROFUNDIDAD  ·  EDICIÓN DIGITAL DIARIA", pageW / 2, y + 18.5, { align: "center" });
+      y += 28;
+
+      doc.setTextColor(15, 23, 42);
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(8);
+      doc.text(fechaTexto, margin, y);
+      doc.setTextColor(29, 78, 216);
+      doc.text("CARACAS · MADRID  |  elmetro-news-9rkg.vercel.app", pageW - margin, y, { align: "right" });
+      y += 2.5;
+
+      doc.setDrawColor(15, 23, 42);
+      doc.setLineWidth(0.8);
+      doc.line(margin, y, pageW - margin, y);
+      doc.setLineWidth(0.25);
+      doc.line(margin, y + 1.2, pageW - margin, y + 1.2);
+      y += 8;
+
+      // 2. NOTICIA DE APERTURA (PORTADA)
+      const principal = ARTICULOS_GLOBALES.find(a => a.tipo === "principal") || ARTICULOS_GLOBALES[0];
+      if (principal) {
+        doc.setTextColor(29, 78, 216);
+        doc.setFont("helvetica", "bold");
+        doc.setFontSize(8.5);
+        doc.text(`${principal.seccion.toUpperCase()} ${principal.antetitulo ? "· " + principal.antetitulo.toUpperCase() : ""}`, margin, y);
+        y += 6;
+
+        doc.setTextColor(17, 24, 39);
+        doc.setFont("times", "bold");
+        doc.setFontSize(18);
+        const lineasTitulo = doc.splitTextToSize(principal.titulo, contentW);
+        doc.text(lineasTitulo, margin, y);
+        y += lineasTitulo.length * 7 + 1;
+
+        doc.setTextColor(71, 85, 105);
+        doc.setFont("times", "italic");
+        doc.setFontSize(10.5);
+        const lineasBajada = doc.splitTextToSize(principal.bajada, contentW);
+        doc.text(lineasBajada, margin, y);
+        y += lineasBajada.length * 4.8 + 2;
+
+        doc.setTextColor(100, 116, 139);
+        doc.setFont("helvetica", "bold");
+        doc.setFontSize(8);
+        doc.text(`Por ${principal.autor}  ·  ${principal.fecha}`, margin, y);
+        y += 5;
+
+        doc.setTextColor(30, 41, 59);
+        doc.setFont("times", "normal");
+        doc.setFontSize(10);
+        const resumenCuerpo = (principal.cuerpo || []).slice(0, 2).join("\n\n");
+        const lineasCuerpo = doc.splitTextToSize(resumenCuerpo, contentW);
+        verificarSalto(lineasCuerpo.length * 4.6 + 6);
+        doc.text(lineasCuerpo, margin, y);
+        y += lineasCuerpo.length * 4.6 + 6;
+
+        doc.setDrawColor(203, 213, 225);
+        doc.setLineWidth(0.4);
+        doc.line(margin, y, pageW - margin, y);
+        y += 7;
+      }
+
+      // 3. RESTO DE NOTICIAS DEL DÍA (HASTA 8 ARTÍCULOS)
+      const restantes = ARTICULOS_GLOBALES.filter(a => a.id !== principal.id).slice(0, 8);
+      if (restantes.length > 0) {
+        doc.setFillColor(29, 78, 216);
+        doc.rect(margin, y - 3.5, 3, 4.5, "F");
+        doc.setTextColor(15, 23, 42);
+        doc.setFont("helvetica", "bold");
+        doc.setFontSize(10);
+        doc.text("ACTUALIDAD Y ANÁLISIS DE LA JORNADA", margin + 5, y);
+        y += 6;
+
+        restantes.forEach(art => {
+          const lineasTit = doc.splitTextToSize(art.titulo, contentW);
+          const lineasBaj = doc.splitTextToSize(art.bajada, contentW);
+          const bloqueAlto = 6 + lineasTit.length * 5.2 + lineasBaj.length * 4.3 + 8;
+          verificarSalto(bloqueAlto);
+
+          const esOpinion = art.tipo === "opinion" || art.seccion === "Opinión";
+          if (esOpinion) {
+            doc.setFillColor(254, 249, 195);
+            doc.rect(margin - 1, y - 3.5, contentW + 2, bloqueAlto - 2, "F");
+          }
+
+          doc.setTextColor(29, 78, 216);
+          doc.setFont("helvetica", "bold");
+          doc.setFontSize(7.5);
+          doc.text(`${art.seccion.toUpperCase()}  ·  ${art.autor.toUpperCase()}`, margin + 1, y);
+          y += 4.5;
+
+          doc.setTextColor(17, 24, 39);
+          doc.setFont("times", esOpinion ? "bolditalic" : "bold");
+          doc.setFontSize(12);
+          doc.text(lineasTit, margin + 1, y);
+          y += lineasTit.length * 5 + 1;
+
+          doc.setTextColor(51, 65, 85);
+          doc.setFont("helvetica", "normal");
+          doc.setFontSize(9);
+          doc.text(lineasBaj, margin + 1, y);
+          y += lineasBaj.length * 4.2 + 4;
+
+          doc.setDrawColor(226, 232, 240);
+          doc.setLineWidth(0.25);
+          doc.line(margin, y, pageW - margin, y);
+          y += 5;
+        });
+      }
+
+      // Pie de edición
+      const totalPaginas = doc.internal.getNumberOfPages();
+      for (let i = 1; i <= totalPaginas; i++) {
+        doc.setPage(i);
+        doc.setFont("helvetica", "normal");
+        doc.setFontSize(7.5);
+        doc.setTextColor(148, 163, 184);
+        doc.text(
+          `El Metropolitano · Edición Digital · Página ${i} de ${totalPaginas}`,
+          pageW / 2,
+          pageH - 9,
+          { align: "center" }
+        );
+      }
+
+      const fechaArchivo = new Date().toISOString().slice(0, 10);
+      doc.save(`El_Metropolitano_Edicion_${fechaArchivo}.pdf`);
     }
 
     const opcionesFecha = { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' };
