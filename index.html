@@ -151,7 +151,7 @@
             <div id="grid-opinion" class="grid grid-cols-1 md:grid-cols-3 gap-6"></div>
           </div>
 
-          <div class="lg:col-span-4 bg-white border border-marino/20 p-5 shadow-sm">
+          <div id="caja-podcast-portada" class="lg:col-span-4 bg-white border border-marino/20 p-5 shadow-sm">
             <span class="bg-rey text-white text-[10px] font-bold uppercase tracking-widest px-2 py-0.5">Podcast · El Metropolitano</span>
             <h4 class="font-serif font-bold text-lg text-marino leading-snug mt-3">Análisis sonoro y entrevistas</h4>
             <p class="text-xs text-slate-600 mt-2 leading-relaxed">Escucha los episodios más recientes de nuestra redacción.</p>
@@ -238,6 +238,7 @@
         <span id="modal-fecha"></span>
         <span id="modal-fuente" class="ml-auto bg-slate-100 px-2 py-0.5 rounded text-slate-600"></span>
       </div>
+      <div id="modal-audio-container" class="w-full mb-6 hidden bg-slate-50 border border-slate-200 p-4 rounded"></div>
       <img id="modal-imagen" src="" alt="" class="w-full h-64 sm:h-80 object-cover mb-6 hidden" />
       <div id="modal-video-container" class="w-full mb-6 hidden"></div>
       <div id="modal-cuerpo" class="font-serif text-base sm:text-lg text-tinta leading-relaxed space-y-4"></div>
@@ -248,7 +249,7 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script>
     // ========================================================
-    // PEGA AQUÍ ÚNICAMENTE TU ANON PUBLIC KEY (ENTRE COMILLAS)
+    // PEGA AQUÍ ÚNICAMENTE TU ANON PUBLIC KEY EN UNA SOLA LÍNEA
     // ========================================================
     const SUPABASE_URL = "https://ozebjrugyqamizxkhxzy.supabase.co";
     const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im96ZWJqcnVneXFhbWl6eGtoeHp5Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYzMDc2MjYsImV4cCI6MjExMTg4MzYyNn0.M-1PKRKW_qAOs0t5AT3bN8uSdNCxLpX7qVNyq6FLnq4";
@@ -269,11 +270,12 @@
         if (data && data.length > 0) {
           ARTICULOS_GLOBALES = data.map(item => ({
             ...item,
+            seccion: item.seccion || "Actualidad",
             imagen: item.imagen_url,
             rol: item.rol_autor,
             hora: new Date(item.created_at).toLocaleTimeString("es-VE", { hour: "2-digit", minute: "2-digit" }),
             fecha: new Date(item.created_at).toLocaleDateString("es-ES", { day: "numeric", month: "short", year: "numeric" }),
-            cuerpo: item.cuerpo ? item.cuerpo.split("\n").filter(p => p.trim() !== "") : [item.bajada]
+            cuerpo: item.cuerpo ? item.cuerpo.split("\n").filter(p => p.trim() !== "") : [item.bajada || ""]
           }));
           renderizarPortada();
         }
@@ -334,6 +336,19 @@
           <p class="text-xs text-slate-600 mt-3 pt-2 border-t border-slate-200/70">${op.bajada}</p>
         </article>`).join("");
 
+      // Caja destacada de Podcast en portada con reproductor del último episodio
+      const ultimoPodcast = lista.find(a => a.seccion === "Podcast" || a.audio_url);
+      if (ultimoPodcast) {
+        document.getElementById("caja-podcast-portada").innerHTML = `
+          <span class="bg-rey text-white text-[10px] font-bold uppercase tracking-widest px-2 py-0.5">Podcast · El Metropolitano</span>
+          <h4 onclick="abrirArticulo(${ultimoPodcast.id})" class="font-serif font-bold text-lg text-marino leading-snug mt-3 cursor-pointer hover:text-rey transition">${ultimoPodcast.titulo}</h4>
+          <p class="text-xs text-slate-600 mt-1.5 line-clamp-2">${ultimoPodcast.bajada}</p>
+          ${ultimoPodcast.audio_url ? `<audio controls class="w-full mt-3 h-9"><source src="${ultimoPodcast.audio_url}"></audio>` : ''}
+          <button onclick="filtrarSeccion('Podcast')" class="mt-4 w-full bg-rey hover:bg-marino text-white text-xs font-bold uppercase tracking-wider py-2.5 transition">
+            Ver todos los episodios →
+          </button>`;
+      }
+
       const especiales = lista.filter(a => a.tipo === "especial" || a.seccion === "Especiales").slice(0, 3);
       document.getElementById("grid-especiales").innerHTML = especiales.map(esp => `
         <article onclick="abrirArticulo(${esp.id})" class="group cursor-pointer border border-slate-200 hover:border-rey transition flex flex-col justify-between">
@@ -386,12 +401,17 @@
         grid.innerHTML = `<p class="text-slate-500 col-span-3 py-8">Aún no hay publicaciones cargadas en <strong>${seccion}</strong>. Publica la primera desde tu Suite Editorial.</p>`;
       } else {
         grid.innerHTML = filtrados.map(art => `
-          <article onclick="abrirArticulo(${art.id})" class="border border-slate-200 p-5 hover:border-rey cursor-pointer transition group">
-            ${art.imagen ? `<img src="${art.imagen}" class="w-full h-44 object-cover mb-4" />` : ''}
-            <span class="text-xs font-bold uppercase tracking-wider text-rey">${art.antetitulo || art.seccion}</span>
-            <h3 class="font-serif font-bold text-xl text-tinta mt-1 group-hover:text-rey transition">${art.titulo}</h3>
-            <p class="text-sm text-slate-600 mt-2">${art.bajada}</p>
-            <span class="text-xs text-slate-400 mt-4 block">${art.autor}</span>
+          <article class="border border-slate-200 p-5 hover:border-rey transition group flex flex-col justify-between">
+            <div onclick="abrirArticulo(${art.id})" class="cursor-pointer">
+              ${art.imagen ? `<img src="${art.imagen}" class="w-full h-44 object-cover mb-4" />` : ''}
+              <span class="text-xs font-bold uppercase tracking-wider text-rey">${art.antetitulo || art.seccion}</span>
+              <h3 class="font-serif font-bold text-xl text-tinta mt-1 group-hover:text-rey transition">${art.titulo}</h3>
+              <p class="text-sm text-slate-600 mt-2">${art.bajada}</p>
+            </div>
+            <div>
+              ${art.audio_url ? `<audio controls class="w-full mt-4 h-9"><source src="${art.audio_url}"></audio>` : ''}
+              <span class="text-xs text-slate-400 mt-4 block">${art.autor}</span>
+            </div>
           </article>`).join("");
       }
       window.scrollTo({ top: 0, behavior: "smooth" });
@@ -406,6 +426,17 @@
       document.getElementById("modal-autor").textContent = `Por ${art.autor}`;
       document.getElementById("modal-fecha").textContent = art.fecha || "Hoy";
       document.getElementById("modal-fuente").textContent = art.fuente || "El Metropolitano";
+
+      const audContainer = document.getElementById("modal-audio-container");
+      if (art.audio_url) {
+        audContainer.innerHTML = `
+          <span class="text-[11px] font-bold uppercase tracking-wider text-rey block mb-2">🎧 Escuchar Episodio</span>
+          <audio controls class="w-full"><source src="${art.audio_url}"></audio>`;
+        audContainer.classList.remove("hidden");
+      } else {
+        audContainer.innerHTML = "";
+        audContainer.classList.add("hidden");
+      }
 
       const imgEl = document.getElementById("modal-imagen");
       if (art.imagen) { imgEl.src = art.imagen; imgEl.classList.remove("hidden"); }
@@ -433,6 +464,7 @@
     }
 
     function cerrarModal() {
+      document.getElementById("modal-audio-container").innerHTML = "";
       document.getElementById("modal-video-container").innerHTML = "";
       const modal = document.getElementById("modal-articulo");
       modal.classList.add("hidden"); modal.classList.remove("flex");
