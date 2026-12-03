@@ -63,8 +63,8 @@ def subir_a_storage(archivo, carpeta: str) -> str:
     )
     return supabase.storage.from_("multimedia").get_public_url(ruta)
 
-def render_barra_formato(indice_textarea: int = 1):
-    """Dibuja una barra interactiva que aplica formato al texto seleccionado en el textarea indicado."""
+def render_barra_formato(indice_textarea: int = 2):
+    """Barra interactiva con Negrita, Cursiva, Subrayado, Cita, Subtítulo, Enlace e Imagen intercalada."""
     components.html(f"""
     <div style="display:flex; flex-wrap:wrap; gap:6px; align-items:center; background:#F8FAFC; border:1px solid #CBD5E1; border-radius:6px; padding:6px 10px; font-family:Inter, sans-serif;">
         <span style="font-size:11px; font-weight:700; color:#475569; text-transform:uppercase; letter-spacing:0.05em; margin-right:4px;">Formato:</span>
@@ -76,9 +76,14 @@ def render_barra_formato(indice_textarea: int = 1):
             style="background:white; border:1px solid #94A3B8; border-radius:4px; padding:4px 10px; text-decoration:underline; font-weight:700; font-size:13px; color:#0F172A; cursor:pointer;">U</button>
         <span style="color:#CBD5E1;">|</span>
         <button type="button" onclick="aplicarLinea('> ','Escribe aquí la cita textual o declaración destacada...')" title="Cita destacada"
-            style="background:white; border:1px solid #1D4ED8; border-radius:4px; padding:4px 10px; font-weight:600; font-size:12px; color:#1D4ED8; cursor:pointer;">❝ Cita destacada</button>
+            style="background:white; border:1px solid #1D4ED8; border-radius:4px; padding:4px 10px; font-weight:600; font-size:12px; color:#1D4ED8; cursor:pointer;">❝ Cita</button>
         <button type="button" onclick="aplicarLinea('## ','Intertítulo o texto grande')" title="Intertítulo / Texto grande"
-            style="background:white; border:1px solid #0F172A; border-radius:4px; padding:4px 10px; font-weight:700; font-size:12px; color:#0F172A; cursor:pointer;">H Texto grande / Subtítulo</button>
+            style="background:white; border:1px solid #0F172A; border-radius:4px; padding:4px 10px; font-weight:700; font-size:12px; color:#0F172A; cursor:pointer;">H Subtítulo</button>
+        <span style="color:#CBD5E1;">|</span>
+        <button type="button" onclick="insertarEnlace()" title="Insertar hipervínculo"
+            style="background:white; border:1px solid #1D4ED8; border-radius:4px; padding:4px 10px; font-weight:600; font-size:12px; color:#1D4ED8; cursor:pointer;">🔗 Enlace</button>
+        <button type="button" onclick="insertarImagen()" title="Insertar imagen intercalada"
+            style="background:white; border:1px solid #0F172A; border-radius:4px; padding:4px 10px; font-weight:600; font-size:12px; color:#0F172A; cursor:pointer;">🖼️ Imagen</button>
     </div>
     <script>
     function obtenerTextarea() {{
@@ -116,8 +121,37 @@ def render_barra_formato(indice_textarea: int = 1):
         const nuevo = val.substring(0, start) + reemplazo + val.substring(end);
         sincronizarReact(ta, nuevo, start + reemplazo.length);
     }}
+    function insertarEnlace() {{
+        const ta = obtenerTextarea();
+        if (!ta) return;
+        const start = ta.selectionStart;
+        const end = ta.selectionEnd;
+        const val = ta.value;
+        const textoSel = val.substring(start, end) || window.prompt("Texto visible del enlace:", "leer informe completo");
+        if (!textoSel) return;
+        const url = window.prompt("Pega la dirección web (URL):", "https://");
+        if (!url) return;
+        const reemplazo = "[" + textoSel + "](" + url.trim() + ")";
+        const nuevo = val.substring(0, start) + reemplazo + val.substring(end);
+        sincronizarReact(ta, nuevo, start + reemplazo.length);
+    }}
+    function insertarImagen() {{
+        const ta = obtenerTextarea();
+        if (!ta) return;
+        const url = window.prompt("Pega la URL de la imagen (puedes subirla en el panel de abajo para obtener su URL):", "https://");
+        if (!url) return;
+        const pie = window.prompt("Pie de foto o crédito (opcional):", "Foto: Archivo El Metropolitano") || "";
+        const start = ta.selectionStart;
+        const end = ta.selectionEnd;
+        const val = ta.value;
+        const saltoAntes = (start > 0 && val[start - 1] !== '\\n') ? '\\n\\n' : '';
+        const saltoDespues = (end < val.length && val[end] !== '\\n') ? '\\n\\n' : '';
+        const reemplazo = saltoAntes + "![" + pie.trim() + "](" + url.trim() + ")" + saltoDespues;
+        const nuevo = val.substring(0, start) + reemplazo + val.substring(end);
+        sincronizarReact(ta, nuevo, start + reemplazo.length);
+    }}
     </script>
-    """, height=46)
+    """, height=48)
 
 SECCIONES = ["Venezuela", "Internacional", "Deportes", "Cultura", "Opinión", "Especiales", "Podcast"]
 TIPOS_PORTADA = {
@@ -243,23 +277,37 @@ with tab_editor:
         placeholder="Resumen en 1 o 2 líneas que acompaña al titular..."
     )
 
-    # Barra de formato editorial para el cuerpo (índice 2 porque 0=material_crudo, 1=sumario, 2=cuerpo)
+    # Barra de formato editorial para el cuerpo
     render_barra_formato(indice_textarea=2)
+
+    # Cargador auxiliar para subir fotos desde el teléfono/PC y obtener la etiqueta lista
+    with st.expander("📤 Subir imagen adicional para intercalar entre párrafos", expanded=False):
+        c_sub1, c_sub2 = st.columns([2, 2])
+        with c_sub1:
+            img_extra = st.file_uploader("Selecciona imagen (.jpg, .png, .webp)", type=["jpg", "jpeg", "png", "webp"], key="up_img_inline")
+        with c_sub2:
+            pie_extra = st.text_input("Pie de foto", placeholder="Ej: Vista del viaducto en Caracas. Foto: Archivo", key="pie_img_inline")
+        if img_extra is not None and st.button("⬆️ Generar etiqueta de imagen intercalada"):
+            with st.spinner("Subiendo imagen..."):
+                url_extra = subir_a_storage(img_extra, "imagenes")
+                etiqueta = f"![{pie_extra.strip()}]({url_extra})"
+                st.success("Copia esta línea y pégala entre los párrafos del cuerpo:")
+                st.code(etiqueta, language="markdown")
 
     cuerpo_final = st.text_area(
         "Cuerpo de la noticia / Notas del episodio *",
         key="ed_cuerpo",
         height=520,
-        placeholder="Selecciona una frase y usa los botones superiores para poner Negrita, Cursiva, Subrayado, Cita destacada o Texto grande..."
+        placeholder="Selecciona una palabra o frase y usa los botones superiores para Negrita, Cursiva, Subrayado, Cita, Subtítulo, Enlace o Imagen..."
     )
     palabras_cuerpo = len(cuerpo_final.split()) if cuerpo_final.strip() else 0
     st.caption(f"Extensión actual: **{palabras_cuerpo} palabras** · {len(cuerpo_final)} caracteres")
 
-    st.markdown("#### 🎬 Multimedia: Imagen, Audio (Podcast) y Video")
+    st.markdown("#### 🎬 Multimedia Principal: Portada, Audio (Podcast) y Video")
     c_med1, c_med2, c_med3 = st.columns(3)
 
     with c_med1:
-        st.markdown("**🖼️ Imagen / Portada**")
+        st.markdown("**🖼️ Imagen de Portada**")
         archivo_img = st.file_uploader("Subir desde dispositivo", type=["jpg", "jpeg", "png", "webp"], key="up_img")
         img_final = st.text_input("O pegar URL de imagen", key="ed_imagen", placeholder="https://...")
         if archivo_img is not None:
