@@ -3,6 +3,8 @@ from supabase import create_client, Client
 from google import genai
 from pydantic import BaseModel, Field
 import json
+import uuid
+import re
 
 st.set_page_config(page_title="Suite Editorial · El Metropolitano", page_icon="📰", layout="wide")
 
@@ -21,7 +23,7 @@ st.markdown("""
 </style>
 <div class="header-box">
     <h1>EL METROPOLITANO · Suite Editorial</h1>
-    <p>Mesa de Redacción · Publicación Directa y Asistencia Opcional con IA</p>
+    <p>Mesa de Redacción · Publicación Directa, Multimedia y Asistencia Opcional con IA</p>
 </div>
 """, unsafe_allow_html=True)
 
@@ -40,6 +42,20 @@ def init_supabase() -> Client:
 
 supabase = init_supabase()
 gemini_client = genai.Client(api_key=st.secrets["GEMINI_API_KEY"])
+
+def subir_a_storage(archivo, carpeta: str) -> str:
+    """Sube un archivo al bucket público 'multimedia' de Supabase y devuelve su URL pública."""
+    ext = archivo.name.split(".")[-1].lower()
+    nombre_limpio = re.sub(r"[^a-zA-Z0-9_-]", "", archivo.name.rsplit(".", 1)[0])[:30]
+    ruta = f"{carpeta}/{uuid.uuid4().hex[:8]}_{nombre_limpio}.{ext}"
+    datos = archivo.getvalue()
+    content_type = archivo.type or "application/octet-stream"
+    supabase.storage.from_("multimedia").upload(
+        path=ruta,
+        file=datos,
+        file_options={"content-type": content_type}
+    )
+    return supabase.storage.from_("multimedia").get_public_url(ruta)
 
 SECCIONES = ["Venezuela", "Internacional", "Deportes", "Cultura", "Opinión", "Especiales", "Podcast"]
 TIPOS_PORTADA = {
@@ -71,7 +87,6 @@ CAMPOS_DEFECTO = {
     "ed_seccion_idx": 0
 }
 
-# Limpiar o inicializar campos ANTES de dibujar cualquier widget
 if st.session_state.get("reset_editor", False):
     for k, v in CAMPOS_DEFECTO.items():
         st.session_state[k] = v
@@ -82,7 +97,7 @@ else:
             st.session_state[k] = v
 
 if st.session_state.pop("publicado_ok", False):
-    st.toast("¡Noticia publicada en portada!", icon="✅")
+    st.toast("¡Publicación guardada en El Metropolitano!", icon="✅")
 
 tab_editor, tab_gestion = st.tabs([
     "✍️ Redactar y Publicar",
@@ -152,12 +167,12 @@ with tab_editor:
     antetitulo_final = st.text_input(
         "Antetítulo",
         key="ed_antetitulo",
-        placeholder="Ej: ANÁLISIS URBANO · EN VIVO"
+        placeholder="Ej: ANÁLISIS URBANO · EPISODIO 01"
     )
     titulo_final = st.text_input(
         "Título *",
         key="ed_titulo",
-        placeholder="Escribe aquí el titular principal de la noticia..."
+        placeholder="Escribe aquí el titular principal..."
     )
     sumario_final = st.text_area(
         "Sumario / Bajada *",
@@ -166,40 +181,45 @@ with tab_editor:
         placeholder="Resumen en 1 o 2 líneas que acompaña al titular..."
     )
     cuerpo_final = st.text_area(
-        "Cuerpo de la noticia *",
+        "Cuerpo de la noticia / Notas del episodio *",
         key="ed_cuerpo",
-        height=300,
-        placeholder="Escribe o pega aquí el desarrollo completo del artículo. Separa los párrafos con Enter..."
+        height=260,
+        placeholder="Escribe o pega aquí el desarrollo completo o las notas del episodio..."
     )
 
-    st.markdown("#### 🎬 Multimedia (Opcional)")
-    c_med1, c_med2 = st.columns(2)
+    st.markdown("#### 🎬 Multimedia: Imagen, Audio (Podcast) y Video")
+    c_med1, c_med2, c_med3 = st.columns(3)
+
     with c_med1:
-        img_final = st.text_input(
-            "🖼️ Añadir Imagen (URL)",
-            key="ed_imagen",
-            placeholder="https://ejemplo.com/foto.jpg"
-        )
-        if img_final.strip():
-            st.image(img_final.strip(), caption="Vista previa de imagen", use_container_width=True)
+        st.markdown("**🖼️ Imagen / Portada**")
+        archivo_img = st.file_uploader("Subir desde dispositivo", type=["jpg", "jpeg", "png", "webp"], key="up_img")
+        img_final = st.text_input("O pegar URL de imagen", key="ed_imagen", placeholder="https://...")
+        if archivo_img is not None:
+            st.image(archivo_img, caption="Imagen lista para subir", use_container_width=True)
+        elif img_final.strip():
+            st.image(img_final.strip(), caption="Vista previa URL", use_container_width=True)
 
     with c_med2:
-        video_final = st.text_input(
-            "🎥 Añadir Video (URL de YouTube o enlace directo .mp4)",
-            key="ed_video",
-            placeholder="https://www.youtube.com/watch?v=... o https://.../video.mp4"
-        )
+        st.markdown("**🎧 Audio (Sección Podcast)**")
+        archivo_audio = st.file_uploader("Subir episodio (.mp3, .m4a, .wav)", type=["mp3", "m4a", "wav", "ogg"], key="up_aud")
+        audio_final = st.text_input("O pegar URL directa de audio", key="ed_audio", placeholder="https://.../episodio.mp3")
+        if archivo_audio is not None:
+            st.audio(archivo_audio)
+        elif audio_final.strip():
+            st.audio(audio_final.strip())
+
+    with c_med3:
+        st.markdown("**🎥 Video (YouTube o MP4)**")
+        video_final = st.text_input("URL de YouTube o .mp4", key="ed_video", placeholder="https://www.youtube.com/watch?v=...")
         if video_final.strip():
             st.video(video_final.strip())
 
-    with st.expander("⚙️ Opciones adicionales (Fuente, Cargo para Opinión, Audio Podcast)"):
-        c_ext1, c_ext2, c_ext3 = st.columns(3)
+    with st.expander("⚙️ Opciones adicionales (Fuente y Cargo para Opinión)"):
+        c_ext1, c_ext2 = st.columns(2)
         with c_ext1:
             fuente_final = st.text_input("Etiqueta de Fuente", key="ed_fuente")
         with c_ext2:
             rol_final = st.text_input("Cargo / Rol (para Opinión)", key="ed_rol", placeholder="Ej: Columnista · El Metropolitano")
-        with c_ext3:
-            audio_final = st.text_input("🎧 URL Audio MP3 (Podcast)", key="ed_audio", placeholder="https://.../episodio.mp3")
 
     col_act1, col_act2 = st.columns([3, 1])
     with col_act1:
@@ -207,27 +227,42 @@ with tab_editor:
             if not titulo_final.strip() or not sumario_final.strip():
                 st.error("Las casillas de Título y Sumario son obligatorias para publicar.")
             else:
-                res = supabase.table("articulos").insert({
-                    "tipo": tipo_final,
-                    "seccion": sec_final,
-                    "antetitulo": antetitulo_final.strip(),
-                    "titulo": titulo_final.strip(),
-                    "bajada": sumario_final.strip(),
-                    "cuerpo": cuerpo_final.strip() if cuerpo_final.strip() else sumario_final.strip(),
-                    "autor": autor_final.strip() or "Redacción El Metropolitano",
-                    "rol_autor": rol_final.strip(),
-                    "fuente": fuente_final.strip() or "El Metropolitano",
-                    "imagen_url": img_final.strip() if img_final.strip() else None,
-                    "video_url": video_final.strip() if video_final.strip() else None,
-                    "audio_url": audio_final.strip() if audio_final.strip() else None,
-                    "publicado": True
-                }).execute()
-                if res.data:
-                    st.session_state["reset_editor"] = True
-                    st.session_state["publicado_ok"] = True
-                    st.rerun()
-                else:
-                    st.error("No se pudo guardar la publicación en Supabase.")
+                try:
+                    url_imagen_final = img_final.strip() if img_final.strip() else None
+                    url_audio_final = audio_final.strip() if audio_final.strip() else None
+
+                    if archivo_img is not None:
+                        with st.spinner("Subiendo imagen a Supabase Storage..."):
+                            url_imagen_final = subir_a_storage(archivo_img, "imagenes")
+
+                    if archivo_audio is not None:
+                        with st.spinner("Subiendo episodio de audio a Supabase Storage..."):
+                            url_audio_final = subir_a_storage(archivo_audio, "podcasts")
+
+                    res = supabase.table("articulos").insert({
+                        "tipo": tipo_final,
+                        "seccion": sec_final,
+                        "antetitulo": antetitulo_final.strip(),
+                        "titulo": titulo_final.strip(),
+                        "bajada": sumario_final.strip(),
+                        "cuerpo": cuerpo_final.strip() if cuerpo_final.strip() else sumario_final.strip(),
+                        "autor": autor_final.strip() or "Redacción El Metropolitano",
+                        "rol_autor": rol_final.strip(),
+                        "fuente": fuente_final.strip() or "El Metropolitano",
+                        "imagen_url": url_imagen_final,
+                        "video_url": video_final.strip() if video_final.strip() else None,
+                        "audio_url": url_audio_final,
+                        "publicado": True
+                    }).execute()
+
+                    if res.data:
+                        st.session_state["reset_editor"] = True
+                        st.session_state["publicado_ok"] = True
+                        st.rerun()
+                    else:
+                        st.error("No se pudo guardar la publicación en Supabase.")
+                except Exception as e:
+                    st.error(f"Error al subir archivos o publicar: {e}")
 
     with col_act2:
         if st.button("🧹 Limpiar casillas", use_container_width=True):
@@ -262,10 +297,12 @@ with tab_gestion:
             e_bajada = st.text_area("Sumario / Bajada", value=art_sel["bajada"], height=80)
             e_cuerpo = st.text_area("Cuerpo", value=art_sel["cuerpo"], height=220)
 
-            e_m1, e_m2 = st.columns(2)
+            e_m1, e_m2, e_m3 = st.columns(3)
             with e_m1:
                 e_img = st.text_input("URL Imagen", value=art_sel.get("imagen_url") or "")
             with e_m2:
+                e_aud = st.text_input("URL Audio Podcast", value=art_sel.get("audio_url") or "")
+            with e_m3:
                 e_vid = st.text_input("URL Video", value=art_sel.get("video_url") or "")
 
             e_pub = st.checkbox("Visible al público", value=art_sel["publicado"])
@@ -286,6 +323,7 @@ with tab_gestion:
                     "bajada": e_bajada,
                     "cuerpo": e_cuerpo,
                     "imagen_url": e_img.strip() if e_img.strip() else None,
+                    "audio_url": e_aud.strip() if e_aud.strip() else None,
                     "video_url": e_vid.strip() if e_vid.strip() else None,
                     "publicado": e_pub
                 }).eq("id", art_sel["id"]).execute()
