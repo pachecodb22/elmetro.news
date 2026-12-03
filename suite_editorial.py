@@ -57,7 +57,6 @@ class BorradorPeriodistico(BaseModel):
     cuerpo: str = Field(description="Cuerpo del artículo dividido en párrafos separados por doble salto de línea")
     seccion_sugerida: str = Field(description="Una de: Venezuela, Internacional, Deportes, Cultura, Opinión, Especiales, Podcast")
 
-# Inicializar estado de las casillas del editor
 CAMPOS_DEFECTO = {
     "ed_antetitulo": "",
     "ed_titulo": "",
@@ -71,9 +70,19 @@ CAMPOS_DEFECTO = {
     "ed_fuente": "El Metropolitano",
     "ed_seccion_idx": 0
 }
-for k, v in CAMPOS_DEFECTO.items():
-    if k not in st.session_state:
+
+# Limpiar o inicializar campos ANTES de dibujar cualquier widget
+if st.session_state.get("reset_editor", False):
+    for k, v in CAMPOS_DEFECTO.items():
         st.session_state[k] = v
+    st.session_state["reset_editor"] = False
+else:
+    for k, v in CAMPOS_DEFECTO.items():
+        if k not in st.session_state:
+            st.session_state[k] = v
+
+if st.session_state.pop("publicado_ok", False):
+    st.toast("¡Noticia publicada en portada!", icon="✅")
 
 tab_editor, tab_gestion = st.tabs([
     "✍️ Redactar y Publicar",
@@ -84,7 +93,6 @@ tab_editor, tab_gestion = st.tabs([
 # PESTAÑA 1: EDITOR UNIFICADO (IA OPCIONAL)
 # ==========================================
 with tab_editor:
-    # Bloque opcional de IA colapsable
     with st.expander("🤖 Asistente de IA con Gemini (Opcional — despliega si quieres redactar o curar desde apuntes)", expanded=False):
         col_ia1, col_ia2 = st.columns([1, 2])
         with col_ia1:
@@ -127,14 +135,12 @@ with tab_editor:
                         st.session_state["ed_fuente"] = fuente_ia
                         if borrador["seccion_sugerida"] in SECCIONES:
                             st.session_state["ed_seccion_idx"] = SECCIONES.index(borrador["seccion_sugerida"])
-                        st.success("¡Casillas rellenadas! Revisa y edita abajo antes de publicar.")
                         st.rerun()
                     except Exception as e:
                         st.error(f"Error con Gemini: {e}")
 
     st.markdown("### 📝 Casillas de Redacción")
 
-    # Metadatos de ubicación
     c_meta1, c_meta2, c_meta3 = st.columns(3)
     with c_meta1:
         sec_final = st.selectbox("Sección", SECCIONES, index=st.session_state["ed_seccion_idx"])
@@ -143,7 +149,6 @@ with tab_editor:
     with c_meta3:
         autor_final = st.text_input("Firma / Autor", key="ed_autor")
 
-    # Casillas principales de texto
     antetitulo_final = st.text_input(
         "Antetítulo",
         key="ed_antetitulo",
@@ -167,7 +172,6 @@ with tab_editor:
         placeholder="Escribe o pega aquí el desarrollo completo del artículo. Separa los párrafos con Enter..."
     )
 
-    # Casillas multimedia (Imágenes, Videos y Audio)
     st.markdown("#### 🎬 Multimedia (Opcional)")
     c_med1, c_med2 = st.columns(2)
     with c_med1:
@@ -219,17 +223,15 @@ with tab_editor:
                     "publicado": True
                 }).execute()
                 if res.data:
-                    st.success("¡Noticia publicada! Ya está visible en portada.")
-                    for k, v in CAMPOS_DEFECTO.items():
-                        st.session_state[k] = v
+                    st.session_state["reset_editor"] = True
+                    st.session_state["publicado_ok"] = True
                     st.rerun()
                 else:
                     st.error("No se pudo guardar la publicación en Supabase.")
 
     with col_act2:
         if st.button("🧹 Limpiar casillas", use_container_width=True):
-            for k, v in CAMPOS_DEFECTO.items():
-                st.session_state[k] = v
+            st.session_state["reset_editor"] = True
             st.rerun()
 
 # ==========================================
