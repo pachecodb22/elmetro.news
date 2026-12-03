@@ -1,0 +1,428 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>El Metropolitano — Periodismo, Análisis y Actualidad</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Merriweather:ital,wght@0,400;0,700;0,900;1,400;1,700&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            rey: '#1D4ED8',
+            marino: '#0F172A',
+            amarillo: '#FEF9C3',
+            tinta: '#111827',
+          },
+          fontFamily: {
+            serif: ['Merriweather', 'Georgia', 'serif'],
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    body { color: #111827; background-color: #FFFFFF; -webkit-font-smoothing: antialiased; }
+    .double-rule { border-top: 3px solid #0F172A; border-bottom: 1px solid #0F172A; height: 6px; }
+  </style>
+</head>
+<body class="font-sans bg-white text-tinta selection:bg-rey selection:text-white">
+
+  <!-- BARRA SUPERIOR INSTITUCIONAL -->
+  <div class="bg-marino text-white text-xs py-2 px-4">
+    <div class="max-w-7xl mx-auto flex flex-wrap justify-between items-center gap-2">
+      <div class="flex items-center space-x-3">
+        <span id="fecha-actual" class="capitalize text-slate-300 font-medium"></span>
+        <span class="text-slate-600">|</span>
+        <span class="uppercase tracking-wider font-semibold text-amber-200">Edición Digital</span>
+      </div>
+      <div class="flex items-center space-x-4">
+        <a href="#podcast-section" class="hover:text-amber-200 transition flex items-center gap-1.5 font-medium">
+          <span class="w-2 h-2 rounded-full bg-rey inline-block animate-pulse"></span>
+          Escuchar Podcast
+        </a>
+      </div>
+    </div>
+  </div>
+
+  <!-- CABECERA -->
+  <header class="max-w-7xl mx-auto px-4 pt-6 pb-4">
+    <div class="flex flex-col md:flex-row items-center justify-between gap-4 pb-5">
+      <div class="hidden md:block w-1/4 text-xs text-slate-600 leading-relaxed">
+        <p class="font-semibold text-marino uppercase tracking-wider">Rigor y Contexto</p>
+        <p>Diarismo, reportería de profundidad y análisis independiente.</p>
+      </div>
+      <div class="text-center">
+        <a href="#" onclick="filtrarSeccion('Todas')" class="inline-block group">
+          <h1 class="font-serif font-black text-4xl sm:text-5xl md:text-6xl tracking-tight text-tinta group-hover:text-marino transition">
+            EL METROPOLITANO
+          </h1>
+          <div class="flex items-center justify-center gap-2 mt-1.5">
+            <span class="h-[2px] w-12 bg-rey"></span>
+            <span class="text-[11px] uppercase tracking-[0.25em] text-rey font-bold">Periodismo en Profundidad</span>
+            <span class="h-[2px] w-12 bg-rey"></span>
+          </div>
+        </a>
+      </div>
+      <div class="hidden md:flex w-1/4 justify-end items-center gap-3 text-xs">
+        <div class="text-right">
+          <span class="block text-slate-500">Caracas · Madrid</span>
+          <span class="font-semibold text-marino">Redacción Abierta</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- NAVEGACIÓN -->
+    <nav class="border-y-2 border-marino bg-white sticky top-0 z-30">
+      <div class="max-w-7xl mx-auto flex items-center justify-between overflow-x-auto py-2.5 px-2">
+        <ul id="nav-secciones" class="flex items-center space-x-1 sm:space-x-2 md:space-x-6 mx-auto text-sm font-bold tracking-tight whitespace-nowrap">
+          <li><button onclick="filtrarSeccion('Todas')" data-sec="Todas" class="nav-btn px-2.5 py-1 rounded text-white bg-rey transition">Portada</button></li>
+          <li><button onclick="filtrarSeccion('Venezuela')" data-sec="Venezuela" class="nav-btn px-2.5 py-1 rounded text-tinta hover:text-rey transition">Venezuela</button></li>
+          <li><button onclick="filtrarSeccion('Internacional')" data-sec="Internacional" class="nav-btn px-2.5 py-1 rounded text-tinta hover:text-rey transition">Internacional</button></li>
+          <li><button onclick="filtrarSeccion('Deportes')" data-sec="Deportes" class="nav-btn px-2.5 py-1 rounded text-tinta hover:text-rey transition">Deportes</button></li>
+          <li><button onclick="filtrarSeccion('Cultura')" data-sec="Cultura" class="nav-btn px-2.5 py-1 rounded text-tinta hover:text-rey transition">Cultura</button></li>
+          <li><button onclick="filtrarSeccion('Opinión')" data-sec="Opinión" class="nav-btn px-2.5 py-1 rounded text-tinta hover:text-rey transition">Opinión</button></li>
+          <li><button onclick="filtrarSeccion('Especiales')" data-sec="Especiales" class="nav-btn px-2.5 py-1 rounded text-tinta hover:text-rey transition">Especiales</button></li>
+          <li><button onclick="filtrarSeccion('Podcast')" data-sec="Podcast" class="nav-btn px-2.5 py-1 rounded text-tinta hover:text-rey transition">Podcast</button></li>
+        </ul>
+      </div>
+    </nav>
+
+    <!-- CINTILLO DE ÚLTIMA HORA -->
+    <div class="mt-3 bg-slate-50 border border-slate-200 px-3 py-2 flex items-center gap-3 text-xs sm:text-sm">
+      <span class="bg-rey text-white font-bold uppercase tracking-wider px-2 py-0.5 text-[11px] shrink-0">Última Hora</span>
+      <p id="cintillo-texto" class="truncate font-medium text-tinta">Cargando últimas noticias de El Metropolitano...</p>
+    </div>
+  </header>
+
+  <!-- CONTENIDO PRINCIPAL -->
+  <main class="max-w-7xl mx-auto px-4 py-4">
+    <section id="vista-seccion" class="hidden mb-12">
+      <div class="flex items-center justify-between border-b-2 border-rey pb-2 mb-6">
+        <h2 id="titulo-seccion-activa" class="font-serif font-black text-3xl text-marino">Sección</h2>
+        <button onclick="filtrarSeccion('Todas')" class="text-xs font-bold uppercase tracking-wider text-rey hover:underline">← Volver a Portada</button>
+      </div>
+      <div id="grid-seccion-filtrada" class="grid grid-cols-1 md:grid-cols-3 gap-8"></div>
+    </section>
+
+    <div id="vista-portada">
+      <section class="grid grid-cols-1 lg:grid-cols-12 gap-8 pb-8 border-b border-slate-300">
+        <div class="lg:col-span-8 lg:border-r lg:border-slate-200 lg:pr-8">
+          <article id="noticia-principal" class="group cursor-pointer"></article>
+          <div id="noticias-secundarias" class="grid grid-cols-1 md:grid-cols-2 gap-6 mt-8 pt-6 border-t border-slate-200"></div>
+        </div>
+
+        <aside class="lg:col-span-4 flex flex-col justify-between">
+          <div>
+            <div class="flex items-center justify-between border-b-2 border-marino pb-1.5 mb-4">
+              <h3 class="font-sans font-extrabold uppercase tracking-wider text-sm text-marino flex items-center gap-2">
+                <span class="w-2.5 h-2.5 bg-rey inline-block"></span>
+                Diarismo · Al Minuto
+              </h3>
+              <span class="text-[11px] font-semibold text-rey uppercase">Hoy</span>
+            </div>
+            <div id="lista-diarismo" class="divide-y divide-slate-200 space-y-4"></div>
+          </div>
+
+          <div class="mt-8 bg-marino text-white p-5 border-t-4 border-rey">
+            <span class="text-[11px] font-bold uppercase tracking-widest text-amber-200">Reportaje de Fondo</span>
+            <h4 class="font-serif font-bold text-lg mt-1 leading-snug">Investigaciones y crónicas en profundidad</h4>
+            <p class="text-xs text-slate-300 mt-2 leading-relaxed">Explora nuestra selección de trabajos especiales y entrevistas exclusivas.</p>
+            <button onclick="filtrarSeccion('Especiales')" class="mt-4 inline-block text-xs font-bold uppercase tracking-wider text-white border-b border-rey pb-0.5 hover:text-amber-200 transition">
+              Ver especiales →
+            </button>
+          </div>
+        </aside>
+      </section>
+
+      <!-- FRANJA OPINIÓN Y PODCAST -->
+      <section id="podcast-section" class="my-10 bg-amarillo border-y-2 border-marino px-6 py-8">
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+          <div class="lg:col-span-8">
+            <div class="flex items-center justify-between border-b border-marino/20 pb-2 mb-5">
+              <h3 class="font-serif font-black text-2xl text-marino">Opinión y Análisis</h3>
+              <button onclick="filtrarSeccion('Opinión')" class="text-xs font-bold uppercase tracking-wider text-rey hover:underline">Ver todas →</button>
+            </div>
+            <div id="grid-opinion" class="grid grid-cols-1 md:grid-cols-3 gap-6"></div>
+          </div>
+
+          <div class="lg:col-span-4 bg-white border border-marino/20 p-5 shadow-sm">
+            <span class="bg-rey text-white text-[10px] font-bold uppercase tracking-widest px-2 py-0.5">Podcast · El Metropolitano</span>
+            <h4 class="font-serif font-bold text-lg text-marino leading-snug mt-3">Análisis sonoro y entrevistas</h4>
+            <p class="text-xs text-slate-600 mt-2 leading-relaxed">Escucha los episodios más recientes de nuestra redacción.</p>
+            <button onclick="filtrarSeccion('Podcast')" class="mt-4 w-full bg-rey hover:bg-marino text-white text-xs font-bold uppercase tracking-wider py-2.5 transition">
+              Ir a episodios de Podcast →
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ESPECIALES -->
+      <section class="my-10">
+        <div class="double-rule mb-4"></div>
+        <div class="flex items-center justify-between mb-6">
+          <div>
+            <span class="text-xs font-bold uppercase tracking-widest text-rey">Periodismo de Largo Aliento</span>
+            <h3 class="font-serif font-black text-2xl sm:text-3xl text-marino">Especiales y Entrevistas</h3>
+          </div>
+          <button onclick="filtrarSeccion('Especiales')" class="text-xs font-bold uppercase tracking-wider text-rey hover:underline">Explorar archivo →</button>
+        </div>
+        <div id="grid-especiales" class="grid grid-cols-1 md:grid-cols-3 gap-8"></div>
+      </section>
+
+      <!-- COLUMNAS TEMÁTICAS -->
+      <section class="my-12 pt-8 border-t-2 border-marino grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-8">
+        <div>
+          <h4 class="font-sans font-extrabold uppercase tracking-wider text-sm text-rey border-b-2 border-rey pb-1.5 mb-4">Venezuela</h4>
+          <div id="col-venezuela" class="space-y-4 divide-y divide-slate-200"></div>
+        </div>
+        <div>
+          <h4 class="font-sans font-extrabold uppercase tracking-wider text-sm text-rey border-b-2 border-rey pb-1.5 mb-4">Internacional</h4>
+          <div id="col-internacional" class="space-y-4 divide-y divide-slate-200"></div>
+        </div>
+        <div>
+          <h4 class="font-sans font-extrabold uppercase tracking-wider text-sm text-rey border-b-2 border-rey pb-1.5 mb-4">Deportes</h4>
+          <div id="col-deportes" class="space-y-4 divide-y divide-slate-200"></div>
+        </div>
+        <div>
+          <h4 class="font-sans font-extrabold uppercase tracking-wider text-sm text-rey border-b-2 border-rey pb-1.5 mb-4">Cultura</h4>
+          <div id="col-cultura" class="space-y-4 divide-y divide-slate-200"></div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <!-- FOOTER -->
+  <footer class="bg-marino text-white mt-16 border-t-4 border-rey">
+    <div class="max-w-7xl mx-auto px-4 py-12 grid grid-cols-1 md:grid-cols-4 gap-8">
+      <div class="md:col-span-2">
+        <h2 class="font-serif font-black text-3xl tracking-tight">EL METROPOLITANO</h2>
+        <p class="text-sm text-slate-300 mt-3 max-w-md leading-relaxed">Medio digital dedicado al diarismo riguroso, la reportería de investigación, el análisis plural y los formatos sonoros.</p>
+        <p class="text-xs text-slate-400 mt-4">© 2026 El Metropolitano. Todos los derechos reservados.</p>
+      </div>
+      <div>
+        <h5 class="text-xs font-bold uppercase tracking-widest text-amber-200 mb-3">Secciones</h5>
+        <ul class="space-y-2 text-sm text-slate-300">
+          <li><button onclick="filtrarSeccion('Venezuela')" class="hover:text-white">Venezuela</button></li>
+          <li><button onclick="filtrarSeccion('Internacional')" class="hover:text-white">Internacional</button></li>
+          <li><button onclick="filtrarSeccion('Deportes')" class="hover:text-white">Deportes</button></li>
+          <li><button onclick="filtrarSeccion('Cultura')" class="hover:text-white">Cultura</button></li>
+        </ul>
+      </div>
+      <div>
+        <h5 class="text-xs font-bold uppercase tracking-widest text-amber-200 mb-3">Formatos</h5>
+        <ul class="space-y-2 text-sm text-slate-300">
+          <li><button onclick="filtrarSeccion('Opinión')" class="hover:text-white">Opinión</button></li>
+          <li><button onclick="filtrarSeccion('Especiales')" class="hover:text-white">Especiales y Entrevistas</button></li>
+          <li><button onclick="filtrarSeccion('Podcast')" class="hover:text-white">Podcast</button></li>
+        </ul>
+      </div>
+    </div>
+  </footer>
+
+  <!-- MODAL DE LECTURA -->
+  <div id="modal-articulo" class="fixed inset-0 bg-black/70 z-50 hidden items-center justify-center p-4 overflow-y-auto">
+    <div class="bg-white max-w-3xl w-full max-h-[90vh] overflow-y-auto p-6 sm:p-10 relative shadow-2xl border-t-4 border-rey">
+      <button onclick="cerrarModal()" class="absolute top-4 right-4 text-slate-500 hover:text-tinta font-bold text-xl px-2">✕</button>
+      <span id="modal-seccion" class="text-xs font-bold uppercase tracking-widest text-rey">Sección</span>
+      <h2 id="modal-titulo" class="font-serif font-black text-2xl sm:text-4xl text-tinta mt-2 leading-tight"></h2>
+      <p id="modal-bajada" class="font-serif italic text-slate-600 text-base sm:text-lg mt-3 leading-relaxed"></p>
+      <div class="flex items-center gap-3 text-xs text-slate-500 my-4 py-3 border-y border-slate-200">
+        <span id="modal-autor" class="font-bold text-marino"></span>
+        <span>•</span>
+        <span id="modal-fecha"></span>
+        <span id="modal-fuente" class="ml-auto bg-slate-100 px-2 py-0.5 rounded text-slate-600"></span>
+      </div>
+      <img id="modal-imagen" src="" alt="" class="w-full h-64 sm:h-80 object-cover mb-6 hidden" />
+      <div id="modal-cuerpo" class="font-serif text-base sm:text-lg text-tinta leading-relaxed space-y-4"></div>
+    </div>
+  </div>
+
+  <!-- CONEXIÓN SUPABASE -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script>
+    // ========================================================
+    // PEGA AQUÍ TUS DOS DATOS DE SUPABASE (ENTRE COMILLAS)
+    // ========================================================
+    const SUPABASE_URL = "https://ozebjrugyqamizxkhxzy.supabase.co/rest/v1/";
+    const SUPABASE_ANON_KEY = "sb_publishable_KLY5iRQHBDpRcF0k8NwgQA_mjE9Btgp";
+
+    const supabaseClient = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+    let ARTICULOS_GLOBALES = [];
+
+    async function cargarNoticiasDesdeSupabase() {
+      try {
+        const { data, error } = await supabaseClient
+          .from("articulos")
+          .select("*")
+          .eq("publicado", true)
+          .order("created_at", { ascending: false });
+
+        if (error) throw error;
+
+        if (data && data.length > 0) {
+          ARTICULOS_GLOBALES = data.map(item => ({
+            ...item,
+            imagen: item.imagen_url,
+            rol: item.rol_autor,
+            hora: new Date(item.created_at).toLocaleTimeString("es-VE", { hour: "2-digit", minute: "2-digit" }),
+            fecha: new Date(item.created_at).toLocaleDateString("es-ES", { day: "numeric", month: "short", year: "numeric" }),
+            cuerpo: item.cuerpo ? item.cuerpo.split("\n").filter(p => p.trim() !== "") : [item.bajada]
+          }));
+          renderizarPortada();
+        }
+      } catch (err) {
+        console.error("Error conectando con Supabase:", err.message);
+      }
+    }
+
+    function renderizarPortada() {
+      const lista = ARTICULOS_GLOBALES;
+      if (!lista.length) return;
+
+      document.getElementById("cintillo-texto").textContent = `${lista[0].seccion.toUpperCase()}: ${lista[0].titulo}`;
+
+      const principal = lista.find(a => a.tipo === "principal") || lista[0];
+      if (principal) {
+        document.getElementById("noticia-principal").innerHTML = `
+          <div onclick="abrirArticulo(${principal.id})">
+            ${principal.imagen ? `<div class="overflow-hidden mb-4 bg-slate-100"><img src="${principal.imagen}" alt="${principal.titulo}" class="w-full h-72 sm:h-96 object-cover group-hover:scale-[1.01] transition duration-500" /></div>` : ''}
+            <span class="text-xs font-extrabold uppercase tracking-wider text-rey">${principal.antetitulo || principal.seccion}</span>
+            <h2 class="font-serif font-black text-2xl sm:text-4xl text-tinta mt-1.5 leading-tight group-hover:text-rey transition">${principal.titulo}</h2>
+            <p class="text-slate-600 text-sm sm:text-base mt-3 leading-relaxed">${principal.bajada}</p>
+            <div class="mt-3 text-xs text-slate-500 font-medium">Por <span class="text-marino font-bold">${principal.autor}</span> · ${principal.fecha}</div>
+          </div>`;
+      }
+
+      const secundarias = lista.filter(a => a.tipo === "secundaria").slice(0, 2);
+      document.getElementById("noticias-secundarias").innerHTML = secundarias.map(art => `
+        <article onclick="abrirArticulo(${art.id})" class="group cursor-pointer flex flex-col justify-between">
+          <div>
+            ${art.imagen ? `<img src="${art.imagen}" alt="${art.titulo}" class="w-full h-44 object-cover mb-3" />` : ''}
+            <span class="text-[11px] font-extrabold uppercase tracking-wider text-rey">${art.seccion} ${art.antetitulo ? '· ' + art.antetitulo : ''}</span>
+            <h3 class="font-serif font-bold text-lg text-tinta mt-1 leading-snug group-hover:text-rey transition">${art.titulo}</h3>
+            <p class="text-xs text-slate-600 mt-2 leading-relaxed">${art.bajada}</p>
+          </div>
+          <span class="text-[11px] text-slate-400 mt-3 block">${art.autor}</span>
+        </article>`).join("");
+
+      const diarismo = lista.filter(a => a.tipo === "diarismo").slice(0, 5);
+      document.getElementById("lista-diarismo").innerHTML = diarismo.map(art => `
+        <article onclick="abrirArticulo(${art.id})" class="pt-3 first:pt-0 cursor-pointer group">
+          <div class="flex items-center gap-2 text-[11px] font-bold">
+            <span class="text-rey">${art.hora}</span><span class="text-slate-300">|</span>
+            <span class="uppercase tracking-wider text-slate-500">${art.seccion}</span>
+          </div>
+          <h4 class="font-serif font-bold text-sm text-tinta mt-1 group-hover:text-rey transition leading-snug">${art.titulo}</h4>
+          <p class="text-xs text-slate-500 mt-1 line-clamp-2">${art.bajada}</p>
+        </article>`).join("");
+
+      const opiniones = lista.filter(a => a.tipo === "opinion" || a.seccion === "Opinión").slice(0, 3);
+      document.getElementById("grid-opinion").innerHTML = opiniones.map(op => `
+        <article onclick="abrirArticulo(${op.id})" class="bg-white/80 hover:bg-white p-4 border border-marino/15 cursor-pointer transition group flex flex-col justify-between">
+          <div>
+            <span class="text-[11px] font-extrabold uppercase tracking-wider text-rey">${op.autor}</span>
+            <span class="block text-[10px] text-slate-500 mb-2">${op.rol || 'Columnista'}</span>
+            <h4 class="font-serif italic font-bold text-base text-tinta group-hover:text-rey transition leading-snug">“${op.titulo}”</h4>
+          </div>
+          <p class="text-xs text-slate-600 mt-3 pt-2 border-t border-slate-200/70">${op.bajada}</p>
+        </article>`).join("");
+
+      const especiales = lista.filter(a => a.tipo === "especial" || a.seccion === "Especiales").slice(0, 3);
+      document.getElementById("grid-especiales").innerHTML = especiales.map(esp => `
+        <article onclick="abrirArticulo(${esp.id})" class="group cursor-pointer border border-slate-200 hover:border-rey transition flex flex-col justify-between">
+          <div>
+            ${esp.imagen ? `<div class="overflow-hidden"><img src="${esp.imagen}" alt="${esp.titulo}" class="w-full h-48 object-cover group-hover:scale-105 transition duration-500" /></div>` : ''}
+            <div class="p-5">
+              <span class="text-[11px] font-extrabold uppercase tracking-wider text-rey">${esp.antetitulo || 'ESPECIAL'}</span>
+              <h4 class="font-serif font-bold text-lg text-tinta mt-1 leading-snug group-hover:text-rey transition">${esp.titulo}</h4>
+              <p class="text-xs text-slate-600 mt-2 leading-relaxed">${esp.bajada}</p>
+            </div>
+          </div>
+          <div class="px-5 pb-4 text-[11px] text-slate-400 font-medium">${esp.autor} · ${esp.fecha}</div>
+        </article>`).join("");
+
+      const mapColumnas = { "Venezuela": "col-venezuela", "Internacional": "col-internacional", "Deportes": "col-deportes", "Cultura": "col-cultura" };
+      Object.entries(mapColumnas).forEach(([sec, elemId]) => {
+        const items = lista.filter(a => a.seccion === sec).slice(0, 4);
+        document.getElementById(elemId).innerHTML = items.map(item => `
+          <article onclick="abrirArticulo(${item.id})" class="pt-3 first:pt-0 cursor-pointer group">
+            <h5 class="font-serif font-bold text-sm text-tinta group-hover:text-rey transition leading-snug">${item.titulo}</h5>
+            <span class="text-[11px] text-slate-400 mt-1 block">${item.autor}</span>
+          </article>`).join("");
+      });
+    }
+
+    function filtrarSeccion(seccion) {
+      document.querySelectorAll(".nav-btn").forEach(btn => {
+        if (btn.dataset.sec === seccion) {
+          btn.classList.add("bg-rey", "text-white"); btn.classList.remove("text-tinta");
+        } else {
+          btn.classList.remove("bg-rey", "text-white"); btn.classList.add("text-tinta");
+        }
+      });
+
+      const vistaPortada = document.getElementById("vista-portada");
+      const vistaSeccion = document.getElementById("vista-seccion");
+
+      if (seccion === "Todas") {
+        vistaPortada.classList.remove("hidden"); vistaSeccion.classList.add("hidden");
+        window.scrollTo({ top: 0, behavior: "smooth" }); return;
+      }
+
+      vistaPortada.classList.add("hidden"); vistaSeccion.classList.remove("hidden");
+      document.getElementById("titulo-seccion-activa").textContent = seccion;
+
+      const filtrados = ARTICULOS_GLOBALES.filter(a => a.seccion.toLowerCase() === seccion.toLowerCase());
+      const grid = document.getElementById("grid-seccion-filtrada");
+
+      if (filtrados.length === 0) {
+        grid.innerHTML = `<p class="text-slate-500 col-span-3 py-8">Aún no hay publicaciones cargadas en <strong>${seccion}</strong>. Publica la primera desde tu Suite Editorial.</p>`;
+      } else {
+        grid.innerHTML = filtrados.map(art => `
+          <article onclick="abrirArticulo(${art.id})" class="border border-slate-200 p-5 hover:border-rey cursor-pointer transition group">
+            ${art.imagen ? `<img src="${art.imagen}" class="w-full h-44 object-cover mb-4" />` : ''}
+            <span class="text-xs font-bold uppercase tracking-wider text-rey">${art.antetitulo || art.seccion}</span>
+            <h3 class="font-serif font-bold text-xl text-tinta mt-1 group-hover:text-rey transition">${art.titulo}</h3>
+            <p class="text-sm text-slate-600 mt-2">${art.bajada}</p>
+            <span class="text-xs text-slate-400 mt-4 block">${art.autor}</span>
+          </article>`).join("");
+      }
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+
+    function abrirArticulo(id) {
+      const art = ARTICULOS_GLOBALES.find(a => a.id === id);
+      if (!art) return;
+      document.getElementById("modal-seccion").textContent = `${art.seccion} ${art.antetitulo ? '· ' + art.antetitulo : ''}`;
+      document.getElementById("modal-titulo").textContent = art.titulo;
+      document.getElementById("modal-bajada").textContent = art.bajada;
+      document.getElementById("modal-autor").textContent = `Por ${art.autor}`;
+      document.getElementById("modal-fecha").textContent = art.fecha || "Hoy";
+      document.getElementById("modal-fuente").textContent = art.fuente || "El Metropolitano";
+
+      const imgEl = document.getElementById("modal-imagen");
+      if (art.imagen) { imgEl.src = art.imagen; imgEl.classList.remove("hidden"); }
+      else { imgEl.classList.add("hidden"); }
+
+      document.getElementById("modal-cuerpo").innerHTML = art.cuerpo.map(p => `<p>${p}</p>`).join("");
+      const modal = document.getElementById("modal-articulo");
+      modal.classList.remove("hidden"); modal.classList.add("flex");
+    }
+
+    function cerrarModal() {
+      const modal = document.getElementById("modal-articulo");
+      modal.classList.add("hidden"); modal.classList.remove("flex");
+    }
+
+    const opcionesFecha = { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' };
+    document.getElementById("fecha-actual").textContent = new Date().toLocaleDateString('es-ES', opcionesFecha);
+    cargarNoticiasDesdeSupabase();
+  </script>
+</body>
+</html>
