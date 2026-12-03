@@ -239,6 +239,7 @@
         <span id="modal-fuente" class="ml-auto bg-slate-100 px-2 py-0.5 rounded text-slate-600"></span>
       </div>
       <img id="modal-imagen" src="" alt="" class="w-full h-64 sm:h-80 object-cover mb-6 hidden" />
+      <div id="modal-video-container" class="w-full mb-6 hidden"></div>
       <div id="modal-cuerpo" class="font-serif text-base sm:text-lg text-tinta leading-relaxed space-y-4"></div>
     </div>
   </div>
@@ -247,10 +248,10 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script>
     // ========================================================
-    // PEGA AQUÍ TUS DOS DATOS DE SUPABASE (ENTRE COMILLAS)
+    // PEGA AQUÍ ÚNICAMENTE TU ANON PUBLIC KEY (ENTRE COMILLAS)
     // ========================================================
     const SUPABASE_URL = "https://ozebjrugyqamizxkhxzy.supabase.co";
-    const SUPABASE_ANON_KEY = "sb_publishable_KLY5iRQHBDpRcF0k8NwgQA_mjE9Btgp";
+    const SUPABASE_ANON_KEY = "https://ozebjrugyqamizxkhxzy.supabase.co";
 
     const supabaseClient = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
     let ARTICULOS_GLOBALES = [];
@@ -410,12 +411,29 @@
       if (art.imagen) { imgEl.src = art.imagen; imgEl.classList.remove("hidden"); }
       else { imgEl.classList.add("hidden"); }
 
+      const vidContainer = document.getElementById("modal-video-container");
+      if (art.video_url) {
+        let embedHtml = "";
+        const ytMatch = art.video_url.match(/(?:youtube\.com\/(?:watch\?v=|embed\/|shorts\/)|youtu\.be\/)([a-zA-Z0-9_-]{11})/);
+        if (ytMatch) {
+          embedHtml = `<div class="aspect-video w-full"><iframe class="w-full h-full" src="https://www.youtube.com/embed/${ytMatch[1]}" frameborder="0" allowfullscreen></iframe></div>`;
+        } else {
+          embedHtml = `<video controls class="w-full max-h-96 bg-black"><source src="${art.video_url}"></video>`;
+        }
+        vidContainer.innerHTML = embedHtml;
+        vidContainer.classList.remove("hidden");
+      } else {
+        vidContainer.innerHTML = "";
+        vidContainer.classList.add("hidden");
+      }
+
       document.getElementById("modal-cuerpo").innerHTML = art.cuerpo.map(p => `<p>${p}</p>`).join("");
       const modal = document.getElementById("modal-articulo");
       modal.classList.remove("hidden"); modal.classList.add("flex");
     }
 
     function cerrarModal() {
+      document.getElementById("modal-video-container").innerHTML = "";
       const modal = document.getElementById("modal-articulo");
       modal.classList.add("hidden"); modal.classList.remove("flex");
     }
