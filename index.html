@@ -265,7 +265,7 @@
       <div id="modal-audio-container" class="w-full mb-6 hidden bg-slate-50 border border-slate-200 p-4 rounded"></div>
       <img id="modal-imagen" src="" alt="" class="w-full h-64 sm:h-80 object-cover mb-6 hidden" />
       <div id="modal-video-container" class="w-full mb-6 hidden"></div>
-      <div id="modal-cuerpo" class="font-serif text-base sm:text-lg text-tinta leading-relaxed space-y-4"></div>
+      <div id="modal-cuerpo" class="font-serif text-base sm:text-lg text-tinta leading-relaxed space-y-5"></div>
     </div>
   </div>
 
@@ -287,6 +287,41 @@
         .toLowerCase()
         .normalize("NFD")
         .replace(/[\u0300-\u036f]/g, "");
+    }
+
+    function limpiarEtiquetasTexto(txt) {
+      return (txt || "")
+        .replace(/^##\s+/gm, "")
+        .replace(/^>\s+/gm, "“")
+        .replace(/\*\*(.*?)\*\*/g, "$1")
+        .replace(/\*(.*?)\*/g, "$1")
+        .replace(/<u>(.*?)<\/u>/gi, "$1");
+    }
+
+    function formatearInline(texto) {
+      let seguro = texto
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;");
+      seguro = seguro.replace(/&lt;u&gt;([\s\S]*?)&lt;\/u&gt;/gi, '<u class="decoration-rey decoration-2 underline-offset-4">$1</u>');
+      seguro = seguro.replace(/\*\*(.+?)\*\*/g, '<strong class="font-bold text-marino">$1</strong>');
+      seguro = seguro.replace(/\*(.+?)\*/g, '<em class="italic">$1</em>');
+      return seguro;
+    }
+
+    function renderizarCuerpoEditorial(parrafos) {
+      return parrafos.map(p => {
+        const linea = p.trim();
+        if (linea.startsWith("## ")) {
+          const contenido = formatearInline(linea.replace(/^##\s+/, ""));
+          return `<h3 class="font-serif font-black text-xl sm:text-2xl text-marino pt-3 pb-1 border-b border-slate-200 leading-snug">${contenido}</h3>`;
+        }
+        if (linea.startsWith("> ")) {
+          const contenido = formatearInline(linea.replace(/^>\s+/, ""));
+          return `<blockquote class="border-l-4 border-rey bg-slate-50 px-5 py-4 my-4 font-serif italic text-lg sm:text-xl text-marino leading-relaxed">“${contenido}”</blockquote>`;
+        }
+        return `<p>${formatearInline(linea)}</p>`;
+      }).join("");
     }
 
     async function cargarNoticiasDesdeSupabase() {
@@ -548,7 +583,7 @@
         vidContainer.classList.add("hidden");
       }
 
-      document.getElementById("modal-cuerpo").innerHTML = art.cuerpo.map(p => `<p>${p}</p>`).join("");
+      document.getElementById("modal-cuerpo").innerHTML = renderizarCuerpoEditorial(art.cuerpo);
       const modal = document.getElementById("modal-articulo");
       modal.classList.remove("hidden"); modal.classList.add("flex");
     }
@@ -598,7 +633,7 @@
         }
       }
 
-      // 1. CABECERA DE PERIÓDICO (ESTILO PRENSA CLÁSICA)
+      // 1. CABECERA DE PERIÓDICO
       doc.setFillColor(15, 23, 42);
       doc.rect(margin, y, contentW, 24, "F");
 
@@ -660,7 +695,7 @@
         doc.setTextColor(30, 41, 59);
         doc.setFont("times", "normal");
         doc.setFontSize(10);
-        const resumenCuerpo = (principal.cuerpo || []).slice(0, 2).join("\n\n");
+        const resumenCuerpo = limpiarEtiquetasTexto((principal.cuerpo || []).slice(0, 2).join("\n\n"));
         const lineasCuerpo = doc.splitTextToSize(resumenCuerpo, contentW);
         verificarSalto(lineasCuerpo.length * 4.6 + 6);
         doc.text(lineasCuerpo, margin, y);
@@ -672,7 +707,7 @@
         y += 7;
       }
 
-      // 3. RESTO DE NOTICIAS DEL DÍA (HASTA 8 ARTÍCULOS)
+      // 3. RESTO DE NOTICIAS DEL DÍA
       const restantes = ARTICULOS_GLOBALES.filter(a => a.id !== principal.id).slice(0, 8);
       if (restantes.length > 0) {
         doc.setFillColor(29, 78, 216);
@@ -720,7 +755,6 @@
         });
       }
 
-      // Pie de edición
       const totalPaginas = doc.internal.getNumberOfPages();
       for (let i = 1; i <= totalPaginas; i++) {
         doc.setPage(i);
