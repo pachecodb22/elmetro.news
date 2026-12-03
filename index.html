@@ -291,6 +291,8 @@
 
     function limpiarEtiquetasTexto(txt) {
       return (txt || "")
+        .replace(/!\[(.*?)\]\((https?:\/\/[^\s)]+)\)/g, "$1")
+        .replace(/\[(.*?)\]\((https?:\/\/[^\s)]+)\)/g, "$1")
         .replace(/^##\s+/gm, "")
         .replace(/^>\s+/gm, "“")
         .replace(/\*\*(.*?)\*\*/g, "$1")
@@ -306,12 +308,23 @@
       seguro = seguro.replace(/&lt;u&gt;([\s\S]*?)&lt;\/u&gt;/gi, '<u class="decoration-rey decoration-2 underline-offset-4">$1</u>');
       seguro = seguro.replace(/\*\*(.+?)\*\*/g, '<strong class="font-bold text-marino">$1</strong>');
       seguro = seguro.replace(/\*(.+?)\*/g, '<em class="italic">$1</em>');
+      seguro = seguro.replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noopener noreferrer" class="text-rey font-semibold underline decoration-rey/60 hover:text-marino transition">$1</a>');
       return seguro;
     }
 
     function renderizarCuerpoEditorial(parrafos) {
       return parrafos.map(p => {
         const linea = p.trim();
+        const matchImg = linea.match(/^!\[(.*?)\]\((https?:\/\/[^\s)]+)\)$/);
+        if (matchImg) {
+          const pie = matchImg[1] ? formatearInline(matchImg[1]) : "";
+          const url = matchImg[2];
+          return `
+            <figure class="my-6 bg-slate-50 border border-slate-200 p-2.5 rounded">
+              <img src="${url}" alt="${matchImg[1] || 'Imagen del artículo'}" class="w-full max-h-[460px] object-cover mx-auto" />
+              ${pie ? `<figcaption class="font-sans text-xs text-slate-500 mt-2 px-1 leading-snug">${pie}</figcaption>` : ''}
+            </figure>`;
+        }
         if (linea.startsWith("## ")) {
           const contenido = formatearInline(linea.replace(/^##\s+/, ""));
           return `<h3 class="font-serif font-black text-xl sm:text-2xl text-marino pt-3 pb-1 border-b border-slate-200 leading-snug">${contenido}</h3>`;
