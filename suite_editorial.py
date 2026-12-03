@@ -1,4 +1,5 @@
 import streamlit as st
+import streamlit.components.v1 as components
 from supabase import create_client, Client
 from google import genai
 from pydantic import BaseModel, Field
@@ -20,6 +21,11 @@ st.markdown("""
     }
     .header-box h1 { margin: 0; font-family: Georgia, serif; font-size: 1.8rem; }
     .header-box p { margin: 0.2rem 0 0 0; color: #FEF9C3; font-size: 0.85rem; }
+    textarea {
+        font-family: Georgia, 'Times New Roman', serif !important;
+        font-size: 1.05rem !important;
+        line-height: 1.65 !important;
+    }
 </style>
 <div class="header-box">
     <h1>EL METROPOLITANO · Suite Editorial</h1>
@@ -56,6 +62,62 @@ def subir_a_storage(archivo, carpeta: str) -> str:
         file_options={"content-type": content_type}
     )
     return supabase.storage.from_("multimedia").get_public_url(ruta)
+
+def render_barra_formato(indice_textarea: int = 1):
+    """Dibuja una barra interactiva que aplica formato al texto seleccionado en el textarea indicado."""
+    components.html(f"""
+    <div style="display:flex; flex-wrap:wrap; gap:6px; align-items:center; background:#F8FAFC; border:1px solid #CBD5E1; border-radius:6px; padding:6px 10px; font-family:Inter, sans-serif;">
+        <span style="font-size:11px; font-weight:700; color:#475569; text-transform:uppercase; letter-spacing:0.05em; margin-right:4px;">Formato:</span>
+        <button type="button" onclick="aplicar('**','**','Texto en negrita')" title="Negrita"
+            style="background:white; border:1px solid #94A3B8; border-radius:4px; padding:4px 10px; font-weight:800; font-size:13px; color:#0F172A; cursor:pointer;">B</button>
+        <button type="button" onclick="aplicar('*','*','Texto en cursiva')" title="Cursiva"
+            style="background:white; border:1px solid #94A3B8; border-radius:4px; padding:4px 11px; font-style:italic; font-family:Georgia,serif; font-weight:700; font-size:13px; color:#0F172A; cursor:pointer;">I</button>
+        <button type="button" onclick="aplicar('<u>','</u>','Texto subrayado')" title="Subrayado"
+            style="background:white; border:1px solid #94A3B8; border-radius:4px; padding:4px 10px; text-decoration:underline; font-weight:700; font-size:13px; color:#0F172A; cursor:pointer;">U</button>
+        <span style="color:#CBD5E1;">|</span>
+        <button type="button" onclick="aplicarLinea('> ','Escribe aquí la cita textual o declaración destacada...')" title="Cita destacada"
+            style="background:white; border:1px solid #1D4ED8; border-radius:4px; padding:4px 10px; font-weight:600; font-size:12px; color:#1D4ED8; cursor:pointer;">❝ Cita destacada</button>
+        <button type="button" onclick="aplicarLinea('## ','Intertítulo o texto grande')" title="Intertítulo / Texto grande"
+            style="background:white; border:1px solid #0F172A; border-radius:4px; padding:4px 10px; font-weight:700; font-size:12px; color:#0F172A; cursor:pointer;">H Texto grande / Subtítulo</button>
+    </div>
+    <script>
+    function obtenerTextarea() {{
+        const areas = window.parent.document.querySelectorAll('textarea');
+        return areas[{indice_textarea}] || areas[areas.length - 1];
+    }}
+    function sincronizarReact(ta, nuevoValor, posCursor) {{
+        const setter = Object.getOwnPropertyDescriptor(window.parent.HTMLTextAreaElement.prototype, 'value').set;
+        setter.call(ta, nuevoValor);
+        ta.dispatchEvent(new Event('input', {{ bubbles: true }}));
+        ta.focus();
+        ta.setSelectionRange(posCursor, posCursor);
+    }}
+    function aplicar(prefijo, sufijo, placeholder) {{
+        const ta = obtenerTextarea();
+        if (!ta) return;
+        const start = ta.selectionStart;
+        const end = ta.selectionEnd;
+        const val = ta.value;
+        const sel = val.substring(start, end) || placeholder;
+        const reemplazo = prefijo + sel + sufijo;
+        const nuevo = val.substring(0, start) + reemplazo + val.substring(end);
+        sincronizarReact(ta, nuevo, start + reemplazo.length);
+    }}
+    function aplicarLinea(prefijo, placeholder) {{
+        const ta = obtenerTextarea();
+        if (!ta) return;
+        const start = ta.selectionStart;
+        const end = ta.selectionEnd;
+        const val = ta.value;
+        const sel = val.substring(start, end) || placeholder;
+        const saltoAntes = (start > 0 && val[start - 1] !== '\\n') ? '\\n\\n' : '';
+        const saltoDespues = (end < val.length && val[end] !== '\\n') ? '\\n\\n' : '';
+        const reemplazo = saltoAntes + prefijo + sel + saltoDespues;
+        const nuevo = val.substring(0, start) + reemplazo + val.substring(end);
+        sincronizarReact(ta, nuevo, start + reemplazo.length);
+    }}
+    </script>
+    """, height=46)
 
 SECCIONES = ["Venezuela", "Internacional", "Deportes", "Cultura", "Opinión", "Especiales", "Podcast"]
 TIPOS_PORTADA = {
@@ -121,7 +183,7 @@ with tab_editor:
         with col_ia2:
             material_crudo = st.text_area(
                 "Pega aquí tus apuntes, transcripción o texto base:",
-                height=160,
+                height=180,
                 placeholder="Escribe tus ideas o pega el texto que quieres transformar en noticia..."
             )
 
@@ -177,15 +239,21 @@ with tab_editor:
     sumario_final = st.text_area(
         "Sumario / Bajada *",
         key="ed_sumario",
-        height=90,
+        height=100,
         placeholder="Resumen en 1 o 2 líneas que acompaña al titular..."
     )
+
+    # Barra de formato editorial para el cuerpo (índice 2 porque 0=material_crudo, 1=sumario, 2=cuerpo)
+    render_barra_formato(indice_textarea=2)
+
     cuerpo_final = st.text_area(
         "Cuerpo de la noticia / Notas del episodio *",
         key="ed_cuerpo",
-        height=260,
-        placeholder="Escribe o pega aquí el desarrollo completo o las notas del episodio..."
+        height=520,
+        placeholder="Selecciona una frase y usa los botones superiores para poner Negrita, Cursiva, Subrayado, Cita destacada o Texto grande..."
     )
+    palabras_cuerpo = len(cuerpo_final.split()) if cuerpo_final.strip() else 0
+    st.caption(f"Extensión actual: **{palabras_cuerpo} palabras** · {len(cuerpo_final)} caracteres")
 
     st.markdown("#### 🎬 Multimedia: Imagen, Audio (Podcast) y Video")
     c_med1, c_med2, c_med3 = st.columns(3)
@@ -294,8 +362,8 @@ with tab_gestion:
 
             e_ante = st.text_input("Antetítulo", value=art_sel.get("antetitulo") or "")
             e_titulo = st.text_input("Título", value=art_sel["titulo"])
-            e_bajada = st.text_area("Sumario / Bajada", value=art_sel["bajada"], height=80)
-            e_cuerpo = st.text_area("Cuerpo", value=art_sel["cuerpo"], height=220)
+            e_bajada = st.text_area("Sumario / Bajada", value=art_sel["bajada"], height=95)
+            e_cuerpo = st.text_area("Cuerpo", value=art_sel["cuerpo"], height=480)
 
             e_m1, e_m2, e_m3 = st.columns(3)
             with e_m1:
