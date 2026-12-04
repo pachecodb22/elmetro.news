@@ -1,116 +1,129 @@
 const SUPABASE_URL = "https://ozebjrugyqamizxkhxzy.supabase.co";
 const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im96ZWJqcnVneXFhbWl6eGtoeHp5Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYzMDc2MjYsImV4cCI6MjExMTg4MzYyNn0.M-1PKRKW_qAOs0t5AT3bN8uSdNCxLpX7qVNyq6FLnq4";
+const SITE_URL = "https://elmetro-news-9rkg.vercel.app";
 
-function escaparHtml(str) {
-  return (str || "")
-    .toString()
+function escapeHtml(str) {
+  return String(str || "")
     .replace(/&/g, "&amp;")
     .replace(/</g, "&lt;")
     .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;");
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
 }
 
-function formatearInline(texto) {
-  let seguro = escaparHtml(texto);
-  seguro = seguro.replace(/&lt;u&gt;([\s\S]*?)&lt;\/u&gt;/gi, '<u class="decoration-rey decoration-2 underline-offset-4">$1</u>');
-  seguro = seguro.replace(/\*\*(.+?)\*\*/g, '<strong class="font-bold text-marino">$1</strong>');
-  seguro = seguro.replace(/\*(.+?)\*/g, '<em class="italic">$1</em>');
-  seguro = seguro.replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noopener noreferrer" class="text-rey font-semibold underline decoration-rey/60 hover:text-marino transition">$1</a>');
-  return seguro;
-}
+function formatearParrafos(cuerpo) {
+  const bloques = String(cuerpo || "").split(/\n\s*\n/).filter(p => p.trim() !== "");
+  return bloques.map(bloque => {
+    const linea = bloque.trim();
 
-function renderizarCuerpo(cuerpoRaw, bajada) {
-  const parrafos = cuerpoRaw
-    ? cuerpoRaw.split("\n").filter(p => p.trim() !== "")
-    : [bajada || ""];
-
-  return parrafos.map(p => {
-    const linea = p.trim();
+    // Imagen intercalada ![pie](url)
     const matchImg = linea.match(/^!\[(.*?)\]\((https?:\/\/[^\s)]+)\)$/);
     if (matchImg) {
-      const pie = matchImg[1] ? formatearInline(matchImg[1]) : "";
-      const url = escaparHtml(matchImg[2]);
+      const pie = escapeHtml(matchImg[1]);
+      const url = escapeHtml(matchImg[2]);
       return `
-        <figure class="my-6 bg-slate-50 border border-slate-200 p-2.5 rounded">
-          <img src="${url}" alt="${escaparHtml(matchImg[1] || 'Imagen del artículo')}" class="w-full max-h-[500px] object-cover mx-auto" />
-          ${pie ? `<figcaption class="font-sans text-xs text-slate-500 mt-2 px-1 leading-snug">${pie}</figcaption>` : ""}
+        <figure class="my-8 bg-slate-50 border border-slate-200 p-2 rounded">
+          <img src="${url}" alt="${pie}" class="w-full max-h-[540px] object-contain mx-auto" />
+          ${pie ? `<figcaption class="text-xs text-slate-500 mt-2 px-1 italic">${pie}</figcaption>` : ""}
         </figure>`;
     }
+
+    // Intertítulo ##
     if (linea.startsWith("## ")) {
-      const contenido = formatearInline(linea.replace(/^##\s+/, ""));
-      return `<h2 class="font-serif font-black text-xl sm:text-2xl text-marino pt-4 pb-1 border-b border-slate-200 leading-snug">${contenido}</h2>`;
+      return `<h2 class="font-serif font-bold text-2xl text-marino mt-8 mb-3">${escapeHtml(linea.replace(/^##\s+/, ""))}</h2>`;
     }
+
+    // Cita destacada >
     if (linea.startsWith("> ")) {
-      const contenido = formatearInline(linea.replace(/^>\s+/, ""));
-      return `<blockquote class="border-l-4 border-rey bg-slate-50 px-5 py-4 my-4 font-serif italic text-lg sm:text-xl text-marino leading-relaxed">“${contenido}”</blockquote>`;
+      return `<blockquote class="border-l-4 border-rey bg-slate-50 px-5 py-3 my-6 font-serif italic text-lg text-marino">${escapeHtml(linea.replace(/^>\s+/, ""))}</blockquote>`;
     }
-    return `<p>${formatearInline(linea)}</p>`;
-  }).join("");
+
+    // Formato en línea (negritas, cursivas, subrayado y enlaces)
+    let html = escapeHtml(linea)
+      .replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noopener noreferrer" class="text-rey underline font-medium hover:text-marino">$1</a>')
+      .replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>")
+      .replace(/\*(.+?)\*/g, "<em>$1</em>")
+      .replace(/&lt;u&gt;(.+?)&lt;\/u&gt;/gi, "<u>$1</u>");
+
+    return `<p class="mb-5 leading-relaxed text-slate-800 text-base sm:text-lg">${html}</p>`;
+  }).join("\n");
 }
 
-function renderizarVideo(videoUrl) {
-  if (!videoUrl) return "";
-  const ytMatch = videoUrl.match(/(?:youtube\.com\/(?:watch\?v=|embed\/|shorts\/)|youtu\.be\/)([a-zA-Z0-9_-]{11})/);
+function extraerEmbedVideo(url) {
+  if (!url) return "";
+  const ytMatch = url.match(/(?:youtube\.com\/(?:watch\?v=|embed\/|shorts\/)|youtu\.be\/)([a-zA-Z0-9_-]{11})/);
   if (ytMatch) {
-    return `<div class="aspect-video w-full mb-8"><iframe class="w-full h-full" src="https://www.youtube.com/embed/${ytMatch[1]}" frameborder="0" allowfullscreen></iframe></div>`;
+    return `
+      <div class="my-6 aspect-video w-full overflow-hidden rounded border border-slate-200">
+        <iframe class="w-full h-full" src="https://www.youtube.com/embed/${ytMatch[1]}" frameborder="0" allowfullscreen></iframe>
+      </div>`;
   }
-  return `<div class="w-full mb-8"><video controls class="w-full max-h-96 bg-black"><source src="${escaparHtml(videoUrl)}"></video></div>`;
+  return `<video controls class="w-full my-6 rounded border border-slate-200"><source src="${escapeHtml(url)}"></video>`;
 }
 
 export default async function handler(req, res) {
-  const id = req.query.id;
-  if (!id || !/^\d+$/.test(id)) {
-    res.redirect(302, "/");
-    return;
+  const { id } = req.query;
+  if (!id) {
+    return res.status(400).send("Falta el identificador del artículo.");
   }
 
   try {
-    const response = await fetch(
-      `${SUPABASE_URL}/rest/v1/articulos?id=eq.${id}&publicado=eq.true&select=*`,
-      {
-        headers: {
-          apikey: SUPABASE_ANON_KEY,
-          Authorization: `Bearer ${SUPABASE_ANON_KEY}`
-        }
-      }
-    );
+    const headers = {
+      apikey: SUPABASE_ANON_KEY,
+      Authorization: `Bearer ${SUPABASE_ANON_KEY}`
+    };
 
-    const data = await response.json();
-    const art = data && data[0];
+    // Consultar artículo actual + últimos 8 titulares para el cintillo corredizo en paralelo
+    const [respArt, respTicker] = await Promise.all([
+      fetch(`${SUPABASE_URL}/rest/v1/articulos?id=eq.${encodeURIComponent(id)}&publicado=eq.true&select=*`, { headers }),
+      fetch(`${SUPABASE_URL}/rest/v1/articulos?publicado=eq.true&select=id,titulo,seccion&order=created_at.desc&limit=8`, { headers })
+    ]);
 
-    if (!art) {
-      res.status(404).setHeader("Content-Type", "text/html; charset=utf-8");
-      res.send(`<!DOCTYPE html><html lang="es"><head><meta charset="UTF-8"><title>Artículo no encontrado · El Metropolitano</title></head><body style="font-family:sans-serif;text-align:center;padding:4rem;"><h1>Publicación no encontrada</h1><p><a href="/">Volver a la portada de El Metropolitano</a></p></body></html>`);
-      return;
+    const datos = await respArt.json();
+    const ultimas = await respTicker.json();
+
+    if (!Array.isArray(datos) || datos.length === 0) {
+      return res.status(404).send(`
+        <!DOCTYPE html><html lang="es"><head><meta charset="UTF-8"><title>Noticia no encontrada · El Metropolitano</title></head>
+        <body style="font-family:sans-serif;text-align:center;padding:4rem;">
+          <h1>Artículo no encontrado</h1>
+          <p>Es posible que haya sido retirado o el enlace sea incorrecto.</p>
+          <a href="/" style="color:#1D4ED8;font-weight:bold;">← Volver a la portada de El Metropolitano</a>
+        </body></html>`);
     }
 
-    const urlCanonica = `https://elmetro-news-9rkg.vercel.app/articulo/${art.id}`;
-    const tituloEsc = escaparHtml(art.titulo);
-    const bajadaEsc = escaparHtml(art.bajada || "");
-    const seccionEsc = escaparHtml(art.seccion || "Actualidad");
-    const autorEsc = escaparHtml(art.autor || "Redacción El Metropolitano");
-    const fuenteEsc = escaparHtml(art.fuente || "El Metropolitano");
-    const imagenOg = art.imagen_url ? escaparHtml(art.imagen_url) : "";
+    const art = datos[0];
+    const urlCanonica = `${SITE_URL}/articulo/${art.id}`;
+    const tituloEsc = escapeHtml(art.titulo);
+    const bajadaEsc = escapeHtml(art.bajada);
+    const seccionEsc = escapeHtml(art.seccion || "Actualidad");
+    const autorEsc = escapeHtml(art.autor || "Redacción El Metropolitano");
+    const fuenteEsc = escapeHtml(art.fuente || "El Metropolitano");
+    const imagenMeta = art.imagen_url ? escapeHtml(art.imagen_url) : `${SITE_URL}/og-default.png`;
     const fechaFormateada = new Date(art.created_at).toLocaleDateString("es-ES", {
-      day: "numeric",
-      month: "long",
-      year: "numeric"
+      weekday: "long", day: "numeric", month: "long", year: "numeric"
     });
 
-    const jsonLd = JSON.stringify({
-      "@context": "https://schema.org",
-      "@type": "NewsArticle",
-      headline: art.titulo,
-      description: art.bajada,
-      image: art.imagen_url ? [art.imagen_url] : [],
-      datePublished: art.created_at,
-      author: [{ "@type": "Person", name: art.autor || "Redacción El Metropolitano" }],
-      publisher: {
-        "@type": "Organization",
-        name: "El Metropolitano"
-      },
-      mainEntityOfPage: urlCanonica
-    });
+    // Construir elementos del cintillo corredizo
+    const listaTicker = Array.isArray(ultimas) && ultimas.length > 0 ? ultimas : [art];
+    const itemsTickerHtml = listaTicker.map(t => `
+      <a href="/articulo/${t.id}" class="inline-flex items-center gap-2 mx-6 hover:text-amber-300 transition cursor-pointer">
+        <span class="text-[10px] font-extrabold uppercase tracking-wider text-amber-300">${escapeHtml(t.seccion || "Actualidad")}</span>
+        <span class="text-slate-400">•</span>
+        <span>${escapeHtml(t.titulo)}</span>
+      </a>
+    `).join('<span class="text-rey font-black select-none">///</span>');
+
+    const duracionTicker = Math.max(24, listaTicker.length * 7);
+
+    const seccionesMenu = ["Venezuela", "Internacional", "Deportes", "Cultura", "Opinión", "Especiales", "Podcast"];
+    const navItemsHtml = seccionesMenu.map(sec => {
+      const activa = (art.seccion || "").toLowerCase() === sec.toLowerCase();
+      const clases = activa
+        ? "px-2.5 py-1 rounded text-white bg-rey transition"
+        : "px-2.5 py-1 rounded text-tinta hover:text-rey transition";
+      return `<li><a href="/?sec=${encodeURIComponent(sec)}" class="${clases}">${sec}</a></li>`;
+    }).join("");
 
     const html = `<!DOCTYPE html>
 <html lang="es">
@@ -121,19 +134,19 @@ export default async function handler(req, res) {
   <meta name="description" content="${bajadaEsc}" />
   <link rel="canonical" href="${urlCanonica}" />
 
+  <!-- Open Graph / WhatsApp / Facebook -->
   <meta property="og:type" content="article" />
   <meta property="og:site_name" content="El Metropolitano" />
   <meta property="og:title" content="${tituloEsc}" />
   <meta property="og:description" content="${bajadaEsc}" />
   <meta property="og:url" content="${urlCanonica}" />
-  ${imagenOg ? `<meta property="og:image" content="${imagenOg}" />` : ""}
+  ${art.imagen_url ? `<meta property="og:image" content="${imagenMeta}" />` : ""}
 
-  <meta name="twitter:card" content="${imagenOg ? "summary_large_image" : "summary"}" />
+  <!-- Twitter / X -->
+  <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:title" content="${tituloEsc}" />
   <meta name="twitter:description" content="${bajadaEsc}" />
-  ${imagenOg ? `<meta name="twitter:image" content="${imagenOg}" />` : ""}
-
-  <script type="application/ld+json">${jsonLd}</script>
+  ${art.imagen_url ? `<meta name="twitter:image" content="${imagenMeta}" />` : ""}
 
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -143,81 +156,176 @@ export default async function handler(req, res) {
     tailwind.config = {
       theme: {
         extend: {
-          colors: { rey: '#1D4ED8', marino: '#0F172A', amarillo: '#FEF9C3', tinta: '#111827' },
-          fontFamily: { serif: ['Merriweather', 'Georgia', 'serif'], sans: ['Inter', 'system-ui', 'sans-serif'] }
+          colors: {
+            rey: '#1D4ED8',
+            marino: '#0F172A',
+            amarillo: '#FEF9C3',
+            tinta: '#111827',
+          },
+          fontFamily: {
+            serif: ['Merriweather', 'Georgia', 'serif'],
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+          }
         }
       }
     }
   </script>
+  <style>
+    body { color: #111827; background-color: #FFFFFF; -webkit-font-smoothing: antialiased; }
+    @keyframes tickerDesplazar {
+      0% { transform: translateX(0); }
+      100% { transform: translateX(-50%); }
+    }
+    .ticker-wrap {
+      overflow: hidden;
+      flex: 1;
+      position: relative;
+      mask-image: linear-gradient(to right, transparent, black 2%, black 98%, transparent);
+      -webkit-mask-image: linear-gradient(to right, transparent, black 2%, black 98%, transparent);
+    }
+    .ticker-track {
+      display: inline-flex;
+      width: max-content;
+      white-space: nowrap;
+      animation: tickerDesplazar ${duracionTicker}s linear infinite;
+    }
+    .ticker-wrap:hover .ticker-track {
+      animation-play-state: paused;
+    }
+  </style>
 </head>
-<body class="font-sans bg-white text-tinta antialiased selection:bg-rey selection:text-white">
+<body class="font-sans bg-white text-tinta selection:bg-rey selection:text-white">
 
+  <!-- BARRA SUPERIOR INSTITUCIONAL -->
   <div class="bg-marino text-white text-xs py-2 px-4">
-    <div class="max-w-5xl mx-auto flex justify-between items-center">
-      <a href="/" class="font-bold tracking-wider uppercase hover:text-amber-200 transition">← Portada El Metropolitano</a>
-      <span class="uppercase tracking-wider text-amber-200 font-semibold">${seccionEsc}</span>
+    <div class="max-w-7xl mx-auto flex flex-wrap justify-between items-center gap-2">
+      <div class="flex items-center space-x-3">
+        <span class="capitalize text-slate-300 font-medium">${fechaFormateada}</span>
+        <span class="text-slate-600 hidden sm:inline">|</span>
+        <span class="uppercase tracking-wider font-semibold text-amber-200 hidden sm:inline">Edición Digital</span>
+      </div>
+      <div class="flex items-center space-x-4">
+        <a href="/" class="hover:text-amber-200 transition font-semibold">🏠 Portada (Home)</a>
+        <a href="/?sec=Podcast" class="hover:text-amber-200 transition flex items-center gap-1.5 font-medium">
+          <span class="w-2 h-2 rounded-full bg-rey inline-block animate-pulse"></span>
+          <span>Podcast</span>
+        </a>
+      </div>
     </div>
   </div>
 
-  <header class="border-b-2 border-marino py-5 px-4 text-center">
-    <a href="/" class="inline-block">
-      <span class="font-serif font-black text-3xl sm:text-4xl tracking-tight text-tinta">EL METROPOLITANO</span>
-      <span class="block text-[10px] uppercase tracking-[0.25em] text-rey font-bold mt-1">Periodismo en Profundidad</span>
-    </a>
+  <!-- CABECERA + BARRA DE SECCIONES + CINTILLO CORREDIZO -->
+  <header class="max-w-7xl mx-auto px-4 pt-5 pb-3">
+    <div class="text-center pb-4">
+      <a href="/" class="inline-block group">
+        <span class="font-serif font-black text-3xl sm:text-5xl tracking-tight text-tinta group-hover:text-marino transition block">
+          EL METROPOLITANO
+        </span>
+        <div class="flex items-center justify-center gap-2 mt-1">
+          <span class="h-[2px] w-10 bg-rey"></span>
+          <span class="text-[10px] uppercase tracking-[0.25em] text-rey font-bold">Periodismo en Profundidad</span>
+          <span class="h-[2px] w-10 bg-rey"></span>
+        </div>
+      </a>
+    </div>
+
+    <!-- BARRA DE SECCIONES CON HOME -->
+    <nav class="border-y-2 border-marino bg-white sticky top-0 z-30">
+      <div class="max-w-7xl mx-auto flex items-center justify-between py-2 px-2">
+        <ul class="flex items-center space-x-1 sm:space-x-2 md:space-x-4 overflow-x-auto w-full text-sm font-bold tracking-tight whitespace-nowrap pb-1 md:pb-0">
+          <li><a href="/" class="px-2.5 py-1 rounded text-tinta hover:text-rey transition">🏠 Portada</a></li>
+          ${navItemsHtml}
+        </ul>
+      </div>
+    </nav>
+
+    <!-- CINTILLO CORREDIZO DE NOTICIAS DEL DÍA -->
+    <div class="mt-3 bg-marino text-white border border-marino flex items-center text-xs sm:text-sm overflow-hidden shadow-sm">
+      <div class="bg-rey text-white font-extrabold uppercase tracking-wider px-3 py-2 text-[11px] shrink-0 flex items-center gap-2 z-10 shadow">
+        <span class="w-2 h-2 rounded-full bg-amber-300 animate-ping"></span>
+        <span>Noticias del Día</span>
+      </div>
+      <div class="ticker-wrap py-2">
+        <div class="ticker-track font-medium text-slate-100">
+          ${itemsTickerHtml}<span class="text-rey font-black select-none">///</span>${itemsTickerHtml}
+        </div>
+      </div>
+    </div>
   </header>
 
-  <main class="max-w-3xl mx-auto px-4 py-8 sm:py-12">
-    <article>
-      <div class="text-xs font-extrabold uppercase tracking-widest text-rey mb-2">
-        ${seccionEsc} ${art.antetitulo ? "· " + escaparHtml(art.antetitulo) : ""}
+  <!-- CONTENIDO DEL ARTÍCULO -->
+  <main class="max-w-3xl mx-auto px-4 py-8">
+    <div class="mb-4 flex flex-wrap items-center gap-2 text-xs font-extrabold uppercase tracking-wider text-rey">
+      <a href="/?sec=${encodeURIComponent(art.seccion || "")}" class="hover:underline">${seccionEsc}</a>
+      ${art.antetitulo ? `<span class="text-slate-400">·</span><span class="text-slate-600">${escapeHtml(art.antetitulo)}</span>` : ""}
+    </div>
+
+    <h1 class="font-serif font-black text-3xl sm:text-5xl text-tinta leading-tight">
+      ${tituloEsc}
+    </h1>
+
+    <p class="text-lg sm:text-xl text-slate-600 font-serif mt-4 leading-relaxed">
+      ${bajadaEsc}
+    </p>
+
+    <!-- METADATOS Y COMPARTIR -->
+    <div class="mt-6 py-4 border-y border-slate-200 flex flex-wrap items-center justify-between gap-4 text-xs text-slate-600">
+      <div>
+        <span class="block text-sm text-marino font-bold">Por ${autorEsc}</span>
+        ${art.rol_autor ? `<span class="block text-slate-500">${escapeHtml(art.rol_autor)}</span>` : ""}
+        <span class="block text-slate-400 mt-0.5 capitalize">${fechaFormateada} · Fuente: ${fuenteEsc}</span>
       </div>
-      <h1 class="font-serif font-black text-3xl sm:text-5xl text-tinta leading-tight">
-        ${tituloEsc}
-      </h1>
-      <p class="font-serif italic text-slate-600 text-lg sm:text-xl mt-4 leading-relaxed">
-        ${bajadaEsc}
-      </p>
-
-      <div class="flex flex-wrap items-center justify-between gap-3 text-xs text-slate-500 my-6 py-3.5 border-y border-slate-200">
-        <div>
-          <span>Por <strong class="text-marino">${autorEsc}</strong></span>
-          <span class="mx-2">•</span>
-          <span>${fechaFormateada}</span>
-        </div>
-        <div class="flex items-center gap-2">
-          <span class="bg-slate-100 px-2.5 py-1 rounded text-slate-600">${fuenteEsc}</span>
-          <button onclick="copiarEnlace()" id="btn-copiar" class="bg-rey hover:bg-marino text-white font-bold px-3 py-1 rounded transition cursor-pointer">
-            🔗 Compartir enlace
-          </button>
-        </div>
-      </div>
-
-      ${art.audio_url ? `
-        <div class="w-full mb-8 bg-slate-50 border border-slate-200 p-4 rounded">
-          <span class="text-[11px] font-bold uppercase tracking-wider text-rey block mb-2">🎧 Escuchar Episodio</span>
-          <audio controls class="w-full"><source src="${escaparHtml(art.audio_url)}"></audio>
-        </div>` : ""}
-
-      ${imagenOg ? `<img src="${imagenOg}" alt="${tituloEsc}" class="w-full max-h-[520px] object-cover mb-8" />` : ""}
-
-      ${renderizarVideo(art.video_url)}
-
-      <div class="font-serif text-base sm:text-lg text-tinta leading-relaxed space-y-5">
-        ${renderizarCuerpo(art.cuerpo, art.bajada)}
-      </div>
-
-      <div class="mt-12 pt-6 border-t-2 border-marino flex flex-wrap justify-between items-center gap-4">
-        <a href="/" class="text-xs font-bold uppercase tracking-wider text-rey hover:underline">← Volver a todas las noticias</a>
-        <a href="https://wa.me/?text=${encodeURIComponent(art.titulo + " — " + urlCanonica)}" target="_blank" rel="noopener noreferrer" class="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold px-4 py-2 rounded transition">
-          Compartir en WhatsApp
+      <div class="flex items-center gap-2">
+        <button onclick="copiarEnlace()" id="btn-copiar" class="bg-slate-100 hover:bg-rey hover:text-white text-marino font-bold px-3 py-1.5 rounded transition">
+          🔗 Copiar enlace
+        </button>
+        <a href="https://wa.me/?text=${encodeURIComponent(art.titulo + " — " + urlCanonica)}" target="_blank" rel="noopener noreferrer" class="bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-3 py-1.5 rounded transition">
+          WhatsApp
         </a>
       </div>
+    </div>
+
+    <!-- MULTIMEDIA PRINCIPAL -->
+    ${art.imagen_url ? `
+      <figure class="my-8">
+        <img src="${escapeHtml(art.imagen_url)}" alt="${tituloEsc}" class="w-full max-h-[540px] object-cover rounded" />
+      </figure>` : ""}
+
+    ${art.audio_url ? `
+      <div class="my-6 bg-amarillo border border-marino/20 p-4 rounded">
+        <span class="text-[11px] font-extrabold uppercase tracking-wider text-rey block mb-2">🎧 Escuchar episodio / audio adjunto</span>
+        <audio controls class="w-full"><source src="${escapeHtml(art.audio_url)}"></audio>
+      </div>` : ""}
+
+    ${extraerEmbedVideo(art.video_url)}
+
+    <!-- CUERPO DE LA NOTICIA -->
+    <article class="mt-8 font-serif">
+      ${formatearParrafos(art.cuerpo)}
     </article>
+
+    <!-- PIE DE ARTÍCULO -->
+    <div class="mt-12 pt-6 border-t-2 border-marino flex flex-wrap items-center justify-between gap-4">
+      <a href="/" class="text-sm font-bold text-rey hover:underline">← Volver a la portada de El Metropolitano</a>
+      <a href="/?sec=${encodeURIComponent(art.seccion || "")}" class="text-sm font-bold text-marino hover:text-rey">Más en ${seccionEsc} →</a>
+    </div>
   </main>
 
-  <footer class="bg-marino text-white mt-12 border-t-4 border-rey py-8 px-4 text-center text-xs text-slate-400">
-    <p class="font-serif font-bold text-white text-lg mb-1">EL METROPOLITANO</p>
-    <p>© 2026 El Metropolitano · Periodismo, Análisis y Actualidad</p>
+  <!-- FOOTER -->
+  <footer class="bg-marino text-white mt-16 border-t-4 border-rey">
+    <div class="max-w-7xl mx-auto px-4 py-10 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-slate-300">
+      <div>
+        <span class="font-serif font-black text-xl text-white">EL METROPOLITANO</span>
+        <span class="block text-slate-400 mt-1">© 2026 El Metropolitano · Periodismo en Profundidad</span>
+      </div>
+      <div class="flex flex-wrap gap-4 font-semibold">
+        <a href="/" class="hover:text-amber-200">Portada</a>
+        <a href="/?sec=Venezuela" class="hover:text-amber-200">Venezuela</a>
+        <a href="/?sec=Internacional" class="hover:text-amber-200">Internacional</a>
+        <a href="/?sec=Opinión" class="hover:text-amber-200">Opinión</a>
+        <a href="https://wa.me/584129064070?text=Hola%2C%20me%20interesa%20publicidad%20en%20El%20Metropolitano" target="_blank" rel="noopener noreferrer" class="text-amber-200 hover:underline">Publicidad: +58 412 906 40 70</a>
+      </div>
+    </div>
   </footer>
 
   <script>
@@ -225,7 +333,7 @@ export default async function handler(req, res) {
       navigator.clipboard.writeText(window.location.href).then(() => {
         const btn = document.getElementById("btn-copiar");
         btn.textContent = "✅ ¡Enlace copiado!";
-        setTimeout(() => { btn.textContent = "🔗 Compartir enlace"; }, 2500);
+        setTimeout(() => { btn.textContent = "🔗 Copiar enlace"; }, 2500);
       });
     }
   </script>
@@ -234,8 +342,8 @@ export default async function handler(req, res) {
 
     res.setHeader("Content-Type", "text/html; charset=utf-8");
     res.setHeader("Cache-Control", "s-maxage=60, stale-while-revalidate=300");
-    res.status(200).send(html);
+    return res.status(200).send(html);
   } catch (err) {
-    res.status(500).send("Error cargando el artículo.");
+    return res.status(500).send("Error interno cargando el artículo: " + err.message);
   }
 }
