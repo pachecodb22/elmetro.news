@@ -30,6 +30,28 @@
   <style>
     body { color: #111827; background-color: #FFFFFF; -webkit-font-smoothing: antialiased; }
     .double-rule { border-top: 3px solid #0F172A; border-bottom: 1px solid #0F172A; height: 6px; }
+
+    /* CINTILLO CORREDIZO ESTILO CNN */
+    @keyframes tickerDesplazar {
+      0% { transform: translateX(0); }
+      100% { transform: translateX(-50%); }
+    }
+    .ticker-wrap {
+      overflow: hidden;
+      flex: 1;
+      position: relative;
+      mask-image: linear-gradient(to right, transparent, black 2%, black 98%, transparent);
+      -webkit-mask-image: linear-gradient(to right, transparent, black 2%, black 98%, transparent);
+    }
+    .ticker-track {
+      display: inline-flex;
+      width: max-content;
+      white-space: nowrap;
+      animation: tickerDesplazar 38s linear infinite;
+    }
+    .ticker-wrap:hover .ticker-track {
+      animation-play-state: paused;
+    }
   </style>
 </head>
 <body class="font-sans bg-white text-tinta selection:bg-rey selection:text-white">
@@ -112,10 +134,17 @@
       </div>
     </nav>
 
-    <!-- CINTILLO DE ÚLTIMA HORA -->
-    <div class="mt-3 bg-slate-50 border border-slate-200 px-3 py-2 flex items-center gap-3 text-xs sm:text-sm">
-      <span class="bg-rey text-white font-bold uppercase tracking-wider px-2 py-0.5 text-[11px] shrink-0">Última Hora</span>
-      <p id="cintillo-texto" class="truncate font-medium text-tinta">Cargando últimas noticias de El Metropolitano...</p>
+    <!-- CINTILLO CORREDIZO DE NOTICIAS DEL DÍA (ESTILO CNN) -->
+    <div class="mt-3 bg-marino text-white border border-marino flex items-center text-xs sm:text-sm overflow-hidden shadow-sm">
+      <div class="bg-rey text-white font-extrabold uppercase tracking-wider px-3 py-2 text-[11px] shrink-0 flex items-center gap-2 z-10 shadow">
+        <span class="w-2 h-2 rounded-full bg-amber-300 animate-ping"></span>
+        <span>Noticias del Día</span>
+      </div>
+      <div class="ticker-wrap py-2">
+        <div id="cintillo-track" class="ticker-track font-medium text-slate-100">
+          <span class="px-6 text-slate-300">Cargando titulares de la jornada en El Metropolitano...</span>
+        </div>
+      </div>
     </div>
   </header>
 
@@ -438,7 +467,19 @@
       const lista = ARTICULOS_GLOBALES;
       if (!lista.length) return;
 
-      document.getElementById("cintillo-texto").textContent = `${lista[0].seccion.toUpperCase()}: ${lista[0].titulo}`;
+      // CINTILLO CORREDIZO (DUPLICAMOS ITEMS PARA BUCLE CONTINUO SIN CORTES)
+      const titularesTicker = lista.slice(0, 8);
+      const bloqueItems = titularesTicker.map(art => `
+        <button onclick="abrirArticulo(${art.id})" class="inline-flex items-center gap-2 mx-6 hover:text-amber-300 transition cursor-pointer">
+          <span class="text-[10px] font-extrabold uppercase tracking-wider text-amber-300">${art.seccion}</span>
+          <span class="text-slate-400">•</span>
+          <span>${art.titulo}</span>
+        </button>
+      `).join('<span class="text-rey font-black select-none">///</span>');
+
+      const track = document.getElementById("cintillo-track");
+      track.innerHTML = bloqueItems + '<span class="text-rey font-black select-none">///</span>' + bloqueItems;
+      track.style.animationDuration = `${Math.max(24, titularesTicker.length * 7)}s`;
 
       const principal = lista.find(a => a.tipo === "principal") || lista[0];
       if (principal) {
