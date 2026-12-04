@@ -1,11 +1,12 @@
-import streamlit as st
-import streamlit.components.v1 as components
-from supabase import create_client, Client
+import json
+import re
+import uuid
+
 from google import genai
 from pydantic import BaseModel, Field
-import json
-import uuid
-import re
+import streamlit as st
+import streamlit.components.v1 as components
+from supabase import Client, create_client
 
 st.set_page_config(page_title="Suite Editorial · El Metropolitano", page_icon="📰", layout="wide")
 
@@ -25,6 +26,19 @@ st.markdown("""
         font-family: Georgia, 'Times New Roman', serif !important;
         font-size: 1.05rem !important;
         line-height: 1.65 !important;
+    }
+    /* Evita que contenedores ancestros bloqueen position: sticky */
+    section.main, .stMain, .stMainBlockContainer, [data-testid="stVerticalBlock"] {
+        overflow: visible !important;
+    }
+    /* Acompaña el desplazamiento vertical mientras se baja en el texto */
+    .barra-formato-sticky {
+        position: sticky;
+        top: 3.1rem;
+        z-index: 60;
+        background-color: #FFFFFF;
+        padding-top: 2px;
+        padding-bottom: 2px;
     }
 </style>
 <div class="header-box">
@@ -64,9 +78,10 @@ def subir_a_storage(archivo, carpeta: str) -> str:
     return supabase.storage.from_("multimedia").get_public_url(ruta)
 
 def render_barra_formato(indice_textarea: int = 2):
-    """Barra interactiva con Negrita, Cursiva, Subrayado, Cita, Subtítulo, Enlace e Imagen intercalada."""
+    """Barra interactiva fija al desplazarse con Negrita, Cursiva, Subrayado, Cita, Subtítulo, Enlace e Imagen."""
+    st.markdown('<div class="barra-formato-sticky">', unsafe_allow_html=True)
     components.html(f"""
-    <div style="display:flex; flex-wrap:wrap; gap:6px; align-items:center; background:#F8FAFC; border:1px solid #CBD5E1; border-radius:6px; padding:6px 10px; font-family:Inter, sans-serif;">
+    <div style="display:flex; flex-wrap:wrap; gap:6px; align-items:center; background:#F8FAFC; border:1px solid #CBD5E1; border-left:4px solid #1D4ED8; border-radius:6px; padding:6px 10px; font-family:Inter, sans-serif; box-shadow: 0 4px 12px rgba(15,23,42,0.08);">
         <span style="font-size:11px; font-weight:700; color:#475569; text-transform:uppercase; letter-spacing:0.05em; margin-right:4px;">Formato:</span>
         <button type="button" onclick="aplicar('**','**','Texto en negrita')" title="Negrita"
             style="background:white; border:1px solid #94A3B8; border-radius:4px; padding:4px 10px; font-weight:800; font-size:13px; color:#0F172A; cursor:pointer;">B</button>
@@ -86,6 +101,27 @@ def render_barra_formato(indice_textarea: int = 2):
             style="background:white; border:1px solid #0F172A; border-radius:4px; padding:4px 10px; font-weight:600; font-size:12px; color:#0F172A; cursor:pointer;">🖼️ Imagen</button>
     </div>
     <script>
+    (function activarStickyEnParent() {{
+        try {{
+            const parentDoc = window.parent.document;
+            const iframes = parentDoc.querySelectorAll('iframe');
+            for (const iframe of iframes) {{
+                if (iframe.contentWindow === window) {{
+                    // Subimos al contenedor de Streamlit que envuelve este iframe
+                    let wrapper = iframe.closest('[data-testid="stIFrame"]') || iframe.parentElement;
+                    if (wrapper && wrapper.parentElement) {{
+                        const stickyBox = wrapper.parentElement;
+                        stickyBox.style.position = 'sticky';
+                        stickyBox.style.top = '3.1rem';
+                        stickyBox.style.zIndex = '65';
+                        stickyBox.style.backgroundColor = '#FFFFFF';
+                    }}
+                    break;
+                }}
+            }}
+        }} catch (e) {{}}
+    }})();
+
     function obtenerTextarea() {{
         const areas = window.parent.document.querySelectorAll('textarea');
         return areas[{indice_textarea}] || areas[areas.length - 1];
@@ -152,6 +188,7 @@ def render_barra_formato(indice_textarea: int = 2):
     }}
     </script>
     """, height=48)
+    st.markdown('</div>', unsafe_allow_html=True)
 
 SECCIONES = ["Venezuela", "Internacional", "Deportes", "Cultura", "Opinión", "Especiales", "Podcast"]
 TIPOS_PORTADA = {
@@ -194,6 +231,9 @@ else:
 
 if st.session_state.pop("publicado_ok", False):
     st.toast("¡Publicación guardada en El Metropolitano!", icon="✅")
+
+if st.session_state.pop("edicion_guardada_ok", False):
+    st.toast("¡Cambios de la entrada guardados con éxito!", icon="💾")
 
 tab_editor, tab_gestion = st.tabs([
     "✍️ Redactar y Publicar",
@@ -387,6 +427,10 @@ with tab_editor:
 # PESTAÑA 2: GESTOR DE PUBLICACIONES
 # ==========================================
 with tab_gestion:
+    # Aviso persistente tras guardar cambios en una entrada editada
+    if "aviso_edicion" in st.session_state:
+        st.success(st.session_state.pop("aviso_edicion"))
+
     col_top1, col_top2 = st.columns([4, 1])
     with col_top1:
         st.markdown("### 🔎 Buscar y Filtrar Publicaciones")
@@ -468,6 +512,10 @@ with tab_gestion:
 
                 e_titulo = st.text_input("Título", value=art_sel["titulo"])
                 e_bajada = st.text_area("Sumario / Bajada", value=art_sel["bajada"], height=95)
+
+                # Barra de formato que acompaña al bajar por el cuerpo dentro del editor
+                render_barra_formato(indice_textarea=2)
+
                 e_cuerpo = st.text_area("Cuerpo", value=art_sel["cuerpo"], height=480)
 
                 e_m1, e_m2, e_m3 = st.columns(3)
@@ -487,6 +535,7 @@ with tab_gestion:
                     eliminar = st.form_submit_button("🗑️ Eliminar")
 
                 if guardar:
+                    titulo_limpio = e_titulo.strip()
                     supabase.table("articulos").update({
                         "seccion": e_sec,
                         "tipo": e_tipo,
@@ -494,7 +543,7 @@ with tab_gestion:
                         "fuente": e_fuente.strip() or "El Metropolitano",
                         "rol_autor": e_rol.strip(),
                         "antetitulo": e_ante.strip(),
-                        "titulo": e_titulo.strip(),
+                        "titulo": titulo_limpio,
                         "bajada": e_bajada.strip(),
                         "cuerpo": e_cuerpo.strip(),
                         "imagen_url": e_img.strip() if e_img.strip() else None,
@@ -502,7 +551,8 @@ with tab_gestion:
                         "video_url": e_vid.strip() if e_vid.strip() else None,
                         "publicado": e_pub
                     }).eq("id", art_sel["id"]).execute()
-                    st.success("Cambios guardados.")
+                    st.session_state["aviso_edicion"] = f"✅ Cambios guardados con éxito en «{titulo_limpio}»."
+                    st.session_state["edicion_guardada_ok"] = True
                     st.rerun()
 
                 if eliminar:
