@@ -389,64 +389,127 @@ with tab_editor:
 # PESTAÑA 2: GESTOR DE PUBLICACIONES
 # ==========================================
 with tab_gestion:
-    if st.button("🔄 Actualizar lista"):
-        st.rerun()
-    resp = supabase.table("articulos").select("*").order("created_at", desc=True).limit(30).execute()
+    col_top1, col_top2 = st.columns([4, 1])
+    with col_top1:
+        st.markdown("### 🔎 Buscar y Filtrar Publicaciones")
+    with col_top2:
+        if st.button("🔄 Actualizar lista", use_container_width=True):
+            st.rerun()
+
+    resp = supabase.table("articulos").select("*").order("created_at", desc=True).limit(300).execute()
     articulos = resp.data or []
+
     if articulos:
-        opciones = {f"[{a['id']}] {a['seccion']} · {a['titulo'][:65]}...": a for a in articulos}
-        art_sel = opciones[st.selectbox("Selecciona un artículo:", list(opciones.keys()))]
-        with st.form("form_editar"):
-            e_c1, e_c2, e_c3 = st.columns(3)
-            with e_c1:
-                idx_s = SECCIONES.index(art_sel["seccion"]) if art_sel["seccion"] in SECCIONES else 0
-                e_sec = st.selectbox("Sección", SECCIONES, index=idx_s)
-            with e_c2:
-                tipos_keys = list(TIPOS_PORTADA.keys())
-                idx_t = tipos_keys.index(art_sel["tipo"]) if art_sel["tipo"] in tipos_keys else 0
-                e_tipo = st.selectbox("Ubicación", tipos_keys, index=idx_t, format_func=lambda k: TIPOS_PORTADA[k])
-            with e_c3:
-                e_autor = st.text_input("Autor", value=art_sel["autor"])
+        c_f1, c_f2, c_f3, c_f4 = st.columns([2, 1.2, 1.2, 1])
+        with c_f1:
+            busq_texto = st.text_input(
+                "Palabra clave (título, sumario o cuerpo)",
+                placeholder="Ej: Metro, Caracas, economía...",
+                key="gestion_busq_texto"
+            ).strip().lower()
 
-            e_ante = st.text_input("Antetítulo", value=art_sel.get("antetitulo") or "")
-            e_titulo = st.text_input("Título", value=art_sel["titulo"])
-            e_bajada = st.text_area("Sumario / Bajada", value=art_sel["bajada"], height=95)
-            e_cuerpo = st.text_area("Cuerpo", value=art_sel["cuerpo"], height=480)
+        autores_unicos = ["Todos"] + sorted({(a.get("autor") or "Sin autor").strip() for a in articulos if a.get("autor")})
+        fuentes_unicas = ["Todas"] + sorted({(a.get("fuente") or "Sin fuente").strip() for a in articulos if a.get("fuente")})
+        secciones_unicas = ["Todas"] + sorted({(a.get("seccion") or "Sin sección").strip() for a in articulos if a.get("seccion")})
 
-            e_m1, e_m2, e_m3 = st.columns(3)
-            with e_m1:
-                e_img = st.text_input("URL Imagen", value=art_sel.get("imagen_url") or "")
-            with e_m2:
-                e_aud = st.text_input("URL Audio Podcast", value=art_sel.get("audio_url") or "")
-            with e_m3:
-                e_vid = st.text_input("URL Video", value=art_sel.get("video_url") or "")
+        with c_f2:
+            filtro_autor = st.selectbox("Autor", autores_unicos, key="gestion_filtro_autor")
+        with c_f3:
+            filtro_fuente = st.selectbox("Fuente", fuentes_unicas, key="gestion_filtro_fuente")
+        with c_f4:
+            filtro_seccion = st.selectbox("Sección", secciones_unicas, key="gestion_filtro_seccion")
 
-            e_pub = st.checkbox("Visible al público", value=art_sel["publicado"])
+        articulos_filtrados = []
+        for a in articulos:
+            autor_a = (a.get("autor") or "Sin autor").strip()
+            fuente_a = (a.get("fuente") or "Sin fuente").strip()
+            seccion_a = (a.get("seccion") or "Sin sección").strip()
+            texto_completo = f"{a.get('titulo', '')} {a.get('antetitulo', '')} {a.get('bajada', '')} {a.get('cuerpo', '')}".lower()
 
-            col_b1, col_b2 = st.columns(2)
-            with col_b1:
-                guardar = st.form_submit_button("💾 Guardar Cambios", type="primary")
-            with col_b2:
-                eliminar = st.form_submit_button("🗑️ Eliminar")
+            if busq_texto and busq_texto not in texto_completo:
+                continue
+            if filtro_autor != "Todos" and autor_a != filtro_autor:
+                continue
+            if filtro_fuente != "Todas" and fuente_a != filtro_fuente:
+                continue
+            if filtro_seccion != "Todas" and seccion_a != filtro_seccion:
+                continue
 
-            if guardar:
-                supabase.table("articulos").update({
-                    "seccion": e_sec,
-                    "tipo": e_tipo,
-                    "autor": e_autor,
-                    "antetitulo": e_ante,
-                    "titulo": e_titulo,
-                    "bajada": e_bajada,
-                    "cuerpo": e_cuerpo,
-                    "imagen_url": e_img.strip() if e_img.strip() else None,
-                    "audio_url": e_aud.strip() if e_aud.strip() else None,
-                    "video_url": e_vid.strip() if e_vid.strip() else None,
-                    "publicado": e_pub
-                }).eq("id", art_sel["id"]).execute()
-                st.success("Cambios guardados.")
-                st.rerun()
+            articulos_filtrados.append(a)
 
-            if eliminar:
-                supabase.table("articulos").delete().eq("id", art_sel["id"]).execute()
-                st.warning("Artículo eliminado.")
-                st.rerun()
+        st.caption(f"Mostrando **{len(articulos_filtrados)}** de **{len(articulos)}** publicaciones")
+
+        if not articulos_filtrados:
+            st.info("No se encontraron artículos con esa combinación de filtros.")
+        else:
+            opciones = {
+                f"[{a['id']}] {a['seccion']} · {a['titulo'][:58]}... ({a.get('autor') or 'Sin autor'} | {a.get('fuente') or 'Sin fuente'})": a
+                for a in articulos_filtrados
+            }
+            art_sel = opciones[st.selectbox("Selecciona una publicación para editar:", list(opciones.keys()))]
+
+            with st.form("form_editar"):
+                e_c1, e_c2, e_c3 = st.columns(3)
+                with e_c1:
+                    idx_s = SECCIONES.index(art_sel["seccion"]) if art_sel["seccion"] in SECCIONES else 0
+                    e_sec = st.selectbox("Sección", SECCIONES, index=idx_s)
+                with e_c2:
+                    tipos_keys = list(TIPOS_PORTADA.keys())
+                    idx_t = tipos_keys.index(art_sel["tipo"]) if art_sel["tipo"] in tipos_keys else 0
+                    e_tipo = st.selectbox("Ubicación", tipos_keys, index=idx_t, format_func=lambda k: TIPOS_PORTADA[k])
+                with e_c3:
+                    e_autor = st.text_input("Autor", value=art_sel.get("autor") or "")
+
+                e_m_ext1, e_m_ext2, e_m_ext3 = st.columns(3)
+                with e_m_ext1:
+                    e_fuente = st.text_input("Fuente", value=art_sel.get("fuente") or "El Metropolitano")
+                with e_m_ext2:
+                    e_rol = st.text_input("Cargo / Rol del autor", value=art_sel.get("rol_autor") or "")
+                with e_m_ext3:
+                    e_ante = st.text_input("Antetítulo", value=art_sel.get("antetitulo") or "")
+
+                e_titulo = st.text_input("Título", value=art_sel["titulo"])
+                e_bajada = st.text_area("Sumario / Bajada", value=art_sel["bajada"], height=95)
+                e_cuerpo = st.text_area("Cuerpo", value=art_sel["cuerpo"], height=480)
+
+                e_m1, e_m2, e_m3 = st.columns(3)
+                with e_m1:
+                    e_img = st.text_input("URL Imagen", value=art_sel.get("imagen_url") or "")
+                with e_m2:
+                    e_aud = st.text_input("URL Audio Podcast", value=art_sel.get("audio_url") or "")
+                with e_m3:
+                    e_vid = st.text_input("URL Video", value=art_sel.get("video_url") or "")
+
+                e_pub = st.checkbox("Visible al público", value=art_sel["publicado"])
+
+                col_b1, col_b2 = st.columns(2)
+                with col_b1:
+                    guardar = st.form_submit_button("💾 Guardar Cambios", type="primary")
+                with col_b2:
+                    eliminar = st.form_submit_button("🗑️ Eliminar")
+
+                if guardar:
+                    supabase.table("articulos").update({
+                        "seccion": e_sec,
+                        "tipo": e_tipo,
+                        "autor": e_autor.strip() or "Redacción El Metropolitano",
+                        "fuente": e_fuente.strip() or "El Metropolitano",
+                        "rol_autor": e_rol.strip(),
+                        "antetitulo": e_ante.strip(),
+                        "titulo": e_titulo.strip(),
+                        "bajada": e_bajada.strip(),
+                        "cuerpo": e_cuerpo.strip(),
+                        "imagen_url": e_img.strip() if e_img.strip() else None,
+                        "audio_url": e_aud.strip() if e_aud.strip() else None,
+                        "video_url": e_vid.strip() if e_vid.strip() else None,
+                        "publicado": e_pub
+                    }).eq("id", art_sel["id"]).execute()
+                    st.success("Cambios guardados.")
+                    st.rerun()
+
+                if eliminar:
+                    supabase.table("articulos").delete().eq("id", art_sel["id"]).execute()
+                    st.warning("Artículo eliminado.")
+                    st.rerun()
+    else:
+        st.info("Aún no hay artículos registrados en Supabase.")
