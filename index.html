@@ -77,7 +77,8 @@
         <span class="text-slate-600 hidden sm:inline">|</span>
         <span class="uppercase tracking-wider font-semibold text-amber-200 hidden sm:inline">Edición Digital</span>
       </div>
-      <div class="flex items-center space-x-2 sm:space-x-3">
+      <!-- BOTONES EN BARRA SUPERIOR: SOLO EN ESCRITORIO (lg+) -->
+      <div class="hidden lg:flex items-center space-x-3">
         <button id="btn-descargar-pdf" onclick="generarEdicionPDF()" class="bg-rey hover:bg-blue-600 text-white font-bold px-3 py-1 rounded text-[11px] tracking-wide transition flex items-center gap-1.5 shadow-sm">
           <span>📥 Descarga El Periódico aquí</span>
         </button>
@@ -130,76 +131,63 @@
 
     </div>
 
-    <!-- NAVEGACIÓN + MENÚ DESPLEGABLE + BUSCADOR -->
-    <nav class="border-y-2 border-marino bg-white sticky top-0 z-30">
-      <div class="max-w-7xl mx-auto flex flex-col md:flex-row items-center justify-between gap-2 py-2 px-2">
-        <div class="flex items-center gap-2 w-full md:w-auto">
-          <!-- MENÚ DESPLEGABLE DE SECCIONES Y BOTONES -->
-          <div id="contenedor-menu-desplegable" class="relative shrink-0">
-            <button
-              type="button"
-              id="btn-menu-desplegable"
-              onclick="toggleMenuDesplegable(event)"
-              aria-expanded="false"
-              class="px-3 py-1 rounded text-xs font-extrabold uppercase tracking-wider bg-marino hover:bg-rey text-white transition flex items-center gap-1.5"
-            >
-              <span>☰ Secciones</span>
-              <span id="flecha-desplegable" class="text-[10px] transition-transform">▾</span>
+    <!-- NAVEGACIÓN MÓVIL / TABLET (OCULTA EN ESCRITORIO lg+) -->
+    <nav class="block lg:hidden border-y-2 border-marino bg-white sticky top-0 z-30">
+      <div class="max-w-7xl mx-auto flex items-center justify-between gap-2 py-2 px-2">
+        <!-- MENÚ DESPLEGABLE DE SECCIONES Y BOTONES -->
+        <div id="contenedor-menu-desplegable" class="relative shrink-0">
+          <button
+            type="button"
+            id="btn-menu-desplegable"
+            onclick="toggleMenuDesplegable(event)"
+            aria-expanded="false"
+            class="px-3 py-1.5 rounded text-xs font-extrabold uppercase tracking-wider bg-marino hover:bg-rey text-white transition flex items-center gap-1.5"
+          >
+            <span>☰ Secciones</span>
+            <span id="flecha-desplegable" class="text-[10px] transition-transform">▾</span>
+          </button>
+
+          <div
+            id="menu-desplegable"
+            class="hidden absolute left-0 mt-2 w-64 bg-white border-2 border-marino rounded shadow-xl z-40 py-2 text-xs text-tinta"
+          >
+            <div class="px-3 py-1 text-[10px] font-extrabold uppercase tracking-wider text-slate-400">Secciones</div>
+            <button onclick="seleccionarDesdeMenu('Todas')" class="w-full text-left px-3 py-1.5 hover:bg-slate-100 font-semibold flex items-center justify-between">
+              <span>🏠 Portada</span>
+              <span class="text-[10px] text-slate-400">Inicio</span>
             </button>
+            <button onclick="seleccionarDesdeMenu('Venezuela')" class="w-full text-left px-3 py-1.5 hover:bg-slate-100 font-semibold">Venezuela</button>
+            <button onclick="seleccionarDesdeMenu('Internacional')" class="w-full text-left px-3 py-1.5 hover:bg-slate-100 font-semibold">Internacional</button>
+            <button onclick="seleccionarDesdeMenu('Deportes')" class="w-full text-left px-3 py-1.5 hover:bg-slate-100 font-semibold">Deportes</button>
+            <button onclick="seleccionarDesdeMenu('Cultura')" class="w-full text-left px-3 py-1.5 hover:bg-slate-100 font-semibold">Cultura</button>
+            <button onclick="seleccionarDesdeMenu('Opinión')" class="w-full text-left px-3 py-1.5 hover:bg-slate-100 font-semibold">Opinión</button>
+            <button onclick="seleccionarDesdeMenu('Especiales')" class="w-full text-left px-3 py-1.5 hover:bg-slate-100 font-semibold">Especiales</button>
+            <button onclick="seleccionarDesdeMenu('Podcast')" class="w-full text-left px-3 py-1.5 hover:bg-slate-100 font-semibold">Podcast</button>
 
-            <div
-              id="menu-desplegable"
-              class="hidden absolute left-0 mt-2 w-64 bg-white border-2 border-marino rounded shadow-xl z-40 py-2 text-xs text-tinta"
-            >
-              <div class="px-3 py-1 text-[10px] font-extrabold uppercase tracking-wider text-slate-400">Secciones</div>
-              <button onclick="seleccionarDesdeMenu('Todas')" class="w-full text-left px-3 py-1.5 hover:bg-slate-100 font-semibold flex items-center justify-between">
-                <span>🏠 Portada</span>
-                <span class="text-[10px] text-slate-400">Inicio</span>
+            <div class="my-1.5 border-t border-slate-200"></div>
+            <div class="px-3 py-1 text-[10px] font-extrabold uppercase tracking-wider text-slate-400">Accesos Rápidos</div>
+            <div class="px-2.5 pt-1 space-y-1.5">
+              <button onclick="cerrarMenuDesplegable(); generarEdicionPDF();" class="w-full bg-rey hover:bg-blue-600 text-white font-bold px-2.5 py-1.5 rounded text-[11px] text-left flex items-center gap-1.5 transition">
+                <span>📥 Descarga El Periódico aquí</span>
               </button>
-              <button onclick="seleccionarDesdeMenu('Venezuela')" class="w-full text-left px-3 py-1.5 hover:bg-slate-100 font-semibold">Venezuela</button>
-              <button onclick="seleccionarDesdeMenu('Internacional')" class="w-full text-left px-3 py-1.5 hover:bg-slate-100 font-semibold">Internacional</button>
-              <button onclick="seleccionarDesdeMenu('Deportes')" class="w-full text-left px-3 py-1.5 hover:bg-slate-100 font-semibold">Deportes</button>
-              <button onclick="seleccionarDesdeMenu('Cultura')" class="w-full text-left px-3 py-1.5 hover:bg-slate-100 font-semibold">Cultura</button>
-              <button onclick="seleccionarDesdeMenu('Opinión')" class="w-full text-left px-3 py-1.5 hover:bg-slate-100 font-semibold">Opinión</button>
-              <button onclick="seleccionarDesdeMenu('Especiales')" class="w-full text-left px-3 py-1.5 hover:bg-slate-100 font-semibold">Especiales</button>
-              <button onclick="seleccionarDesdeMenu('Podcast')" class="w-full text-left px-3 py-1.5 hover:bg-slate-100 font-semibold">Podcast</button>
-
-              <div class="my-1.5 border-t border-slate-200"></div>
-              <div class="px-3 py-1 text-[10px] font-extrabold uppercase tracking-wider text-slate-400">Accesos Rápidos</div>
-              <div class="px-2.5 pt-1 space-y-1.5">
-                <button onclick="cerrarMenuDesplegable(); generarEdicionPDF();" class="w-full bg-rey hover:bg-blue-600 text-white font-bold px-2.5 py-1.5 rounded text-[11px] text-left flex items-center gap-1.5 transition">
-                  <span>📥 Descarga El Periódico aquí</span>
-                </button>
-                <button onclick="cerrarMenuDesplegable(); abrirModalApoyanos();" class="w-full bg-amarillo hover:bg-amber-200 text-marino font-extrabold px-2.5 py-1.5 rounded text-[11px] text-left flex items-center gap-1.5 border border-amber-300 transition">
-                  <span>💛 Apóyanos</span>
-                </button>
-                <a href="#podcast-section" onclick="cerrarMenuDesplegable(); filtrarSeccion('Podcast');" class="w-full bg-white hover:bg-slate-100 text-marino font-bold px-2.5 py-1.5 rounded text-[11px] flex items-center gap-1.5 border border-slate-300 transition">
-                  <span class="w-2 h-2 rounded-full bg-rey inline-block"></span>
-                  <span>Podcast</span>
-                </a>
-              </div>
+              <button onclick="cerrarMenuDesplegable(); abrirModalApoyanos();" class="w-full bg-amarillo hover:bg-amber-200 text-marino font-extrabold px-2.5 py-1.5 rounded text-[11px] text-left flex items-center gap-1.5 border border-amber-300 transition">
+                <span>💛 Apóyanos</span>
+              </button>
+              <a href="#podcast-section" onclick="cerrarMenuDesplegable(); filtrarSeccion('Podcast');" class="w-full bg-white hover:bg-slate-100 text-marino font-bold px-2.5 py-1.5 rounded text-[11px] flex items-center gap-1.5 border border-slate-300 transition">
+                <span class="w-2 h-2 rounded-full bg-rey inline-block"></span>
+                <span>Podcast</span>
+              </a>
             </div>
           </div>
-
-          <ul id="nav-secciones" class="flex items-center space-x-1 sm:space-x-2 md:space-x-3 overflow-x-auto w-full md:w-auto text-sm font-bold tracking-tight whitespace-nowrap pb-1 md:pb-0">
-            <li><button onclick="filtrarSeccion('Todas')" data-sec="Todas" class="nav-btn px-2.5 py-1 rounded text-white bg-rey transition">🏠 Portada</button></li>
-            <li><button onclick="filtrarSeccion('Venezuela')" data-sec="Venezuela" class="nav-btn px-2.5 py-1 rounded text-tinta hover:text-rey transition">Venezuela</button></li>
-            <li><button onclick="filtrarSeccion('Internacional')" data-sec="Internacional" class="nav-btn px-2.5 py-1 rounded text-tinta hover:text-rey transition">Internacional</button></li>
-            <li><button onclick="filtrarSeccion('Deportes')" data-sec="Deportes" class="nav-btn px-2.5 py-1 rounded text-tinta hover:text-rey transition">Deportes</button></li>
-            <li><button onclick="filtrarSeccion('Cultura')" data-sec="Cultura" class="nav-btn px-2.5 py-1 rounded text-tinta hover:text-rey transition">Cultura</button></li>
-            <li><button onclick="filtrarSeccion('Opinión')" data-sec="Opinión" class="nav-btn px-2.5 py-1 rounded text-tinta hover:text-rey transition">Opinión</button></li>
-            <li><button onclick="filtrarSeccion('Especiales')" data-sec="Especiales" class="nav-btn px-2.5 py-1 rounded text-tinta hover:text-rey transition">Especiales</button></li>
-            <li><button onclick="filtrarSeccion('Podcast')" data-sec="Podcast" class="nav-btn px-2.5 py-1 rounded text-tinta hover:text-rey transition">Podcast</button></li>
-          </ul>
         </div>
 
-        <!-- CAJA DE BÚSQUEDA -->
-        <div class="relative w-full md:w-64 shrink-0">
+        <!-- CAJA DE BÚSQUEDA MÓVIL / TABLET -->
+        <div class="relative flex-1 max-w-xs">
           <input
             type="search"
             id="input-buscador"
             oninput="buscarNoticias(this.value)"
-            placeholder="Buscar noticias, temas o autor..."
+            placeholder="Buscar noticias..."
             class="w-full pl-8 pr-7 py-1 text-xs border border-slate-300 rounded focus:outline-none focus:border-rey bg-slate-50 focus:bg-white transition"
           />
           <svg class="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -423,7 +411,7 @@
     // PEGA AQUÍ ÚNICAMENTE TU ANON PUBLIC KEY EN UNA SOLA LÍNEA
     // ========================================================
     const SUPABASE_URL = "https://ozebjrugyqamizxkhxzy.supabase.co";
-    const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im96ZWJqcnVneXFhbWl6eGtoeHp5Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYzMDc2MjYsImV4cCI6MjExMTg4MzYyNn0.M-1PKRKW_qAOs0t5AT3bN8uSdNCxLpX7qVNyq6FLnq4";
+    const SUPABASE_ANON_KEY = "PEGA_AQUI_TU_ANON_PUBLIC_KEY";
 
     const supabaseClient = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
     let ARTICULOS_GLOBALES = [];
@@ -573,11 +561,6 @@
       }
 
       btnLimpiar.classList.remove("hidden");
-      document.querySelectorAll(".nav-btn").forEach(btn => {
-        btn.classList.remove("bg-rey", "text-white");
-        btn.classList.add("text-tinta");
-      });
-
       vistaPortada.classList.add("hidden");
       vistaSeccion.classList.remove("hidden");
 
@@ -718,14 +701,6 @@
 
     function filtrarSeccion(seccion) {
       limpiarBusqueda();
-      document.querySelectorAll(".nav-btn").forEach(btn => {
-        if (btn.dataset.sec.toLowerCase() === seccion.toLowerCase()) {
-          btn.classList.add("bg-rey", "text-white"); btn.classList.remove("text-tinta");
-        } else {
-          btn.classList.remove("bg-rey", "text-white"); btn.classList.add("text-tinta");
-        }
-      });
-
       const vistaPortada = document.getElementById("vista-portada");
       const vistaSeccion = document.getElementById("vista-seccion");
 
