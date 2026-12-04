@@ -1,5 +1,6 @@
 {
-  "builds": [
-    { "src": "index.html", "use": "@vercel/static" }
+  "rewrites": [
+    { "source": "/articulo/:id", "destination": "/api/articulo?id=:id" },
+    { "source": "/sitemap.xml", "destination": "/api/sitemap" }
   ]
 }
