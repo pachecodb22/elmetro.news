@@ -207,8 +207,8 @@
 
           <div class="mt-8 bg-marino text-white p-5 border-t-4 border-rey">
             <span class="text-[11px] font-bold uppercase tracking-widest text-amber-200">Edición Impresa Digital</span>
-            <h4 class="font-serif font-bold text-lg mt-1 leading-snug">Edición diaria en PDF</h4>
-            <p class="text-xs text-slate-300 mt-2 leading-relaxed">Llévate un resumen maquetado con la portada, las noticias más recientes y las columnas de opinión para leer sin conexión.</p>
+            <h4 class="font-serif font-bold text-lg mt-1 leading-snug">Edición de la jornada en PDF</h4>
+            <p class="text-xs text-slate-300 mt-2 leading-relaxed">Descarga el resumen maquetado con todas las noticias publicadas ayer, con sus fotografías y columnas de opinión para leer sin conexión.</p>
             <button onclick="generarEdicionPDF()" class="mt-4 inline-block text-xs font-bold uppercase tracking-wider text-white border-b border-rey pb-0.5 hover:text-amber-200 transition">
               Descarga El Periódico aquí →
             </button>
@@ -580,181 +580,323 @@
     }
 
     // ========================================================
-    // GENERADOR DE EDICIÓN DIGITAL DIARIA EN PDF (CLIENT-SIDE)
+    // CONVERSOR DE IMAGEN A DATA URL PARA jsPDF (CON FALLBACK)
     // ========================================================
-    function generarEdicionPDF() {
+    function cargarImagenParaPDF(url) {
+      return new Promise((resolve) => {
+        if (!url) return resolve(null);
+        const img = new Image();
+        img.crossOrigin = "anonymous";
+        const timeout = setTimeout(() => resolve(null), 6000);
+
+        img.onload = () => {
+          clearTimeout(timeout);
+          try {
+            const canvas = document.createElement("canvas");
+            const maxAncho = 800;
+            const escala = img.naturalWidth > maxAncho ? maxAncho / img.naturalWidth : 1;
+            canvas.width = Math.round(img.naturalWidth * escala);
+            canvas.height = Math.round(img.naturalHeight * escala);
+            const ctx = canvas.getContext("2d");
+            ctx.fillStyle = "#FFFFFF";
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+            resolve({
+              dataUrl: canvas.toDataURL("image/jpeg", 0.82),
+              ratio: canvas.naturalHeight / (canvas.naturalWidth || 1)
+            });
+          } catch (e) {
+            resolve(null);
+          }
+        };
+
+        img.onerror = () => {
+          clearTimeout(timeout);
+          resolve(null);
+        };
+
+        img.src = url;
+      });
+    }
+
+    // ========================================================
+    // GENERADOR DE EDICIÓN EN PDF (EXCLUSIVO DEL DÍA ANTERIOR + FOTOS)
+    // ========================================================
+    async function generarEdicionPDF() {
       if (!ARTICULOS_GLOBALES.length) {
         alert("Aún se están cargando las noticias de la edición. Intenta en unos segundos.");
         return;
       }
 
-      const { jsPDF } = window.jspdf;
-      const doc = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
-      const pageW = 210;
-      const pageH = 297;
-      const margin = 15;
-      const contentW = pageW - margin * 2;
-      let y = 16;
+      const btnPdf = document.getElementById("btn-descargar-pdf");
+      const textoOriginalBtn = btnPdf ? btnPdf.innerHTML : "";
+      if (btnPdf) {
+        btnPdf.disabled = true;
+        btnPdf.innerHTML = "<span>⏳ Maquetando edición PDF...</span>";
+      }
 
-      const fechaTexto = new Date().toLocaleDateString("es-ES", {
-        weekday: "long", year: "numeric", month: "long", day: "numeric"
-      }).toUpperCase();
+      try {
+        // 1. Ventana estricta del DÍA ANTERIOR: desde ayer 00:00:00 hasta hoy 00:00:00
+        const inicioHoy = new Date();
+        inicioHoy.setHours(0, 0, 0, 0);
 
-      function verificarSalto(alturaNecesaria) {
-        if (y + alturaNecesaria > pageH - 18) {
-          doc.addPage();
-          y = 18;
-          doc.setFont("times", "bold");
-          doc.setFontSize(9);
-          doc.setTextColor(15, 23, 42);
-          doc.text("EL METROPOLITANO · EDICIÓN DIGITAL", margin, 11);
-          doc.setFont("helvetica", "normal");
-          doc.setTextColor(100, 116, 139);
-          doc.text(fechaTexto, pageW - margin, 11, { align: "right" });
-          doc.setDrawColor(203, 213, 225);
-          doc.setLineWidth(0.3);
-          doc.line(margin, 13, pageW - margin, 13);
+        const inicioAyer = new Date(inicioHoy);
+        inicioAyer.setDate(inicioAyer.getDate() - 1);
+
+        let noticiasEdicion = ARTICULOS_GLOBALES.filter(art => {
+          const fechaArt = new Date(art.created_at);
+          return !isNaN(fechaArt) && fechaArt >= inicioAyer && fechaArt < inicioHoy;
+        });
+
+        // Respaldo automático si ayer no se publicaron notas
+        let esFallback = false;
+        if (noticiasEdicion.length === 0) {
+          noticiasEdicion = ARTICULOS_GLOBALES.slice(0, 8);
+          esFallback = true;
         }
-      }
 
-      // 1. CABECERA DE PERIÓDICO
-      doc.setFillColor(15, 23, 42);
-      doc.rect(margin, y, contentW, 24, "F");
+        // 2. Precargar en paralelo las fotografías de cada noticia
+        const articulosConFoto = await Promise.all(
+          noticiasEdicion.map(async (art) => ({
+            ...art,
+            imgPdf: await cargarImagenParaPDF(art.imagen)
+          }))
+        );
 
-      doc.setTextColor(255, 255, 255);
-      doc.setFont("times", "bold");
-      doc.setFontSize(22);
-      doc.text("EL METROPOLITANO", pageW / 2, y + 12, { align: "center" });
+        const { jsPDF } = window.jspdf;
+        const doc = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
+        const pageW = 210;
+        const pageH = 297;
+        const margin = 15;
+        const contentW = pageW - margin * 2;
+        let y = 15;
 
-      doc.setTextColor(254, 249, 195);
-      doc.setFont("helvetica", "bold");
-      doc.setFontSize(7.5);
-      doc.text("PERIODISMO EN PROFUNDIDAD  ·  EDICIÓN DIGITAL DIARIA", pageW / 2, y + 18.5, { align: "center" });
-      y += 28;
+        const fechaEdicionObj = esFallback ? new Date() : inicioAyer;
+        const fechaTexto = fechaEdicionObj.toLocaleDateString("es-ES", {
+          weekday: "long", year: "numeric", month: "long", day: "numeric"
+        }).toUpperCase();
 
-      doc.setTextColor(15, 23, 42);
-      doc.setFont("helvetica", "bold");
-      doc.setFontSize(8);
-      doc.text(fechaTexto, margin, y);
-      doc.setTextColor(29, 78, 216);
-      doc.text("CARACAS · MADRID  |  elmetro-news-9rkg.vercel.app", pageW - margin, y, { align: "right" });
-      y += 2.5;
+        function verificarSalto(alturaNecesaria) {
+          if (y + alturaNecesaria > pageH - 16) {
+            doc.addPage();
+            y = 18;
+            doc.setFont("times", "bold");
+            doc.setFontSize(9);
+            doc.setTextColor(15, 23, 42);
+            doc.text("EL METROPOLITANO · EDICIÓN DIGITAL", margin, 11);
+            doc.setFont("helvetica", "normal");
+            doc.setTextColor(100, 116, 139);
+            doc.text(fechaTexto, pageW - margin, 11, { align: "right" });
+            doc.setDrawColor(203, 213, 225);
+            doc.setLineWidth(0.3);
+            doc.line(margin, 13, pageW - margin, 13);
+          }
+        }
 
-      doc.setDrawColor(15, 23, 42);
-      doc.setLineWidth(0.8);
-      doc.line(margin, y, pageW - margin, y);
-      doc.setLineWidth(0.25);
-      doc.line(margin, y + 1.2, pageW - margin, y + 1.2);
-      y += 8;
+        // CABECERA DE PERIÓDICO
+        doc.setFillColor(15, 23, 42);
+        doc.rect(margin, y, contentW, 23, "F");
 
-      // 2. NOTICIA DE APERTURA (PORTADA)
-      const principal = ARTICULOS_GLOBALES.find(a => a.tipo === "principal") || ARTICULOS_GLOBALES[0];
-      if (principal) {
-        doc.setTextColor(29, 78, 216);
-        doc.setFont("helvetica", "bold");
-        doc.setFontSize(8.5);
-        doc.text(`${principal.seccion.toUpperCase()} ${principal.antetitulo ? "· " + principal.antetitulo.toUpperCase() : ""}`, margin, y);
-        y += 6;
-
-        doc.setTextColor(17, 24, 39);
+        doc.setTextColor(255, 255, 255);
         doc.setFont("times", "bold");
-        doc.setFontSize(18);
-        const lineasTitulo = doc.splitTextToSize(principal.titulo, contentW);
-        doc.text(lineasTitulo, margin, y);
-        y += lineasTitulo.length * 7 + 1;
+        doc.setFontSize(22);
+        doc.text("EL METROPOLITANO", pageW / 2, y + 11.5, { align: "center" });
 
-        doc.setTextColor(71, 85, 105);
-        doc.setFont("times", "italic");
-        doc.setFontSize(10.5);
-        const lineasBajada = doc.splitTextToSize(principal.bajada, contentW);
-        doc.text(lineasBajada, margin, y);
-        y += lineasBajada.length * 4.8 + 2;
-
-        doc.setTextColor(100, 116, 139);
+        doc.setTextColor(254, 249, 195);
         doc.setFont("helvetica", "bold");
-        doc.setFontSize(8);
-        doc.text(`Por ${principal.autor}  ·  ${principal.fecha}`, margin, y);
-        y += 5;
+        doc.setFontSize(7.5);
+        const subCabecera = esFallback
+          ? "PERIODISMO EN PROFUNDIDAD  ·  ÚLTIMAS PUBLICACIONES"
+          : "PERIODISMO EN PROFUNDIDAD  ·  EDICIÓN DIARIA COMPLETA";
+        doc.text(subCabecera, pageW / 2, y + 18, { align: "center" });
+        y += 27;
 
-        doc.setTextColor(30, 41, 59);
-        doc.setFont("times", "normal");
-        doc.setFontSize(10);
-        const resumenCuerpo = limpiarEtiquetasTexto((principal.cuerpo || []).slice(0, 2).join("\n\n"));
-        const lineasCuerpo = doc.splitTextToSize(resumenCuerpo, contentW);
-        verificarSalto(lineasCuerpo.length * 4.6 + 6);
-        doc.text(lineasCuerpo, margin, y);
-        y += lineasCuerpo.length * 4.6 + 6;
-
-        doc.setDrawColor(203, 213, 225);
-        doc.setLineWidth(0.4);
-        doc.line(margin, y, pageW - margin, y);
-        y += 7;
-      }
-
-      // 3. RESTO DE NOTICIAS DEL DÍA
-      const restantes = ARTICULOS_GLOBALES.filter(a => a.id !== principal.id).slice(0, 8);
-      if (restantes.length > 0) {
-        doc.setFillColor(29, 78, 216);
-        doc.rect(margin, y - 3.5, 3, 4.5, "F");
         doc.setTextColor(15, 23, 42);
         doc.setFont("helvetica", "bold");
-        doc.setFontSize(10);
-        doc.text("ACTUALIDAD Y ANÁLISIS DE LA JORNADA", margin + 5, y);
-        y += 6;
+        doc.setFontSize(8);
+        doc.text(`EDICIÓN DEL ${fechaTexto}`, margin, y);
+        doc.setTextColor(29, 78, 216);
+        doc.text("elmetro-news-9rkg.vercel.app", pageW - margin, y, { align: "right" });
+        y += 2.5;
 
-        restantes.forEach(art => {
-          const lineasTit = doc.splitTextToSize(art.titulo, contentW);
-          const lineasBaj = doc.splitTextToSize(art.bajada, contentW);
-          const bloqueAlto = 6 + lineasTit.length * 5.2 + lineasBaj.length * 4.3 + 8;
-          verificarSalto(bloqueAlto);
+        doc.setDrawColor(15, 23, 42);
+        doc.setLineWidth(0.8);
+        doc.line(margin, y, pageW - margin, y);
+        doc.setLineWidth(0.25);
+        doc.line(margin, y + 1.2, pageW - margin, y + 1.2);
+        y += 7.5;
 
-          const esOpinion = art.tipo === "opinion" || art.seccion === "Opinión";
-          if (esOpinion) {
-            doc.setFillColor(254, 249, 195);
-            doc.rect(margin - 1, y - 3.5, contentW + 2, bloqueAlto - 2, "F");
-          }
-
+        // NOTICIA PRINCIPAL DE LA EDICIÓN (CON FOTO A LA DERECHA)
+        const principal = articulosConFoto.find(a => a.tipo === "principal") || articulosConFoto[0];
+        if (principal) {
           doc.setTextColor(29, 78, 216);
           doc.setFont("helvetica", "bold");
-          doc.setFontSize(7.5);
-          doc.text(`${art.seccion.toUpperCase()}  ·  ${art.autor.toUpperCase()}`, margin + 1, y);
-          y += 4.5;
+          doc.setFontSize(8.5);
+          doc.text(
+            `${principal.seccion.toUpperCase()} ${principal.antetitulo ? "· " + principal.antetitulo.toUpperCase() : ""}`,
+            margin,
+            y
+          );
+          y += 5.5;
 
           doc.setTextColor(17, 24, 39);
-          doc.setFont("times", esOpinion ? "bolditalic" : "bold");
-          doc.setFontSize(12);
-          doc.text(lineasTit, margin + 1, y);
-          y += lineasTit.length * 5 + 1;
+          doc.setFont("times", "bold");
+          doc.setFontSize(17.5);
+          const lineasTitulo = doc.splitTextToSize(principal.titulo, contentW);
+          doc.text(lineasTitulo, margin, y);
+          y += lineasTitulo.length * 6.8 + 1.5;
+
+          doc.setTextColor(100, 116, 139);
+          doc.setFont("helvetica", "bold");
+          doc.setFontSize(8);
+          doc.text(`Por ${principal.autor}  ·  ${principal.fecha} (${principal.hora})`, margin, y);
+          y += 5;
+
+          const tieneFotoPrincipal = Boolean(principal.imgPdf);
+          const fotoPrincW = 66;
+          const fotoPrincH = 44;
+          const textoPrincW = tieneFotoPrincipal ? contentW - fotoPrincW - 5 : contentW;
 
           doc.setTextColor(51, 65, 85);
-          doc.setFont("helvetica", "normal");
-          doc.setFontSize(9);
-          doc.text(lineasBaj, margin + 1, y);
-          y += lineasBaj.length * 4.2 + 4;
+          doc.setFont("times", "italic");
+          doc.setFontSize(10.2);
+          const lineasBajada = doc.splitTextToSize(principal.bajada, textoPrincW);
 
-          doc.setDrawColor(226, 232, 240);
-          doc.setLineWidth(0.25);
+          doc.setTextColor(30, 41, 59);
+          doc.setFont("times", "normal");
+          doc.setFontSize(9.5);
+          const resumenCuerpo = limpiarEtiquetasTexto((principal.cuerpo || []).slice(0, 2).join("\n\n"));
+          const lineasCuerpo = doc.splitTextToSize(resumenCuerpo, textoPrincW).slice(0, 8);
+
+          const altoTextoPrinc = lineasBajada.length * 4.5 + lineasCuerpo.length * 4.2 + 2;
+          const altoBloquePrinc = Math.max(altoTextoPrinc, tieneFotoPrincipal ? fotoPrincH : 0);
+          verificarSalto(altoBloquePrinc + 6);
+
+          doc.setTextColor(51, 65, 85);
+          doc.setFont("times", "italic");
+          doc.setFontSize(10.2);
+          doc.text(lineasBajada, margin, y);
+
+          const yCuerpoPrinc = y + lineasBajada.length * 4.5 + 1.5;
+          doc.setTextColor(30, 41, 59);
+          doc.setFont("times", "normal");
+          doc.setFontSize(9.5);
+          doc.text(lineasCuerpo, margin, yCuerpoPrinc);
+
+          if (tieneFotoPrincipal) {
+            const xFotoPrinc = pageW - margin - fotoPrincW;
+            doc.setDrawColor(203, 213, 225);
+            doc.setLineWidth(0.3);
+            doc.rect(xFotoPrinc - 0.5, y - 3, fotoPrincW + 1, fotoPrincH + 1);
+            doc.addImage(principal.imgPdf.dataUrl, "JPEG", xFotoPrinc, y - 2.5, fotoPrincW, fotoPrincH);
+          }
+
+          y += altoBloquePrinc + 5;
+          doc.setDrawColor(15, 23, 42);
+          doc.setLineWidth(0.5);
           doc.line(margin, y, pageW - margin, y);
-          y += 5;
-        });
-      }
+          y += 6.5;
+        }
 
-      const totalPaginas = doc.internal.getNumberOfPages();
-      for (let i = 1; i <= totalPaginas; i++) {
-        doc.setPage(i);
-        doc.setFont("helvetica", "normal");
-        doc.setFontSize(7.5);
-        doc.setTextColor(148, 163, 184);
-        doc.text(
-          `El Metropolitano · Edición Digital · Página ${i} de ${totalPaginas}`,
-          pageW / 2,
-          pageH - 9,
-          { align: "center" }
-        );
-      }
+        // RESTO DE NOTICIAS DE LA EDICIÓN (CON MINIATURA AL LADO DERECHO)
+        const restantes = articulosConFoto.filter(a => a.id !== principal.id);
+        if (restantes.length > 0) {
+          verificarSalto(16);
+          doc.setFillColor(29, 78, 216);
+          doc.rect(margin, y - 3.5, 3, 4.5, "F");
+          doc.setTextColor(15, 23, 42);
+          doc.setFont("helvetica", "bold");
+          doc.setFontSize(10);
+          doc.text(`RESUMEN INFORMATIVO (${restantes.length + 1} NOTICIAS DE LA EDICIÓN)`, margin + 5, y);
+          y += 6.5;
 
-      const fechaArchivo = new Date().toISOString().slice(0, 10);
-      doc.save(`El_Metropolitano_Edicion_${fechaArchivo}.pdf`);
+          const thumbW = 44;
+          const thumbH = 29;
+
+          restantes.forEach(art => {
+            const tieneFoto = Boolean(art.imgPdf);
+            const anchoTexto = tieneFoto ? contentW - thumbW - 6 : contentW - 2;
+
+            doc.setFont("times", "bold");
+            doc.setFontSize(11.5);
+            const lineasTit = doc.splitTextToSize(art.titulo, anchoTexto);
+
+            doc.setFont("helvetica", "normal");
+            doc.setFontSize(8.8);
+            const lineasBaj = doc.splitTextToSize(art.bajada, anchoTexto);
+
+            const altoTexto = 5 + lineasTit.length * 4.8 + lineasBaj.length * 4.0 + 3;
+            const bloqueAlto = Math.max(altoTexto, tieneFoto ? thumbH + 3 : 0);
+
+            verificarSalto(bloqueAlto + 4);
+
+            const esOpinion = art.tipo === "opinion" || art.seccion === "Opinión";
+            if (esOpinion) {
+              doc.setFillColor(254, 249, 195);
+              doc.rect(margin - 1, y - 3.5, contentW + 2, bloqueAlto + 1, "F");
+            }
+
+            // Metadatos
+            doc.setTextColor(29, 78, 216);
+            doc.setFont("helvetica", "bold");
+            doc.setFontSize(7.3);
+            doc.text(`${art.seccion.toUpperCase()}  ·  ${art.autor.toUpperCase()} · ${art.hora}`, margin + 1, y);
+
+            // Titular
+            doc.setTextColor(17, 24, 39);
+            doc.setFont("times", esOpinion ? "bolditalic" : "bold");
+            doc.setFontSize(11.5);
+            doc.text(lineasTit, margin + 1, y + 4.5);
+
+            // Bajada
+            doc.setTextColor(51, 65, 85);
+            doc.setFont("helvetica", "normal");
+            doc.setFontSize(8.8);
+            doc.text(lineasBaj, margin + 1, y + 4.5 + lineasTit.length * 4.8 + 0.8);
+
+            // Imagen al lado derecho
+            if (tieneFoto) {
+              const xThumb = pageW - margin - thumbW - 1;
+              const yThumb = y - 2;
+              doc.setDrawColor(203, 213, 225);
+              doc.setLineWidth(0.25);
+              doc.rect(xThumb - 0.4, yThumb - 0.4, thumbW + 0.8, thumbH + 0.8);
+              doc.addImage(art.imgPdf.dataUrl, "JPEG", xThumb, yThumb, thumbW, thumbH);
+            }
+
+            y += bloqueAlto + 3.5;
+            doc.setDrawColor(226, 232, 240);
+            doc.setLineWidth(0.25);
+            doc.line(margin, y, pageW - margin, y);
+            y += 4.5;
+          });
+        }
+
+        const totalPaginas = doc.internal.getNumberOfPages();
+        for (let i = 1; i <= totalPaginas; i++) {
+          doc.setPage(i);
+          doc.setFont("helvetica", "normal");
+          doc.setFontSize(7.5);
+          doc.setTextColor(148, 163, 184);
+          doc.text(
+            `El Metropolitano · Edición del ${fechaTexto} · Página ${i} de ${totalPaginas}`,
+            pageW / 2,
+            pageH - 9,
+            { align: "center" }
+          );
+        }
+
+        // Nombre del archivo con la fecha local de la edición (YYYY-MM-DD)
+        const anio = fechaEdicionObj.getFullYear();
+        const mes = String(fechaEdicionObj.getMonth() + 1).padStart(2, "0");
+        const dia = String(fechaEdicionObj.getDate()).padStart(2, "0");
+        doc.save(`El_Metropolitano_Edicion_${anio}-${mes}-${dia}.pdf`);
+      } finally {
+        if (btnPdf) {
+          btnPdf.disabled = false;
+          btnPdf.innerHTML = textoOriginalBtn;
+        }
+      }
     }
 
     const opcionesFecha = { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' };
