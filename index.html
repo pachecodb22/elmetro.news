@@ -77,9 +77,12 @@
         <span class="text-slate-600 hidden sm:inline">|</span>
         <span class="uppercase tracking-wider font-semibold text-amber-200 hidden sm:inline">Edición Digital</span>
       </div>
-      <div class="flex items-center space-x-3 sm:space-x-4">
+      <div class="flex items-center space-x-2 sm:space-x-3">
         <button id="btn-descargar-pdf" onclick="generarEdicionPDF()" class="bg-rey hover:bg-blue-600 text-white font-bold px-3 py-1 rounded text-[11px] tracking-wide transition flex items-center gap-1.5 shadow-sm">
           <span>📥 Descarga El Periódico aquí</span>
+        </button>
+        <button id="btn-apoyanos" onclick="abrirModalApoyanos()" class="bg-amarillo hover:bg-amber-200 text-marino font-extrabold px-3 py-1 rounded text-[11px] tracking-wide transition flex items-center gap-1 shadow-sm border border-amber-300">
+          <span>💛 Apóyanos</span>
         </button>
         <a href="#podcast-section" class="hover:text-amber-200 transition flex items-center gap-1.5 font-medium">
           <span class="w-2 h-2 rounded-full bg-rey inline-block animate-pulse"></span>
@@ -273,6 +276,65 @@
     </div>
   </main>
 
+  <!-- MODAL DE APOYO A LECTORES (PAGO MÓVIL Y BINANCE) -->
+  <div id="modal-apoyanos" class="hidden fixed inset-0 z-50 bg-marino/75 backdrop-blur-[2px] flex items-center justify-center p-4" onclick="cerrarModalApoyanosBackdrop(event)">
+    <div class="bg-white border-t-4 border-rey max-w-lg w-full rounded shadow-2xl overflow-hidden text-tinta">
+      <div class="bg-marino text-white px-5 py-4 flex items-center justify-between">
+        <div>
+          <span class="inline-block bg-amarillo text-marino text-[10px] font-extrabold uppercase tracking-widest px-2 py-0.5 rounded">Apoyo Editorial</span>
+          <h3 class="font-serif font-black text-xl mt-1">Apoya a El Metropolitano</h3>
+        </div>
+        <button onclick="cerrarModalApoyanos()" aria-label="Cerrar" class="text-slate-300 hover:text-white text-xl font-bold px-2">✕</button>
+      </div>
+
+      <div class="p-5 space-y-4 text-sm">
+        <p class="text-xs text-slate-600 leading-relaxed">
+          Tu aporte ayuda a sostener el diarismo, la reportería y los formatos sonoros independientes de <strong class="text-marino">El Metropolitano</strong>.
+        </p>
+
+        <!-- BLOQUE PAGO MÓVIL -->
+        <div class="bg-slate-50 border border-slate-200 rounded p-4">
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-xs font-extrabold uppercase tracking-wider text-rey">📱 Pago Móvil (Bs.)</span>
+            <button onclick="copiarTexto('BBVA Provincial (0108) | 0424-2335155 | C.I.: 29.571.966', 'btn-copiar-pm')" id="btn-copiar-pm" class="text-[11px] font-bold bg-amarillo hover:bg-amber-200 text-marino px-2.5 py-1 rounded border border-amber-300 transition">
+              Copiar datos
+            </button>
+          </div>
+          <ul class="space-y-1 text-xs text-slate-700">
+            <li><strong>Banco:</strong> <span class="font-semibold text-marino">BBVA Provincial (0108)</span></li>
+            <li><strong>Teléfono:</strong> <span class="font-semibold text-marino">0424-2335155</span></li>
+            <li><strong>C.I.:</strong> <span class="font-semibold text-marino">29.571.966</span></li>
+            <li><strong>Titular:</strong> <span class="font-semibold text-marino">Daeni José Pacheco Berroterán</span></li>
+          </ul>
+        </div>
+
+        <!-- BLOQUE BINANCE -->
+        <div class="bg-amarillo/45 border border-amber-300 rounded p-4">
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-xs font-extrabold uppercase tracking-wider text-marino">🟡 Binance Pay / USDT</span>
+            <button onclick="copiarTexto('184206982', 'btn-copiar-binance')" id="btn-copiar-binance" class="text-[11px] font-bold bg-marino hover:bg-slate-800 text-amarillo px-2.5 py-1 rounded transition">
+              Copiar ID
+            </button>
+          </div>
+          <ul class="space-y-1 text-xs text-slate-800">
+            <li><strong>Binance ID:</strong> <span class="font-semibold text-marino">184206982</span></li>
+            <li><strong>Moneda sugerida:</strong> <span class="font-semibold text-marino">USDT</span></li>
+            <li><strong>Titular:</strong> <span class="font-semibold text-marino">Daeni José Pacheco Berroterán</span></li>
+          </ul>
+        </div>
+
+        <div class="pt-1 flex flex-col sm:flex-row gap-2.5 justify-between items-center">
+          <a href="https://wa.me/584129064070?text=Hola%2C%20realic%C3%A9%20un%20aporte%20para%20apoyar%20a%20El%20Metropolitano" target="_blank" rel="noopener noreferrer" class="w-full sm:w-auto text-center bg-rey hover:bg-blue-700 text-white text-xs font-bold px-4 py-2.5 rounded transition">
+            Reportar aporte por WhatsApp →
+          </a>
+          <a href="/mediakit.html" class="w-full sm:w-auto text-center text-xs font-bold text-marino hover:text-rey underline px-2 py-1.5">
+            ¿Buscas pautar tu marca? Ver Media Kit
+          </a>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- FOOTER -->
   <footer class="bg-marino text-white mt-16 border-t-4 border-rey">
     <div class="max-w-7xl mx-auto px-4 py-12 grid grid-cols-1 md:grid-cols-4 gap-8">
@@ -297,6 +359,7 @@
           <li><button onclick="filtrarSeccion('Especiales')" class="hover:text-white">Especiales y Entrevistas</button></li>
           <li><button onclick="filtrarSeccion('Podcast')" class="hover:text-white">Podcast</button></li>
           <li><button onclick="generarEdicionPDF()" class="hover:text-amber-200 font-semibold">Descarga El Periódico aquí</button></li>
+          <li><button onclick="abrirModalApoyanos()" class="hover:text-amber-200 font-semibold">Apóyanos (Pago Móvil / Binance)</button></li>
           <li><a href="/mediakit.html" class="hover:text-amber-200 font-semibold">Media Kit y Tarifas</a></li>
           <li><a href="https://wa.me/584129064070?text=Hola%2C%20me%20interesa%20publicidad%20en%20El%20Metropolitano" target="_blank" rel="noopener noreferrer" class="hover:text-amber-200">Publicidad: +58 412 906 40 70</a></li>
         </ul>
@@ -315,6 +378,35 @@
 
     const supabaseClient = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
     let ARTICULOS_GLOBALES = [];
+
+    function abrirModalApoyanos() {
+      const modal = document.getElementById("modal-apoyanos");
+      if (modal) modal.classList.remove("hidden");
+    }
+
+    function cerrarModalApoyanos() {
+      const modal = document.getElementById("modal-apoyanos");
+      if (modal) modal.classList.add("hidden");
+    }
+
+    function cerrarModalApoyanosBackdrop(event) {
+      if (event.target && event.target.id === "modal-apoyanos") {
+        cerrarModalApoyanos();
+      }
+    }
+
+    function copiarTexto(texto, idBoton) {
+      const btn = document.getElementById(idBoton);
+      const original = btn ? btn.textContent : "";
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(texto).then(() => {
+          if (btn) {
+            btn.textContent = "¡Copiado!";
+            setTimeout(() => { btn.textContent = original; }, 1800);
+          }
+        });
+      }
+    }
 
     function normalizarTexto(txt) {
       return (txt || "")
@@ -446,7 +538,6 @@
       const lista = ARTICULOS_GLOBALES;
       if (!lista.length) return;
 
-      // CINTILLO CORREDIZO (DUPLICAMOS ITEMS PARA BUCLE CONTINUO SIN CORTES)
       const titularesTicker = lista.slice(0, 8);
       const bloqueItems = titularesTicker.map(art => `
         <a href="/articulo/${art.id}" class="inline-flex items-center gap-2 mx-6 hover:text-amber-300 transition cursor-pointer">
@@ -580,9 +671,6 @@
       window.scrollTo({ top: 0, behavior: "smooth" });
     }
 
-    // ========================================================
-    // CONVERSOR DE IMAGEN A DATA URL PARA jsPDF (CON FALLBACK)
-    // ========================================================
     function cargarImagenParaPDF(url) {
       return new Promise((resolve) => {
         if (!url) return resolve(null);
@@ -620,9 +708,6 @@
       });
     }
 
-    // ========================================================
-    // GENERADOR DE EDICIÓN EN PDF (EXCLUSIVO DEL DÍA ANTERIOR + FOTOS)
-    // ========================================================
     async function generarEdicionPDF() {
       if (!ARTICULOS_GLOBALES.length) {
         alert("Aún se están cargando las noticias de la edición. Intenta en unos segundos.");
