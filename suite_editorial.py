@@ -72,7 +72,7 @@ def subir_a_storage(archivo, carpeta: str) -> str:
     return supabase.storage.from_("multimedia").get_public_url(ruta)
 
 def render_barra_formato(indice_textarea: int = 2):
-    """Barra interactiva que acompaña al bajar en el texto sin cortar la página."""
+    """Barra interactiva que acompaña al bajar en el texto tanto en Redactar como en Editar."""
     st.markdown('<div class="barra-formato-sticky">', unsafe_allow_html=True)
     components.html(f"""
     <div id="barra-formato-elmetro" style="display:flex; flex-wrap:wrap; gap:6px; align-items:center; background:#F8FAFC; border:1px solid #CBD5E1; border-left:4px solid #1D4ED8; border-radius:6px; padding:6px 10px; font-family:Inter, sans-serif; box-shadow: 0 3px 10px rgba(15, 23, 42, 0.08);">
@@ -96,22 +96,31 @@ def render_barra_formato(indice_textarea: int = 2):
     </div>
     <script>
     (function fijarBarraAlBajar() {{
-        try {{
-            const parentDoc = window.parent.document;
-            const iframes = parentDoc.querySelectorAll('iframe');
-            for (const iframe of iframes) {{
-                if (iframe.contentWindow === window) {{
-                    const host = iframe.closest('[data-testid="stCustomComponentV1"]') || iframe.closest('[data-testid="stIFrame"]') || iframe.parentElement;
-                    if (host) {{
-                        host.style.position = 'sticky';
-                        host.style.top = '3rem';
-                        host.style.zIndex = '50';
-                        host.style.backgroundColor = '#FFFFFF';
+        function aplicarSticky() {{
+            try {{
+                const parentDoc = window.parent.document;
+                const iframes = parentDoc.querySelectorAll('iframe');
+                for (const iframe of iframes) {{
+                    if (iframe.contentWindow === window) {{
+                        const host =
+                            iframe.closest('[data-testid="stCustomComponentV1"]') ||
+                            iframe.closest('[data-testid="stElementContainer"]') ||
+                            iframe.closest('[data-testid="stIFrame"]') ||
+                            iframe.parentElement;
+                        if (host) {{
+                            host.style.position = 'sticky';
+                            host.style.top = '3rem';
+                            host.style.zIndex = '50';
+                            host.style.backgroundColor = '#FFFFFF';
+                        }}
+                        break;
                     }}
-                    break;
                 }}
-            }}
-        }} catch (e) {{}}
+            }} catch (e) {{}}
+        }}
+        aplicarSticky();
+        setTimeout(aplicarSticky, 250);
+        setTimeout(aplicarSticky, 800);
     }})();
 
     function obtenerTextarea() {{
