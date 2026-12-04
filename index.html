@@ -143,6 +143,37 @@
 
     </div>
 
+    <!-- BARRA DE SECCIONES HORIZONTAL COMPLETA + BUSCADOR EN ESCRITORIO (lg+) -->
+    <nav class="hidden lg:block border-y-2 border-marino bg-white sticky top-0 z-30">
+      <div class="max-w-7xl mx-auto flex items-center justify-between gap-4 py-2.5 px-1">
+        <div class="flex items-center flex-wrap gap-1 xl:gap-2 text-xs font-extrabold uppercase tracking-wider text-marino">
+          <button onclick="filtrarSeccion('Todas')" class="px-2.5 py-1 rounded hover:bg-slate-100 hover:text-rey transition">Portada</button>
+          <button onclick="filtrarSeccion('Venezuela')" class="px-2.5 py-1 rounded hover:bg-slate-100 hover:text-rey transition">Venezuela</button>
+          <button onclick="filtrarSeccion('Internacional')" class="px-2.5 py-1 rounded hover:bg-slate-100 hover:text-rey transition">Internacional</button>
+          <button onclick="filtrarSeccion('Deportes')" class="px-2.5 py-1 rounded hover:bg-slate-100 hover:text-rey transition">Deportes</button>
+          <button onclick="filtrarSeccion('Cultura')" class="px-2.5 py-1 rounded hover:bg-slate-100 hover:text-rey transition">Cultura</button>
+          <button onclick="filtrarSeccion('Opinión')" class="px-2.5 py-1 rounded hover:bg-slate-100 hover:text-rey transition">Opinión</button>
+          <button onclick="filtrarSeccion('Especiales')" class="px-2.5 py-1 rounded hover:bg-slate-100 hover:text-rey transition">Especiales</button>
+          <button onclick="filtrarSeccion('Podcast')" class="px-2.5 py-1 rounded hover:bg-slate-100 hover:text-rey transition">Podcast</button>
+        </div>
+
+        <!-- CAJA DE BÚSQUEDA ESCRITORIO -->
+        <div class="relative w-64 shrink-0">
+          <input
+            type="search"
+            id="input-buscador-desktop"
+            oninput="buscarNoticias(this.value)"
+            placeholder="Buscar noticias..."
+            class="w-full pl-8 pr-7 py-1 text-xs border border-slate-300 rounded focus:outline-none focus:border-rey bg-slate-50 focus:bg-white transition"
+          />
+          <svg class="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-4.35-4.35m0 0A7.5 7.5 0 103.5 10.5a7.5 7.5 0 0013.15 6.15z"/>
+          </svg>
+          <button id="btn-limpiar-busqueda-desktop" onclick="limpiarBusqueda(); filtrarSeccion('Todas');" class="hidden absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-tinta text-xs font-bold">✕</button>
+        </div>
+      </div>
+    </nav>
+
     <!-- NAVEGACIÓN MÓVIL / TABLET (OCULTA EN ESCRITORIO lg+) -->
     <nav class="block lg:hidden border-y-2 border-marino bg-white sticky top-0 z-30">
       <div class="max-w-7xl mx-auto flex items-center justify-between gap-2 py-2 px-2">
@@ -570,18 +601,21 @@
     function buscarNoticias(termino) {
       const q = normalizarTexto(termino).trim();
       const btnLimpiar = document.getElementById("btn-limpiar-busqueda");
+      const btnLimpiarDesk = document.getElementById("btn-limpiar-busqueda-desktop");
       const vistaPortada = document.getElementById("vista-portada");
       const vistaSeccion = document.getElementById("vista-seccion");
       const subtitulo = document.getElementById("subtitulo-seccion-activa");
 
       if (!q) {
-        btnLimpiar.classList.add("hidden");
+        if (btnLimpiar) btnLimpiar.classList.add("hidden");
+        if (btnLimpiarDesk) btnLimpiarDesk.classList.add("hidden");
         subtitulo.classList.add("hidden");
         filtrarSeccion("Todas");
         return;
       }
 
-      btnLimpiar.classList.remove("hidden");
+      if (btnLimpiar) btnLimpiar.classList.remove("hidden");
+      if (btnLimpiarDesk) btnLimpiarDesk.classList.remove("hidden");
       vistaPortada.classList.add("hidden");
       vistaSeccion.classList.remove("hidden");
 
@@ -611,8 +645,13 @@
 
     function limpiarBusqueda() {
       const input = document.getElementById("input-buscador");
+      const inputDesk = document.getElementById("input-buscador-desktop");
+      const btnLimpiar = document.getElementById("btn-limpiar-busqueda");
+      const btnLimpiarDesk = document.getElementById("btn-limpiar-busqueda-desktop");
       if (input) input.value = "";
-      document.getElementById("btn-limpiar-busqueda").classList.add("hidden");
+      if (inputDesk) inputDesk.value = "";
+      if (btnLimpiar) btnLimpiar.classList.add("hidden");
+      if (btnLimpiarDesk) btnLimpiarDesk.classList.add("hidden");
       document.getElementById("subtitulo-seccion-activa").classList.add("hidden");
     }
 
