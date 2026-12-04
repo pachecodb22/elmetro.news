@@ -27,18 +27,12 @@ st.markdown("""
         font-size: 1.05rem !important;
         line-height: 1.65 !important;
     }
-    /* Evita que contenedores ancestros bloqueen position: sticky */
-    section.main, .stMain, .stMainBlockContainer, [data-testid="stVerticalBlock"] {
-        overflow: visible !important;
-    }
-    /* Acompaña el desplazamiento vertical mientras se baja en el texto */
     .barra-formato-sticky {
         position: sticky;
-        top: 3.1rem;
-        z-index: 60;
+        top: 3rem;
+        z-index: 40;
         background-color: #FFFFFF;
-        padding-top: 2px;
-        padding-bottom: 2px;
+        padding: 2px 0;
     }
 </style>
 <div class="header-box">
@@ -78,10 +72,10 @@ def subir_a_storage(archivo, carpeta: str) -> str:
     return supabase.storage.from_("multimedia").get_public_url(ruta)
 
 def render_barra_formato(indice_textarea: int = 2):
-    """Barra interactiva fija al desplazarse con Negrita, Cursiva, Subrayado, Cita, Subtítulo, Enlace e Imagen."""
+    """Barra interactiva con Negrita, Cursiva, Subrayado, Cita, Subtítulo, Enlace e Imagen intercalada."""
     st.markdown('<div class="barra-formato-sticky">', unsafe_allow_html=True)
     components.html(f"""
-    <div style="display:flex; flex-wrap:wrap; gap:6px; align-items:center; background:#F8FAFC; border:1px solid #CBD5E1; border-left:4px solid #1D4ED8; border-radius:6px; padding:6px 10px; font-family:Inter, sans-serif; box-shadow: 0 4px 12px rgba(15,23,42,0.08);">
+    <div style="display:flex; flex-wrap:wrap; gap:6px; align-items:center; background:#F8FAFC; border:1px solid #CBD5E1; border-left:4px solid #1D4ED8; border-radius:6px; padding:6px 10px; font-family:Inter, sans-serif;">
         <span style="font-size:11px; font-weight:700; color:#475569; text-transform:uppercase; letter-spacing:0.05em; margin-right:4px;">Formato:</span>
         <button type="button" onclick="aplicar('**','**','Texto en negrita')" title="Negrita"
             style="background:white; border:1px solid #94A3B8; border-radius:4px; padding:4px 10px; font-weight:800; font-size:13px; color:#0F172A; cursor:pointer;">B</button>
@@ -101,27 +95,6 @@ def render_barra_formato(indice_textarea: int = 2):
             style="background:white; border:1px solid #0F172A; border-radius:4px; padding:4px 10px; font-weight:600; font-size:12px; color:#0F172A; cursor:pointer;">🖼️ Imagen</button>
     </div>
     <script>
-    (function activarStickyEnParent() {{
-        try {{
-            const parentDoc = window.parent.document;
-            const iframes = parentDoc.querySelectorAll('iframe');
-            for (const iframe of iframes) {{
-                if (iframe.contentWindow === window) {{
-                    // Subimos al contenedor de Streamlit que envuelve este iframe
-                    let wrapper = iframe.closest('[data-testid="stIFrame"]') || iframe.parentElement;
-                    if (wrapper && wrapper.parentElement) {{
-                        const stickyBox = wrapper.parentElement;
-                        stickyBox.style.position = 'sticky';
-                        stickyBox.style.top = '3.1rem';
-                        stickyBox.style.zIndex = '65';
-                        stickyBox.style.backgroundColor = '#FFFFFF';
-                    }}
-                    break;
-                }}
-            }}
-        }} catch (e) {{}}
-    }})();
-
     function obtenerTextarea() {{
         const areas = window.parent.document.querySelectorAll('textarea');
         return areas[{indice_textarea}] || areas[areas.length - 1];
@@ -319,10 +292,8 @@ with tab_editor:
         placeholder="Resumen en 1 o 2 líneas que acompaña al titular..."
     )
 
-    # Barra de formato editorial para el cuerpo
     render_barra_formato(indice_textarea=2)
 
-    # Cargador auxiliar para subir fotos desde el teléfono/PC y obtener la etiqueta lista
     with st.expander("📤 Subir imagen adicional para intercalar entre párrafos", expanded=False):
         c_sub1, c_sub2 = st.columns([2, 2])
         with c_sub1:
@@ -427,7 +398,6 @@ with tab_editor:
 # PESTAÑA 2: GESTOR DE PUBLICACIONES
 # ==========================================
 with tab_gestion:
-    # Aviso persistente tras guardar cambios en una entrada editada
     if "aviso_edicion" in st.session_state:
         st.success(st.session_state.pop("aviso_edicion"))
 
@@ -513,8 +483,7 @@ with tab_gestion:
                 e_titulo = st.text_input("Título", value=art_sel["titulo"])
                 e_bajada = st.text_area("Sumario / Bajada", value=art_sel["bajada"], height=95)
 
-                # Barra de formato que acompaña al bajar por el cuerpo dentro del editor
-                render_barra_formato(indice_textarea=2)
+                render_barra_formato(indice_textarea=1)
 
                 e_cuerpo = st.text_area("Cuerpo", value=art_sel["cuerpo"], height=480)
 
