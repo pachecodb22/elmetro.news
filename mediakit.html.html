@@ -1,0 +1,698 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Media Kit Comercial 2026 · El Metropolitano</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Merriweather:ital,wght@0,400;0,700;0,900;1,400&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --marino: #0F172A;
+      --rey: #1D4ED8;
+      --amarillo: #FEF9C3;
+      --tinta: #111827;
+      --gris: #475569;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background-color: #E2E8F0;
+      color: var(--tinta);
+      -webkit-font-smoothing: antialiased;
+      padding: 20px 12px;
+    }
+
+    /* BARRA DE ACCIÓN (NO SE IMPRIME) */
+    .no-print-bar {
+      max-width: 210mm;
+      margin: 0 auto 14px auto;
+      background: var(--marino);
+      color: white;
+      padding: 11px 18px;
+      border-radius: 6px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      box-shadow: 0 4px 12px rgba(15, 23, 42, 0.15);
+    }
+
+    .no-print-bar span {
+      font-size: 12.5px;
+      color: #CBD5E1;
+    }
+
+    .btn-print {
+      background: var(--rey);
+      color: white;
+      border: none;
+      padding: 8px 16px;
+      border-radius: 4px;
+      font-weight: 700;
+      font-size: 12.5px;
+      cursor: pointer;
+      transition: background 0.2s;
+      white-space: nowrap;
+    }
+
+    .btn-print:hover {
+      background: #2563EB;
+    }
+
+    /* HOJA A4 */
+    .page {
+      width: 210mm;
+      min-height: 297mm;
+      margin: 0 auto;
+      background: #FFFFFF;
+      box-shadow: 0 10px 30px rgba(15, 23, 42, 0.12);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      overflow: hidden;
+    }
+
+    /* CABECERA EDITORIAL */
+    .header {
+      background: var(--marino);
+      color: #FFFFFF;
+      padding: 20px 32px 18px 32px;
+      border-bottom: 5px solid var(--rey);
+    }
+
+    .header-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 9.5px;
+      text-transform: uppercase;
+      letter-spacing: 0.16em;
+      color: var(--amarillo);
+      font-weight: 700;
+      margin-bottom: 8px;
+    }
+
+    .header-top a {
+      color: var(--amarillo);
+      text-decoration: none;
+      border-bottom: 1px solid rgba(254, 249, 195, 0.45);
+      padding-bottom: 1px;
+    }
+
+    .header-top a:hover {
+      color: #FFFFFF;
+      border-bottom-color: #FFFFFF;
+    }
+
+    .brand-link {
+      display: inline-block;
+      text-decoration: none;
+      color: #FFFFFF;
+    }
+
+    .brand-link:hover .brand-title {
+      color: #DBEAFE;
+    }
+
+    .brand-title {
+      font-family: 'Merriweather', Georgia, serif;
+      font-weight: 900;
+      font-size: 30px;
+      letter-spacing: -0.01em;
+      line-height: 1.1;
+      transition: color 0.15s;
+    }
+
+    .brand-sub {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-top: 5px;
+    }
+
+    .brand-sub .line {
+      height: 2px;
+      width: 26px;
+      background: var(--rey);
+    }
+
+    .brand-sub span {
+      font-size: 10px;
+      text-transform: uppercase;
+      letter-spacing: 0.2em;
+      color: #93C5FD;
+      font-weight: 700;
+    }
+
+    /* CONTENIDO PRINCIPAL */
+    .content {
+      padding: 16px 32px;
+      flex: 1;
+    }
+
+    /* QUIÉNES SOMOS */
+    .about-box {
+      background: #F8FAFC;
+      border: 1px solid #E2E8F0;
+      border-left: 4px solid var(--rey);
+      padding: 11px 15px;
+      margin-bottom: 14px;
+      border-radius: 3px;
+    }
+
+    .about-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 5px;
+    }
+
+    .about-header h2 {
+      font-family: 'Merriweather', Georgia, serif;
+      font-weight: 900;
+      font-size: 14px;
+      color: var(--marino);
+    }
+
+    .about-header a {
+      font-size: 10.5px;
+      font-weight: 700;
+      color: var(--rey);
+      text-decoration: none;
+    }
+
+    .about-header a:hover {
+      text-decoration: underline;
+    }
+
+    .about-box p {
+      font-size: 11px;
+      line-height: 1.48;
+      color: #334155;
+      margin-bottom: 5px;
+    }
+
+    .about-box p:last-child {
+      margin-bottom: 0;
+    }
+
+    /* PILARES / AUDIENCIA */
+    .pillars-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin-bottom: 15px;
+    }
+
+    .pillar-card {
+      background: #FFFFFF;
+      border: 1px solid #CBD5E1;
+      border-top: 3px solid var(--marino);
+      padding: 9px 11px;
+      border-radius: 3px;
+    }
+
+    .pillar-card h3 {
+      font-size: 9.5px;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      color: var(--rey);
+      font-weight: 800;
+      margin-bottom: 3px;
+    }
+
+    .pillar-card p {
+      font-size: 10.5px;
+      line-height: 1.38;
+      color: #334155;
+    }
+
+    /* TÍTULOS DE SECCIÓN */
+    .section-title {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 2px solid var(--marino);
+      padding-bottom: 4px;
+      margin-bottom: 9px;
+    }
+
+    .section-title h2 {
+      font-family: 'Merriweather', Georgia, serif;
+      font-weight: 900;
+      font-size: 14.5px;
+      color: var(--marino);
+    }
+
+    .section-title span {
+      font-size: 9.5px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--rey);
+    }
+
+    /* TABLA DE TARIFAS */
+    table.rates-table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-bottom: 8px;
+      font-size: 10.8px;
+    }
+
+    table.rates-table th {
+      background: var(--marino);
+      color: #FFFFFF;
+      text-align: left;
+      padding: 6.5px 9px;
+      font-size: 9.5px;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      font-weight: 700;
+    }
+
+    table.rates-table td {
+      padding: 6.8px 9px;
+      border-bottom: 1px solid #E2E8F0;
+      vertical-align: top;
+      line-height: 1.34;
+    }
+
+    table.rates-table tr:nth-child(even) td {
+      background: #F8FAFC;
+    }
+
+    .format-name {
+      font-weight: 700;
+      color: var(--marino);
+      display: block;
+    }
+
+    .format-spec {
+      font-size: 9.8px;
+      color: var(--gris);
+    }
+
+    .price-badge {
+      font-weight: 800;
+      color: var(--rey);
+      white-space: nowrap;
+      font-size: 11.5px;
+    }
+
+    .negotiable-note {
+      font-size: 10.2px;
+      color: var(--marino);
+      background: #EFF6FF;
+      border-left: 3px solid var(--rey);
+      padding: 5px 10px;
+      margin-bottom: 13px;
+      font-weight: 500;
+    }
+
+    /* FRANJA AMARILLA DE PAQUETES COMBINADOS */
+    .packages-box {
+      background: var(--amarillo);
+      border: 1.5px solid var(--marino);
+      padding: 10px 14px;
+      margin-bottom: 13px;
+      border-radius: 3px;
+    }
+
+    .packages-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 8px;
+      border-bottom: 1px solid rgba(15, 23, 42, 0.15);
+      padding-bottom: 4px;
+    }
+
+    .packages-header h3 {
+      font-family: 'Merriweather', Georgia, serif;
+      font-weight: 900;
+      font-size: 13.5px;
+      color: var(--marino);
+    }
+
+    .packages-header span {
+      background: var(--rey);
+      color: white;
+      font-size: 9px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      padding: 2px 7px;
+      border-radius: 2px;
+    }
+
+    .packages-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .pkg-item {
+      background: #FFFFFF;
+      border: 1px solid rgba(15, 23, 42, 0.18);
+      padding: 8px 10px;
+      border-radius: 3px;
+    }
+
+    .pkg-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      margin-bottom: 3px;
+    }
+
+    .pkg-top strong {
+      font-size: 11.8px;
+      color: var(--marino);
+    }
+
+    .pkg-top .pkg-price {
+      font-weight: 900;
+      font-size: 13px;
+      color: var(--rey);
+    }
+
+    .pkg-item p {
+      font-size: 10.3px;
+      color: #334155;
+      line-height: 1.36;
+    }
+
+    /* CONDICIONES COMERCIALES */
+    .terms-grid {
+      display: grid;
+      grid-template-columns: 1.35fr 1fr;
+      gap: 14px;
+      font-size: 10.3px;
+      color: #334155;
+      line-height: 1.4;
+    }
+
+    .terms-list {
+      list-style: none;
+    }
+
+    .terms-list li {
+      margin-bottom: 4px;
+      padding-left: 12px;
+      position: relative;
+    }
+
+    .terms-list li::before {
+      content: "▪";
+      color: var(--rey);
+      font-weight: bold;
+      position: absolute;
+      left: 0;
+    }
+
+    .specs-box {
+      background: #F1F5F9;
+      border-left: 3px solid var(--marino);
+      padding: 8px 11px;
+    }
+
+    .specs-box strong {
+      display: block;
+      font-size: 9.8px;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--marino);
+      margin-bottom: 3px;
+    }
+
+    /* FOOTER DE CONTACTO */
+    .footer {
+      background: var(--marino);
+      color: #FFFFFF;
+      padding: 13px 32px;
+      border-top: 4px solid var(--rey);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .footer-left strong {
+      font-family: 'Merriweather', Georgia, serif;
+      font-size: 13px;
+      display: block;
+      color: #FFFFFF;
+    }
+
+    .footer-left span {
+      font-size: 10.5px;
+      color: #CBD5E1;
+    }
+
+    .footer-right {
+      text-align: right;
+    }
+
+    .cta-wa {
+      display: inline-block;
+      background: var(--amarillo);
+      color: var(--marino);
+      font-weight: 800;
+      font-size: 11.5px;
+      padding: 6px 12px;
+      border-radius: 3px;
+      text-decoration: none;
+    }
+
+    .footer-url {
+      display: block;
+      font-size: 10.5px;
+      color: #93C5FD;
+      margin-top: 4px;
+      text-decoration: none;
+      font-weight: 600;
+    }
+
+    /* ESTILOS DE IMPRESIÓN A4 */
+    @page {
+      size: A4 portrait;
+      margin: 0;
+    }
+
+    @media print {
+      body {
+        background: none;
+        padding: 0;
+      }
+      .no-print-bar {
+        display: none !important;
+      }
+      .page {
+        width: 100%;
+        min-height: 100vh;
+        box-shadow: none;
+        margin: 0;
+      }
+      * {
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- BARRA SUPERIOR DE ACCIÓN (SOLO VISIBLE EN PANTALLA) -->
+  <div class="no-print-bar">
+    <span>Vista previa lista para exportar en formato A4 (activa "Gráficos de fondo" al guardar como PDF).</span>
+    <button class="btn-print" onclick="window.print()">🖨️ Guardar / Imprimir como PDF</button>
+  </div>
+
+  <!-- DOCUMENTO MEDIA KIT A4 -->
+  <div class="page">
+    <!-- CABECERA -->
+    <header class="header">
+      <div class="header-top">
+        <span>Media Kit Comercial · Tarifario 2026</span>
+        <a href="https://elmetro-news-9rkg.vercel.app/" target="_blank" rel="noopener noreferrer">elmetro-news-9rkg.vercel.app ↗</a>
+      </div>
+      <a href="https://elmetro-news-9rkg.vercel.app/" target="_blank" rel="noopener noreferrer" class="brand-link">
+        <h1 class="brand-title">EL METROPOLITANO</h1>
+        <div class="brand-sub">
+          <div class="line"></div>
+          <span>Periodismo en Profundidad · Edición Digital y Podcast</span>
+        </div>
+      </a>
+    </header>
+
+    <!-- CUERPO -->
+    <main class="content">
+      <!-- QUIÉNES SOMOS -->
+      <section class="about-box">
+        <div class="about-header">
+          <h2>Quiénes Somos</h2>
+          <a href="https://elmetro-news-9rkg.vercel.app/" target="_blank" rel="noopener noreferrer">Visitar portal web →</a>
+        </div>
+        <p>
+          <strong><a href="https://elmetro-news-9rkg.vercel.app/" target="_blank" rel="noopener noreferrer" style="color: #0F172A; text-decoration: underline;">El Metropolitano</a></strong> es un medio de comunicación digital independiente dedicado al diarismo riguroso, la reportería de investigación, el análisis plural y la producción de formatos sonoros.
+        </p>
+        <p>
+          Nuestra misión es ofrecer información verificada, contexto editorial y cobertura cercana sobre el acontecer nacional e internacional, brindando a las marcas un entorno informativo confiable, sobrio y libre de publicidad invasiva.
+        </p>
+      </section>
+
+      <!-- 3 PILARES DE AUDIENCIA Y COBERTURA -->
+      <div class="pillars-grid">
+        <div class="pillar-card">
+          <h3>Perfil de Audiencia</h3>
+          <p>Profesionales, emprendedores, estudiantes universitarios y tomadores de decisión en Venezuela y la diáspora.</p>
+        </div>
+        <div class="pillar-card">
+          <h3>Secciones Activas</h3>
+          <p>Venezuela, Internacional, Deportes, Cultura, Opinión, Especiales de investigación y Podcast sonoro.</p>
+        </div>
+        <div class="pillar-card">
+          <h3>Ecosistema Multiplataforma</h3>
+          <p>Portal web indexado en Google, edición diaria descargable en PDF y difusión directa vía WhatsApp y redes.</p>
+        </div>
+      </div>
+
+      <!-- TABLA DE ESPACIOS Y TARIFAS -->
+      <div class="section-title">
+        <h2>Formatos Publicitarios y Tarifas de Lanzamiento</h2>
+        <span>Valores referenciales en USD · Precios negociables</span>
+      </div>
+
+      <table class="rates-table">
+        <thead>
+          <tr>
+            <th style="width: 27%;">Formato</th>
+            <th style="width: 35%;">Ubicación y Medidas</th>
+            <th style="width: 24%;">Beneficio Comercial</th>
+            <th style="width: 14%;">Tarifa</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>
+              <span class="format-name">Banner Cabecera</span>
+              <span class="format-spec">Izquierdo o Derecho</span>
+            </td>
+            <td>Portada principal, flanqueando el logotipo superior. Arte de <strong>240 × 90 px</strong> (JPG, PNG o GIF) con enlace directo.</td>
+            <td>Visibilidad inmediata en el primer pantallazo de todos los visitantes del portal.</td>
+            <td><span class="price-badge">$18 / mes</span></td>
+          </tr>
+          <tr>
+            <td>
+              <span class="format-name">Bloque en Artículos</span>
+              <span class="format-spec">Cierre de nota individual</span>
+            </td>
+            <td>Pie de todas las noticias publicadas (<strong>728 × 90 px</strong> o tarjeta patrocinada responsive con enlace).</td>
+            <td>Impacto directo sobre lectores comprometidos que completan la lectura de cada noticia.</td>
+            <td><span class="price-badge">$15 / mes</span></td>
+          </tr>
+          <tr>
+            <td>
+              <span class="format-name">Mención Edición PDF</span>
+              <span class="format-spec">Periódico descargable</span>
+            </td>
+            <td>Recuadro destacado en la edición diaria en PDF que los lectores descargan para leer sin conexión.</td>
+            <td>Alta permanencia y reenvío orgánico en grupos y chats de WhatsApp.</td>
+            <td><span class="price-badge">$10 / mes</span></td>
+          </tr>
+          <tr>
+            <td>
+              <span class="format-name">Publirreportaje</span>
+              <span class="format-spec">Nota patrocinada permanente</span>
+            </td>
+            <td>Publicación editorial de hasta 600 palabras + 2 fotografías + enlaces de contacto en sección temática.</td>
+            <td>Indexación permanente en Google Search y rotación en el cintillo <em>Noticias del Día</em>.</td>
+            <td><span class="price-badge">$15 único</span></td>
+          </tr>
+          <tr>
+            <td>
+              <span class="format-name">Patrocinio Podcast</span>
+              <span class="format-spec">Cuña sonora + ficha web</span>
+            </td>
+            <td>Mención comercial de 15–20 seg al inicio/cierre del episodio + enlace visible en el reproductor.</td>
+            <td>Asociación de marca con audiencia fiel de contenido de análisis en audio.</td>
+            <td><span class="price-badge">$12 / mes</span></td>
+          </tr>
+        </tbody>
+      </table>
+
+      <div class="negotiable-note">
+        <strong>Nota comercial:</strong> Todas nuestras tarifas son referenciales y <strong>negociables</strong>. Adaptamos propuestas y planes a medida según la duración de la campaña y el presupuesto de cada anunciante.
+      </div>
+
+      <!-- PAQUETES COMBINADOS EN FRANJA AMARILLA -->
+      <div class="packages-box">
+        <div class="packages-header">
+          <h3>Paquetes Combinados de Lanzamiento</h3>
+          <span>Mayor alcance · Tarifas negociables</span>
+        </div>
+        <div class="packages-grid">
+          <div class="pkg-item">
+            <div class="pkg-top">
+              <strong>Plan Presencia Digital</strong>
+              <span class="pkg-price">$25 / mes</span>
+            </div>
+            <p>Incluye <strong>1 Banner de Cabecera (240×90 px)</strong> + <strong>Bloque Patrocinado al cierre de todos los artículos</strong> durante 30 días continuos.</p>
+          </div>
+          <div class="pkg-item">
+            <div class="pkg-top">
+              <strong>Plan Lanzamiento Integral</strong>
+              <span class="pkg-price">$30 / mes</span>
+            </div>
+            <p>Incluye <strong>Banner de Cabecera</strong> + <strong>Bloque en Artículos</strong> + <strong>1 Publirreportaje mensual indexado</strong> + <strong>Mención en la Edición PDF diaria</strong>.</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- CONDICIONES Y ESPECIFICACIONES -->
+      <div class="section-title">
+        <h2>Condiciones de Contratación</h2>
+        <span>Activación en menos de 24 horas</span>
+      </div>
+
+      <div class="terms-grid">
+        <ul class="terms-list">
+          <li><strong>Modalidades de pago:</strong> Pago móvil, transferencia bancaria en bolívares (tasa oficial BCV del día), Zelle o USDT.</li>
+          <li><strong>Diseño incluido sin costo:</strong> Si el anunciante no dispone de diseñador gráfico, nuestra mesa editorial maqueta el banner con su logotipo y datos de contacto.</li>
+          <li><strong>Sin publicidad invasiva:</strong> Mantenemos un entorno limpio, libre de ventanas emergentes (pop-ups), garantizando prestigio y buena experiencia de lectura para las marcas.</li>
+        </ul>
+        <div class="specs-box">
+          <strong>Entrega de Materiales</strong>
+          Los artes gráficos (JPG, PNG o WebP en alta resolución) y el enlace de destino (WhatsApp, Instagram o sitio web) se reciben directamente vía WhatsApp comercial para su activación inmediata.
+        </div>
+      </div>
+    </main>
+
+    <!-- FOOTER DE CONTACTO -->
+    <footer class="footer">
+      <div class="footer-left">
+        <strong><a href="https://elmetro-news-9rkg.vercel.app/" target="_blank" rel="noopener noreferrer" style="color: #FFFFFF; text-decoration: none;">El Metropolitano</a> · Departamento Comercial</strong>
+        <span>Caracas, Venezuela · Periodismo en Profundidad</span>
+      </div>
+      <div class="footer-right">
+        <a class="cta-wa" href="https://wa.me/584129064070?text=Hola%2C%20revis%C3%A9%20el%20Media%20Kit%20de%20El%20Metropolitano%20y%20me%20interesa%20pautar" target="_blank" rel="noopener noreferrer">
+          📲 WhatsApp Comercial: +58 412 906 40 70
+        </a>
+        <a class="footer-url" href="https://elmetro-news-9rkg.vercel.app/" target="_blank" rel="noopener noreferrer">
+          https://elmetro-news-9rkg.vercel.app/
+        </a>
+      </div>
+    </footer>
+  </div>
+
+</body>
+</html>
