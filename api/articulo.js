@@ -2,6 +2,14 @@ const SUPABASE_URL = "https://ozebjrugyqamizxkhxzy.supabase.co";
 const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im96ZWJqcnVneXFhbWl6eGtoeHp5Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYzMDc2MjYsImV4cCI6MjExMTg4MzYyNn0.M-1PKRKW_qAOs0t5AT3bN8uSdNCxLpX7qVNyq6FLnq4";
 const SITE_URL = "https://elmetro-news-9rkg.vercel.app";
 
+// =========================================================================
+// MONETIZACIÓN AUTOMÁTICA (OPCIONAL):
+// Cuando te aprueben en Monetag, Adsterra o AdSense, pega aquí el código
+// <script>...</script> de tu banner (Native Banner o Display 728x90).
+// Mientras esté vacío (""), se mostrará el banner de pauta directa a WhatsApp.
+// =========================================================================
+const SCRIPT_RED_PUBLICITARIA = ``;
+
 function escapeHtml(str) {
   return String(str || "")
     .replace(/&/g, "&amp;")
@@ -73,7 +81,6 @@ export default async function handler(req, res) {
       Authorization: `Bearer ${SUPABASE_ANON_KEY}`
     };
 
-    // Consultar artículo actual + últimos 8 titulares para el cintillo corredizo en paralelo
     const [respArt, respTicker] = await Promise.all([
       fetch(`${SUPABASE_URL}/rest/v1/articulos?id=eq.${encodeURIComponent(id)}&publicado=eq.true&select=*`, { headers }),
       fetch(`${SUPABASE_URL}/rest/v1/articulos?publicado=eq.true&select=id,titulo,seccion&order=created_at.desc&limit=8`, { headers })
@@ -104,7 +111,6 @@ export default async function handler(req, res) {
       weekday: "long", day: "numeric", month: "long", year: "numeric"
     });
 
-    // Construir elementos del cintillo corredizo
     const listaTicker = Array.isArray(ultimas) && ultimas.length > 0 ? ultimas : [art];
     const itemsTickerHtml = listaTicker.map(t => `
       <a href="/articulo/${t.id}" class="inline-flex items-center gap-2 mx-6 hover:text-amber-300 transition cursor-pointer">
@@ -124,6 +130,19 @@ export default async function handler(req, res) {
         : "px-2.5 py-1 rounded text-tinta hover:text-rey transition";
       return `<li><a href="/?sec=${encodeURIComponent(sec)}" class="${clases}">${sec}</a></li>`;
     }).join("");
+
+    // Contenido del bloque publicitario híbrido (Red automática o Pauta directa)
+    const bloquePublicitarioHtml = SCRIPT_RED_PUBLICITARIA.trim()
+      ? SCRIPT_RED_PUBLICITARIA
+      : `
+        <a href="https://wa.me/584129064070?text=Hola%2C%20me%20interesa%20patrocinar%20los%20art%C3%ADculos%20de%20El%20Metropolitano" target="_blank" rel="noopener noreferrer" class="group block">
+          <span class="font-serif font-bold text-sm sm:text-base text-marino group-hover:text-rey transition block">
+            Promociona tu marca o servicio en las notas de El Metropolitano
+          </span>
+          <span class="text-xs text-slate-500 mt-1 block">
+            Pauta directa y menciones patrocinadas · 📲 WhatsApp: +58 412 906 40 70
+          </span>
+        </a>`;
 
     const html = `<!DOCTYPE html>
 <html lang="es">
@@ -304,8 +323,14 @@ export default async function handler(req, res) {
       ${formatearParrafos(art.cuerpo)}
     </article>
 
+    <!-- ESPACIO PUBLICITARIO ÚNICO (NO INVASIVO · MODO HÍBRIDO) -->
+    <aside aria-label="Publicidad" class="my-10 p-4 border border-dashed border-slate-300 bg-slate-50/90 rounded text-center min-h-[100px] flex flex-col items-center justify-center">
+      <span class="text-[10px] uppercase tracking-[0.2em] text-slate-400 font-bold mb-1">Espacio Patrocinado</span>
+      ${bloquePublicitarioHtml}
+    </aside>
+
     <!-- PIE DE ARTÍCULO -->
-    <div class="mt-12 pt-6 border-t-2 border-marino flex flex-wrap items-center justify-between gap-4">
+    <div class="mt-8 pt-6 border-t-2 border-marino flex flex-wrap items-center justify-between gap-4">
       <a href="/" class="text-sm font-bold text-rey hover:underline">← Volver a la portada de El Metropolitano</a>
       <a href="/?sec=${encodeURIComponent(art.seccion || "")}" class="text-sm font-bold text-marino hover:text-rey">Más en ${seccionEsc} →</a>
     </div>
