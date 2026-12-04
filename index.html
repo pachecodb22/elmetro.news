@@ -4,6 +4,19 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>El Metropolitano — Periodismo, Análisis y Actualidad</title>
+  <meta name="description" content="Diario digital dedicado al diarismo riguroso, la reportería de profundidad, el análisis plural y los formatos sonoros." />
+  <link rel="canonical" href="https://elmetro-news-9rkg.vercel.app/" />
+
+  <!-- Open Graph / Redes Sociales -->
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="El Metropolitano" />
+  <meta property="og:title" content="El Metropolitano — Periodismo, Análisis y Actualidad" />
+  <meta property="og:description" content="Diarismo, reportería de profundidad y análisis independiente." />
+  <meta property="og:url" content="https://elmetro-news-9rkg.vercel.app/" />
+
+  <!-- Verificación Google Search Console -->
+  <meta name="google-site-verification" content="JS5pEmZSxrQMBMjjRotb9XD0mtI8giU0ww4yp5YbImU" />
+
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -290,26 +303,6 @@
     </div>
   </footer>
 
-  <!-- MODAL DE LECTURA -->
-  <div id="modal-articulo" class="fixed inset-0 bg-black/70 z-50 hidden items-center justify-center p-4 overflow-y-auto">
-    <div class="bg-white max-w-3xl w-full max-h-[90vh] overflow-y-auto p-6 sm:p-10 relative shadow-2xl border-t-4 border-rey">
-      <button onclick="cerrarModal()" class="absolute top-4 right-4 text-slate-500 hover:text-tinta font-bold text-xl px-2">✕</button>
-      <span id="modal-seccion" class="text-xs font-bold uppercase tracking-widest text-rey">Sección</span>
-      <h2 id="modal-titulo" class="font-serif font-black text-2xl sm:text-4xl text-tinta mt-2 leading-tight"></h2>
-      <p id="modal-bajada" class="font-serif italic text-slate-600 text-base sm:text-lg mt-3 leading-relaxed"></p>
-      <div class="flex items-center gap-3 text-xs text-slate-500 my-4 py-3 border-y border-slate-200">
-        <span id="modal-autor" class="font-bold text-marino"></span>
-        <span>•</span>
-        <span id="modal-fecha"></span>
-        <span id="modal-fuente" class="ml-auto bg-slate-100 px-2 py-0.5 rounded text-slate-600"></span>
-      </div>
-      <div id="modal-audio-container" class="w-full mb-6 hidden bg-slate-50 border border-slate-200 p-4 rounded"></div>
-      <img id="modal-imagen" src="" alt="" class="w-full h-64 sm:h-80 object-cover mb-6 hidden" />
-      <div id="modal-video-container" class="w-full mb-6 hidden"></div>
-      <div id="modal-cuerpo" class="font-serif text-base sm:text-lg text-tinta leading-relaxed space-y-5"></div>
-    </div>
-  </div>
-
   <!-- CONEXIÓN SUPABASE -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script>
@@ -341,43 +334,6 @@
         .replace(/<u>(.*?)<\/u>/gi, "$1");
     }
 
-    function formatearInline(texto) {
-      let seguro = texto
-        .replace(/&/g, "&amp;")
-        .replace(/</g, "&lt;")
-        .replace(/>/g, "&gt;");
-      seguro = seguro.replace(/&lt;u&gt;([\s\S]*?)&lt;\/u&gt;/gi, '<u class="decoration-rey decoration-2 underline-offset-4">$1</u>');
-      seguro = seguro.replace(/\*\*(.+?)\*\*/g, '<strong class="font-bold text-marino">$1</strong>');
-      seguro = seguro.replace(/\*(.+?)\*/g, '<em class="italic">$1</em>');
-      seguro = seguro.replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noopener noreferrer" class="text-rey font-semibold underline decoration-rey/60 hover:text-marino transition">$1</a>');
-      return seguro;
-    }
-
-    function renderizarCuerpoEditorial(parrafos) {
-      return parrafos.map(p => {
-        const linea = p.trim();
-        const matchImg = linea.match(/^!\[(.*?)\]\((https?:\/\/[^\s)]+)\)$/);
-        if (matchImg) {
-          const pie = matchImg[1] ? formatearInline(matchImg[1]) : "";
-          const url = matchImg[2];
-          return `
-            <figure class="my-6 bg-slate-50 border border-slate-200 p-2.5 rounded">
-              <img src="${url}" alt="${matchImg[1] || 'Imagen del artículo'}" class="w-full max-h-[460px] object-cover mx-auto" />
-              ${pie ? `<figcaption class="font-sans text-xs text-slate-500 mt-2 px-1 leading-snug">${pie}</figcaption>` : ''}
-            </figure>`;
-        }
-        if (linea.startsWith("## ")) {
-          const contenido = formatearInline(linea.replace(/^##\s+/, ""));
-          return `<h3 class="font-serif font-black text-xl sm:text-2xl text-marino pt-3 pb-1 border-b border-slate-200 leading-snug">${contenido}</h3>`;
-        }
-        if (linea.startsWith("> ")) {
-          const contenido = formatearInline(linea.replace(/^>\s+/, ""));
-          return `<blockquote class="border-l-4 border-rey bg-slate-50 px-5 py-4 my-4 font-serif italic text-lg sm:text-xl text-marino leading-relaxed">“${contenido}”</blockquote>`;
-        }
-        return `<p>${formatearInline(linea)}</p>`;
-      }).join("");
-    }
-
     async function cargarNoticiasDesdeSupabase() {
       try {
         const { data, error } = await supabaseClient
@@ -405,15 +361,19 @@
       }
     }
 
+    function abrirArticulo(id) {
+      window.location.href = `/articulo/${id}`;
+    }
+
     function renderizarTarjetasGrid(listaArticulos, contenedor) {
       contenedor.innerHTML = listaArticulos.map(art => `
         <article class="border border-slate-200 p-5 hover:border-rey transition group flex flex-col justify-between bg-white">
-          <div onclick="abrirArticulo(${art.id})" class="cursor-pointer">
+          <a href="/articulo/${art.id}" class="block cursor-pointer">
             ${art.imagen ? `<img src="${art.imagen}" class="w-full h-44 object-cover mb-4" />` : ''}
             <span class="text-xs font-bold uppercase tracking-wider text-rey">${art.seccion} ${art.antetitulo ? '· ' + art.antetitulo : ''}</span>
             <h3 class="font-serif font-bold text-xl text-tinta mt-1 group-hover:text-rey transition">${art.titulo}</h3>
             <p class="text-sm text-slate-600 mt-2">${art.bajada}</p>
-          </div>
+          </a>
           <div>
             ${art.audio_url ? `<audio controls class="w-full mt-4 h-9"><source src="${art.audio_url}"></audio>` : ''}
             <span class="text-xs text-slate-400 mt-4 block">${art.autor} · ${art.fecha}</span>
@@ -482,11 +442,11 @@
       // CINTILLO CORREDIZO (DUPLICAMOS ITEMS PARA BUCLE CONTINUO SIN CORTES)
       const titularesTicker = lista.slice(0, 8);
       const bloqueItems = titularesTicker.map(art => `
-        <button onclick="abrirArticulo(${art.id})" class="inline-flex items-center gap-2 mx-6 hover:text-amber-300 transition cursor-pointer">
+        <a href="/articulo/${art.id}" class="inline-flex items-center gap-2 mx-6 hover:text-amber-300 transition cursor-pointer">
           <span class="text-[10px] font-extrabold uppercase tracking-wider text-amber-300">${art.seccion}</span>
           <span class="text-slate-400">•</span>
           <span>${art.titulo}</span>
-        </button>
+        </a>
       `).join('<span class="text-rey font-black select-none">///</span>');
 
       const track = document.getElementById("cintillo-track");
@@ -496,46 +456,48 @@
       const principal = lista.find(a => a.tipo === "principal") || lista[0];
       if (principal) {
         document.getElementById("noticia-principal").innerHTML = `
-          <div onclick="abrirArticulo(${principal.id})">
+          <a href="/articulo/${principal.id}" class="block">
             ${principal.imagen ? `<div class="overflow-hidden mb-4 bg-slate-100"><img src="${principal.imagen}" alt="${principal.titulo}" class="w-full h-72 sm:h-96 object-cover group-hover:scale-[1.01] transition duration-500" /></div>` : ''}
             <span class="text-xs font-extrabold uppercase tracking-wider text-rey">${principal.antetitulo || principal.seccion}</span>
             <h2 class="font-serif font-black text-2xl sm:text-4xl text-tinta mt-1.5 leading-tight group-hover:text-rey transition">${principal.titulo}</h2>
             <p class="text-slate-600 text-sm sm:text-base mt-3 leading-relaxed">${principal.bajada}</p>
             <div class="mt-3 text-xs text-slate-500 font-medium">Por <span class="text-marino font-bold">${principal.autor}</span> · ${principal.fecha}</div>
-          </div>`;
+          </a>`;
       }
 
       const secundarias = lista.filter(a => a.tipo === "secundaria").slice(0, 2);
       document.getElementById("noticias-secundarias").innerHTML = secundarias.map(art => `
-        <article onclick="abrirArticulo(${art.id})" class="group cursor-pointer flex flex-col justify-between">
-          <div>
+        <article class="group cursor-pointer flex flex-col justify-between">
+          <a href="/articulo/${art.id}" class="block">
             ${art.imagen ? `<img src="${art.imagen}" alt="${art.titulo}" class="w-full h-44 object-cover mb-3" />` : ''}
             <span class="text-[11px] font-extrabold uppercase tracking-wider text-rey">${art.seccion} ${art.antetitulo ? '· ' + art.antetitulo : ''}</span>
             <h3 class="font-serif font-bold text-lg text-tinta mt-1 leading-snug group-hover:text-rey transition">${art.titulo}</h3>
             <p class="text-xs text-slate-600 mt-2 leading-relaxed">${art.bajada}</p>
-          </div>
+          </a>
           <span class="text-[11px] text-slate-400 mt-3 block">${art.autor}</span>
         </article>`).join("");
 
       const diarismo = lista.filter(a => a.tipo === "diarismo").slice(0, 5);
       document.getElementById("lista-diarismo").innerHTML = diarismo.map(art => `
-        <article onclick="abrirArticulo(${art.id})" class="pt-3 first:pt-0 cursor-pointer group">
-          <div class="flex items-center gap-2 text-[11px] font-bold">
-            <span class="text-rey">${art.hora}</span><span class="text-slate-300">|</span>
-            <span class="uppercase tracking-wider text-slate-500">${art.seccion}</span>
-          </div>
-          <h4 class="font-serif font-bold text-sm text-tinta mt-1 group-hover:text-rey transition leading-snug">${art.titulo}</h4>
-          <p class="text-xs text-slate-500 mt-1 line-clamp-2">${art.bajada}</p>
+        <article class="pt-3 first:pt-0 cursor-pointer group">
+          <a href="/articulo/${art.id}" class="block">
+            <div class="flex items-center gap-2 text-[11px] font-bold">
+              <span class="text-rey">${art.hora}</span><span class="text-slate-300">|</span>
+              <span class="uppercase tracking-wider text-slate-500">${art.seccion}</span>
+            </div>
+            <h4 class="font-serif font-bold text-sm text-tinta mt-1 group-hover:text-rey transition leading-snug">${art.titulo}</h4>
+            <p class="text-xs text-slate-500 mt-1 line-clamp-2">${art.bajada}</p>
+          </a>
         </article>`).join("");
 
       const opiniones = lista.filter(a => a.tipo === "opinion" || a.seccion === "Opinión").slice(0, 3);
       document.getElementById("grid-opinion").innerHTML = opiniones.map(op => `
-        <article onclick="abrirArticulo(${op.id})" class="bg-white/80 hover:bg-white p-4 border border-marino/15 cursor-pointer transition group flex flex-col justify-between">
-          <div>
+        <article class="bg-white/80 hover:bg-white p-4 border border-marino/15 cursor-pointer transition group flex flex-col justify-between">
+          <a href="/articulo/${op.id}" class="block">
             <span class="text-[11px] font-extrabold uppercase tracking-wider text-rey">${op.autor}</span>
             <span class="block text-[10px] text-slate-500 mb-2">${op.rol || 'Columnista'}</span>
             <h4 class="font-serif italic font-bold text-base text-tinta group-hover:text-rey transition leading-snug">“${op.titulo}”</h4>
-          </div>
+          </a>
           <p class="text-xs text-slate-600 mt-3 pt-2 border-t border-slate-200/70">${op.bajada}</p>
         </article>`).join("");
 
@@ -543,7 +505,7 @@
       if (ultimoPodcast) {
         document.getElementById("caja-podcast-portada").innerHTML = `
           <span class="bg-rey text-white text-[10px] font-bold uppercase tracking-widest px-2 py-0.5">Podcast · El Metropolitano</span>
-          <h4 onclick="abrirArticulo(${ultimoPodcast.id})" class="font-serif font-bold text-lg text-marino leading-snug mt-3 cursor-pointer hover:text-rey transition">${ultimoPodcast.titulo}</h4>
+          <a href="/articulo/${ultimoPodcast.id}" class="block font-serif font-bold text-lg text-marino leading-snug mt-3 cursor-pointer hover:text-rey transition">${ultimoPodcast.titulo}</a>
           <p class="text-xs text-slate-600 mt-1.5 line-clamp-2">${ultimoPodcast.bajada}</p>
           ${ultimoPodcast.audio_url ? `<audio controls class="w-full mt-3 h-9"><source src="${ultimoPodcast.audio_url}"></audio>` : ''}
           <button onclick="filtrarSeccion('Podcast')" class="mt-4 w-full bg-rey hover:bg-marino text-white text-xs font-bold uppercase tracking-wider py-2.5 transition">
@@ -553,15 +515,15 @@
 
       const especiales = lista.filter(a => a.tipo === "especial" || a.seccion === "Especiales").slice(0, 3);
       document.getElementById("grid-especiales").innerHTML = especiales.map(esp => `
-        <article onclick="abrirArticulo(${esp.id})" class="group cursor-pointer border border-slate-200 hover:border-rey transition flex flex-col justify-between">
-          <div>
+        <article class="group cursor-pointer border border-slate-200 hover:border-rey transition flex flex-col justify-between">
+          <a href="/articulo/${esp.id}" class="block">
             ${esp.imagen ? `<div class="overflow-hidden"><img src="${esp.imagen}" alt="${esp.titulo}" class="w-full h-48 object-cover group-hover:scale-105 transition duration-500" /></div>` : ''}
             <div class="p-5">
               <span class="text-[11px] font-extrabold uppercase tracking-wider text-rey">${esp.antetitulo || 'ESPECIAL'}</span>
               <h4 class="font-serif font-bold text-lg text-tinta mt-1 leading-snug group-hover:text-rey transition">${esp.titulo}</h4>
               <p class="text-xs text-slate-600 mt-2 leading-relaxed">${esp.bajada}</p>
             </div>
-          </div>
+          </a>
           <div class="px-5 pb-4 text-[11px] text-slate-400 font-medium">${esp.autor} · ${esp.fecha}</div>
         </article>`).join("");
 
@@ -569,9 +531,11 @@
       Object.entries(mapColumnas).forEach(([sec, elemId]) => {
         const items = lista.filter(a => a.seccion === sec).slice(0, 4);
         document.getElementById(elemId).innerHTML = items.map(item => `
-          <article onclick="abrirArticulo(${item.id})" class="pt-3 first:pt-0 cursor-pointer group">
-            <h5 class="font-serif font-bold text-sm text-tinta group-hover:text-rey transition leading-snug">${item.titulo}</h5>
-            <span class="text-[11px] text-slate-400 mt-1 block">${item.autor}</span>
+          <article class="pt-3 first:pt-0 cursor-pointer group">
+            <a href="/articulo/${item.id}" class="block">
+              <h5 class="font-serif font-bold text-sm text-tinta group-hover:text-rey transition leading-snug">${item.titulo}</h5>
+              <span class="text-[11px] text-slate-400 mt-1 block">${item.autor}</span>
+            </a>
           </article>`).join("");
       });
     }
@@ -606,59 +570,6 @@
         renderizarTarjetasGrid(filtrados, grid);
       }
       window.scrollTo({ top: 0, behavior: "smooth" });
-    }
-
-    function abrirArticulo(id) {
-      const art = ARTICULOS_GLOBALES.find(a => a.id === id);
-      if (!art) return;
-      document.getElementById("modal-seccion").textContent = `${art.seccion} ${art.antetitulo ? '· ' + art.antetitulo : ''}`;
-      document.getElementById("modal-titulo").textContent = art.titulo;
-      document.getElementById("modal-bajada").textContent = art.bajada;
-      document.getElementById("modal-autor").textContent = `Por ${art.autor}`;
-      document.getElementById("modal-fecha").textContent = art.fecha || "Hoy";
-      document.getElementById("modal-fuente").textContent = art.fuente || "El Metropolitano";
-
-      const audContainer = document.getElementById("modal-audio-container");
-      if (art.audio_url) {
-        audContainer.innerHTML = `
-          <span class="text-[11px] font-bold uppercase tracking-wider text-rey block mb-2">🎧 Escuchar Episodio</span>
-          <audio controls class="w-full"><source src="${art.audio_url}"></audio>`;
-        audContainer.classList.remove("hidden");
-      } else {
-        audContainer.innerHTML = "";
-        audContainer.classList.add("hidden");
-      }
-
-      const imgEl = document.getElementById("modal-imagen");
-      if (art.imagen) { imgEl.src = art.imagen; imgEl.classList.remove("hidden"); }
-      else { imgEl.classList.add("hidden"); }
-
-      const vidContainer = document.getElementById("modal-video-container");
-      if (art.video_url) {
-        let embedHtml = "";
-        const ytMatch = art.video_url.match(/(?:youtube\.com\/(?:watch\?v=|embed\/|shorts\/)|youtu\.be\/)([a-zA-Z0-9_-]{11})/);
-        if (ytMatch) {
-          embedHtml = `<div class="aspect-video w-full"><iframe class="w-full h-full" src="https://www.youtube.com/embed/${ytMatch[1]}" frameborder="0" allowfullscreen></iframe></div>`;
-        } else {
-          embedHtml = `<video controls class="w-full max-h-96 bg-black"><source src="${art.video_url}"></video>`;
-        }
-        vidContainer.innerHTML = embedHtml;
-        vidContainer.classList.remove("hidden");
-      } else {
-        vidContainer.innerHTML = "";
-        vidContainer.classList.add("hidden");
-      }
-
-      document.getElementById("modal-cuerpo").innerHTML = renderizarCuerpoEditorial(art.cuerpo);
-      const modal = document.getElementById("modal-articulo");
-      modal.classList.remove("hidden"); modal.classList.add("flex");
-    }
-
-    function cerrarModal() {
-      document.getElementById("modal-audio-container").innerHTML = "";
-      document.getElementById("modal-video-container").innerHTML = "";
-      const modal = document.getElementById("modal-articulo");
-      modal.classList.add("hidden"); modal.classList.remove("flex");
     }
 
     // ========================================================
