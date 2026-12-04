@@ -252,13 +252,15 @@ with tab_editor:
 
     st.markdown("### 📝 Casillas de Redacción")
 
-    c_meta1, c_meta2, c_meta3 = st.columns(3)
+    c_meta1, c_meta2, c_meta3, c_meta4 = st.columns(4)
     with c_meta1:
         sec_final = st.selectbox("Sección", SECCIONES, index=st.session_state["ed_seccion_idx"])
     with c_meta2:
         tipo_final = st.selectbox("Ubicación en Portada", options=list(TIPOS_PORTADA.keys()), format_func=lambda k: TIPOS_PORTADA[k])
     with c_meta3:
         autor_final = st.text_input("Firma / Autor", key="ed_autor")
+    with c_meta4:
+        fuente_final = st.text_input("Fuente", key="ed_fuente", placeholder="Ej: El Metropolitano, EFE, Prensa UCV")
 
     antetitulo_final = st.text_input(
         "Antetítulo",
@@ -330,12 +332,8 @@ with tab_editor:
         if video_final.strip():
             st.video(video_final.strip())
 
-    with st.expander("⚙️ Opciones adicionales (Fuente y Cargo para Opinión)"):
-        c_ext1, c_ext2 = st.columns(2)
-        with c_ext1:
-            fuente_final = st.text_input("Etiqueta de Fuente", key="ed_fuente")
-        with c_ext2:
-            rol_final = st.text_input("Cargo / Rol (para Opinión)", key="ed_rol", placeholder="Ej: Columnista · El Metropolitano")
+    with st.expander("⚙️ Opciones adicionales (Cargo / Rol del autor para Opinión)"):
+        rol_final = st.text_input("Cargo / Rol (para Opinión)", key="ed_rol", placeholder="Ej: Columnista · El Metropolitano")
 
     col_act1, col_act2 = st.columns([3, 1])
     with col_act1:
