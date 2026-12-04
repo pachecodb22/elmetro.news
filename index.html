@@ -70,27 +70,27 @@
 <body class="font-sans bg-white text-tinta selection:bg-rey selection:text-white">
 
   <!-- BARRA SUPERIOR INSTITUCIONAL -->
-  <div class="bg-marino text-white text-xs py-2 px-4">
-    <div class="max-w-7xl mx-auto flex flex-wrap justify-between items-center gap-2">
-      <div class="flex items-center space-x-2 sm:space-x-3">
-        <span id="fecha-actual" class="text-slate-300 font-medium text-[11px] sm:text-xs"></span>
+  <div class="bg-marino text-white text-xs py-2 px-3 sm:px-4">
+    <div class="max-w-7xl mx-auto flex flex-nowrap justify-between items-center gap-2">
+      <div class="flex items-center space-x-2 sm:space-x-3 min-w-0">
+        <span id="fecha-actual" class="text-slate-300 font-medium text-[10px] sm:text-xs truncate"></span>
         <span class="text-slate-600 hidden sm:inline">|</span>
         <span class="uppercase tracking-wider font-semibold text-amber-200 hidden sm:inline">Edición Digital</span>
       </div>
 
-      <!-- BOTONES EN MÓVIL / TABLET (< lg): APÓYANOS Y PODCAST -->
-      <div class="flex lg:hidden items-center space-x-2">
-        <button onclick="abrirModalApoyanos()" class="bg-amarillo hover:bg-amber-200 text-marino font-extrabold px-2.5 py-1 rounded text-[11px] tracking-wide transition flex items-center gap-1 shadow-sm border border-amber-300">
+      <!-- BOTONES EN MÓVIL / TABLET (< lg): AL LADO DE LA FECHA -->
+      <div class="flex lg:hidden items-center space-x-1.5 shrink-0">
+        <button onclick="abrirModalApoyanos()" class="bg-amarillo hover:bg-amber-200 text-marino font-extrabold px-2 py-1 rounded text-[10px] sm:text-[11px] tracking-wide transition flex items-center gap-1 shadow-sm border border-amber-300 whitespace-nowrap">
           <span>💛 Apóyanos</span>
         </button>
-        <a href="#podcast-section" onclick="filtrarSeccion('Podcast')" class="bg-white hover:bg-slate-100 text-marino font-bold px-2.5 py-1 rounded text-[11px] tracking-wide transition flex items-center gap-1 shadow-sm border border-slate-200">
-          <span class="w-2 h-2 rounded-full bg-rey inline-block animate-pulse"></span>
+        <a href="#podcast-section" onclick="filtrarSeccion('Podcast')" class="bg-white hover:bg-slate-100 text-marino font-bold px-2 py-1 rounded text-[10px] sm:text-[11px] tracking-wide transition flex items-center gap-1 shadow-sm border border-slate-200 whitespace-nowrap">
+          <span class="w-1.5 h-1.5 sm:w-2 sm:h-2 rounded-full bg-rey inline-block animate-pulse"></span>
           <span>Podcast</span>
         </a>
       </div>
 
       <!-- BOTONES EN BARRA SUPERIOR: ESCRITORIO (lg+) -->
-      <div class="hidden lg:flex items-center space-x-3">
+      <div class="hidden lg:flex items-center space-x-3 shrink-0">
         <button id="btn-descargar-pdf" onclick="generarEdicionPDF()" class="bg-rey hover:bg-blue-600 text-white font-bold px-3 py-1 rounded text-[11px] tracking-wide transition flex items-center gap-1.5 shadow-sm">
           <span>📥 Descarga El Periódico aquí</span>
         </button>
