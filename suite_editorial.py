@@ -72,10 +72,10 @@ def subir_a_storage(archivo, carpeta: str) -> str:
     return supabase.storage.from_("multimedia").get_public_url(ruta)
 
 def render_barra_formato(indice_textarea: int = 2):
-    """Barra interactiva con Negrita, Cursiva, Subrayado, Cita, Subtítulo, Enlace e Imagen intercalada."""
+    """Barra interactiva que acompaña al bajar en el texto sin cortar la página."""
     st.markdown('<div class="barra-formato-sticky">', unsafe_allow_html=True)
     components.html(f"""
-    <div style="display:flex; flex-wrap:wrap; gap:6px; align-items:center; background:#F8FAFC; border:1px solid #CBD5E1; border-left:4px solid #1D4ED8; border-radius:6px; padding:6px 10px; font-family:Inter, sans-serif;">
+    <div id="barra-formato-elmetro" style="display:flex; flex-wrap:wrap; gap:6px; align-items:center; background:#F8FAFC; border:1px solid #CBD5E1; border-left:4px solid #1D4ED8; border-radius:6px; padding:6px 10px; font-family:Inter, sans-serif; box-shadow: 0 3px 10px rgba(15, 23, 42, 0.08);">
         <span style="font-size:11px; font-weight:700; color:#475569; text-transform:uppercase; letter-spacing:0.05em; margin-right:4px;">Formato:</span>
         <button type="button" onclick="aplicar('**','**','Texto en negrita')" title="Negrita"
             style="background:white; border:1px solid #94A3B8; border-radius:4px; padding:4px 10px; font-weight:800; font-size:13px; color:#0F172A; cursor:pointer;">B</button>
@@ -95,6 +95,25 @@ def render_barra_formato(indice_textarea: int = 2):
             style="background:white; border:1px solid #0F172A; border-radius:4px; padding:4px 10px; font-weight:600; font-size:12px; color:#0F172A; cursor:pointer;">🖼️ Imagen</button>
     </div>
     <script>
+    (function fijarBarraAlBajar() {{
+        try {{
+            const parentDoc = window.parent.document;
+            const iframes = parentDoc.querySelectorAll('iframe');
+            for (const iframe of iframes) {{
+                if (iframe.contentWindow === window) {{
+                    const host = iframe.closest('[data-testid="stCustomComponentV1"]') || iframe.closest('[data-testid="stIFrame"]') || iframe.parentElement;
+                    if (host) {{
+                        host.style.position = 'sticky';
+                        host.style.top = '3rem';
+                        host.style.zIndex = '50';
+                        host.style.backgroundColor = '#FFFFFF';
+                    }}
+                    break;
+                }}
+            }}
+        }} catch (e) {{}}
+    }})();
+
     function obtenerTextarea() {{
         const areas = window.parent.document.querySelectorAll('textarea');
         return areas[{indice_textarea}] || areas[areas.length - 1];
