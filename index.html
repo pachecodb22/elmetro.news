@@ -104,7 +104,7 @@
 
       <!-- LOGOTIPO CENTRAL -->
       <div class="text-center flex-1">
-        <a href="#" onclick="filtrarSeccion('Todas'); return false;" class="inline-block group">
+        <a href="/" onclick="filtrarSeccion('Todas'); return false;" class="inline-block group">
           <h1 class="font-serif font-black text-4xl sm:text-5xl md:text-6xl tracking-tight text-tinta group-hover:text-marino transition">
             EL METROPOLITANO
           </h1>
@@ -131,7 +131,7 @@
     <nav class="border-y-2 border-marino bg-white sticky top-0 z-30">
       <div class="max-w-7xl mx-auto flex flex-col md:flex-row items-center justify-between gap-2 py-2 px-2">
         <ul id="nav-secciones" class="flex items-center space-x-1 sm:space-x-2 md:space-x-4 overflow-x-auto w-full md:w-auto text-sm font-bold tracking-tight whitespace-nowrap pb-1 md:pb-0">
-          <li><button onclick="filtrarSeccion('Todas')" data-sec="Todas" class="nav-btn px-2.5 py-1 rounded text-white bg-rey transition">Portada</button></li>
+          <li><button onclick="filtrarSeccion('Todas')" data-sec="Todas" class="nav-btn px-2.5 py-1 rounded text-white bg-rey transition">🏠 Portada</button></li>
           <li><button onclick="filtrarSeccion('Venezuela')" data-sec="Venezuela" class="nav-btn px-2.5 py-1 rounded text-tinta hover:text-rey transition">Venezuela</button></li>
           <li><button onclick="filtrarSeccion('Internacional')" data-sec="Internacional" class="nav-btn px-2.5 py-1 rounded text-tinta hover:text-rey transition">Internacional</button></li>
           <li><button onclick="filtrarSeccion('Deportes')" data-sec="Deportes" class="nav-btn px-2.5 py-1 rounded text-tinta hover:text-rey transition">Deportes</button></li>
@@ -355,6 +355,12 @@
             cuerpo: item.cuerpo ? item.cuerpo.split("\n").filter(p => p.trim() !== "") : [item.bajada || ""]
           }));
           renderizarPortada();
+
+          const paramsUrl = new URLSearchParams(window.location.search);
+          const secInicial = paramsUrl.get("sec");
+          if (secInicial) {
+            filtrarSeccion(secInicial);
+          }
         }
       } catch (err) {
         console.error("Error conectando con Supabase:", err.message);
@@ -543,7 +549,7 @@
     function filtrarSeccion(seccion) {
       limpiarBusqueda();
       document.querySelectorAll(".nav-btn").forEach(btn => {
-        if (btn.dataset.sec === seccion) {
+        if (btn.dataset.sec.toLowerCase() === seccion.toLowerCase()) {
           btn.classList.add("bg-rey", "text-white"); btn.classList.remove("text-tinta");
         } else {
           btn.classList.remove("bg-rey", "text-white"); btn.classList.add("text-tinta");
@@ -555,6 +561,7 @@
 
       if (seccion === "Todas") {
         vistaPortada.classList.remove("hidden"); vistaSeccion.classList.add("hidden");
+        window.history.replaceState({}, "", "/");
         window.scrollTo({ top: 0, behavior: "smooth" }); return;
       }
 
