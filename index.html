@@ -92,14 +92,14 @@
   <!-- CABECERA CON ESPACIOS PUBLICITARIOS LATERALES -->
   <header class="max-w-7xl mx-auto px-4 pt-6 pb-4">
     <div class="flex flex-col lg:flex-row items-center justify-between gap-4 pb-5">
-      
-      <!-- ESPACIO PUBLICITARIO IZQUIERDO (240x90 px) -->
-      <a id="ad-header-izq" href="https://wa.me/584129064070?text=Hola%2C%20me%20interesa%20pautar%20en%20el%20espacio%20publicitario%20izquierdo%20de%20El%20Metropolitano" target="_blank" rel="noopener noreferrer" class="hidden lg:flex w-60 h-[90px] shrink-0 border border-dashed border-slate-300 bg-slate-50/80 hover:border-rey transition rounded flex-col items-center justify-center text-center px-3 group">
+
+      <!-- ESPACIO PUBLICITARIO IZQUIERDO (240x90 px -> ENLAZA AL MEDIA KIT) -->
+      <a id="ad-header-izq" href="/mediakit.html" class="hidden lg:flex w-60 h-[90px] shrink-0 border border-dashed border-slate-300 bg-slate-50/80 hover:border-rey transition rounded flex-col items-center justify-center text-center px-3 group">
         <span class="text-[9px] uppercase tracking-[0.2em] text-slate-400 font-bold">Publicidad · 240×90</span>
         <span class="mt-1 text-xs font-serif font-bold text-marino group-hover:text-rey transition leading-tight">
           Anuncia tu marca aquí
         </span>
-        <span class="text-[10px] text-slate-500 mt-0.5">📲 WhatsApp: +58 412 906 40 70</span>
+        <span class="text-[10px] text-rey font-semibold mt-0.5">Ver Media Kit y tarifas →</span>
       </a>
 
       <!-- LOGOTIPO CENTRAL -->
@@ -116,13 +116,13 @@
         </a>
       </div>
 
-      <!-- ESPACIO PUBLICITARIO DERECHO (240x90 px) -->
-      <a id="ad-header-der" href="https://wa.me/584129064070?text=Hola%2C%20me%20interesa%20pautar%20en%20el%20espacio%20publicitario%20derecho%20de%20El%20Metropolitano" target="_blank" rel="noopener noreferrer" class="hidden lg:flex w-60 h-[90px] shrink-0 border border-dashed border-slate-300 bg-slate-50/80 hover:border-rey transition rounded flex-col items-center justify-center text-center px-3 group">
+      <!-- ESPACIO PUBLICITARIO DERECHO (240x90 px -> ENLAZA AL MEDIA KIT) -->
+      <a id="ad-header-der" href="/mediakit.html" class="hidden lg:flex w-60 h-[90px] shrink-0 border border-dashed border-slate-300 bg-slate-50/80 hover:border-rey transition rounded flex-col items-center justify-center text-center px-3 group">
         <span class="text-[9px] uppercase tracking-[0.2em] text-slate-400 font-bold">Publicidad · 240×90</span>
         <span class="mt-1 text-xs font-serif font-bold text-marino group-hover:text-rey transition leading-tight">
           Espacio Patrocinado
         </span>
-        <span class="text-[10px] text-slate-500 mt-0.5">📲 WhatsApp: +58 412 906 40 70</span>
+        <span class="text-[10px] text-rey font-semibold mt-0.5">Ver Media Kit y tarifas →</span>
       </a>
 
     </div>
@@ -297,6 +297,7 @@
           <li><button onclick="filtrarSeccion('Especiales')" class="hover:text-white">Especiales y Entrevistas</button></li>
           <li><button onclick="filtrarSeccion('Podcast')" class="hover:text-white">Podcast</button></li>
           <li><button onclick="generarEdicionPDF()" class="hover:text-amber-200 font-semibold">Descarga El Periódico aquí</button></li>
+          <li><a href="/mediakit.html" class="hover:text-amber-200 font-semibold">Media Kit y Tarifas</a></li>
           <li><a href="https://wa.me/584129064070?text=Hola%2C%20me%20interesa%20publicidad%20en%20El%20Metropolitano" target="_blank" rel="noopener noreferrer" class="hover:text-amber-200">Publicidad: +58 412 906 40 70</a></li>
         </ul>
       </div>
@@ -636,7 +637,6 @@
       }
 
       try {
-        // 1. Ventana estricta del DÍA ANTERIOR: desde ayer 00:00:00 hasta hoy 00:00:00
         const inicioHoy = new Date();
         inicioHoy.setHours(0, 0, 0, 0);
 
@@ -648,14 +648,12 @@
           return !isNaN(fechaArt) && fechaArt >= inicioAyer && fechaArt < inicioHoy;
         });
 
-        // Respaldo automático si ayer no se publicaron notas
         let esFallback = false;
         if (noticiasEdicion.length === 0) {
           noticiasEdicion = ARTICULOS_GLOBALES.slice(0, 8);
           esFallback = true;
         }
 
-        // 2. Precargar en paralelo las fotografías de cada noticia
         const articulosConFoto = await Promise.all(
           noticiasEdicion.map(async (art) => ({
             ...art,
@@ -693,7 +691,6 @@
           }
         }
 
-        // CABECERA DE PERIÓDICO
         doc.setFillColor(15, 23, 42);
         doc.rect(margin, y, contentW, 23, "F");
 
@@ -726,7 +723,6 @@
         doc.line(margin, y + 1.2, pageW - margin, y + 1.2);
         y += 7.5;
 
-        // NOTICIA PRINCIPAL DE LA EDICIÓN (CON FOTO A LA DERECHA)
         const principal = articulosConFoto.find(a => a.tipo === "principal") || articulosConFoto[0];
         if (principal) {
           doc.setTextColor(29, 78, 216);
@@ -798,7 +794,6 @@
           y += 6.5;
         }
 
-        // RESTO DE NOTICIAS DE LA EDICIÓN (CON MINIATURA AL LADO DERECHO)
         const restantes = articulosConFoto.filter(a => a.id !== principal.id);
         if (restantes.length > 0) {
           verificarSalto(16);
@@ -836,25 +831,21 @@
               doc.rect(margin - 1, y - 3.5, contentW + 2, bloqueAlto + 1, "F");
             }
 
-            // Metadatos
             doc.setTextColor(29, 78, 216);
             doc.setFont("helvetica", "bold");
             doc.setFontSize(7.3);
             doc.text(`${art.seccion.toUpperCase()}  ·  ${art.autor.toUpperCase()} · ${art.hora}`, margin + 1, y);
 
-            // Titular
             doc.setTextColor(17, 24, 39);
             doc.setFont("times", esOpinion ? "bolditalic" : "bold");
             doc.setFontSize(11.5);
             doc.text(lineasTit, margin + 1, y + 4.5);
 
-            // Bajada
             doc.setTextColor(51, 65, 85);
             doc.setFont("helvetica", "normal");
             doc.setFontSize(8.8);
             doc.text(lineasBaj, margin + 1, y + 4.5 + lineasTit.length * 4.8 + 0.8);
 
-            // Imagen al lado derecho
             if (tieneFoto) {
               const xThumb = pageW - margin - thumbW - 1;
               const yThumb = y - 2;
@@ -886,7 +877,6 @@
           );
         }
 
-        // Nombre del archivo con la fecha local de la edición (YYYY-MM-DD)
         const anio = fechaEdicionObj.getFullYear();
         const mes = String(fechaEdicionObj.getMonth() + 1).padStart(2, "0");
         const dia = String(fechaEdicionObj.getDate()).padStart(2, "0");
