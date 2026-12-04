@@ -1,9 +1,4 @@
 {
-  "functions": {
-    "api/*.js": {
-      "runtime": "@vercel/node@3"
-    }
-  },
   "rewrites": [
     { "source": "/articulo/:id", "destination": "/api/articulo?id=:id" },
     { "source": "/sitemap.xml", "destination": "/api/sitemap" }
