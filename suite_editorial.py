@@ -1,6 +1,7 @@
 import os
 import re
 import uuid
+import urllib.parse
 from datetime import datetime, timezone
 import streamlit as st
 import streamlit.components.v1 as components
@@ -56,13 +57,30 @@ st.markdown(
         font-size: 11px;
         font-weight: 700;
     }
+    .btn-x-share {
+        display: inline-block;
+        width: 100%;
+        text-align: center;
+        background: #0F172A;
+        color: #FFFFFF !important;
+        text-decoration: none !important;
+        font-weight: 700;
+        font-size: 13px;
+        padding: 9px 14px;
+        border-radius: 6px;
+        border: 1px solid #334155;
+        transition: background 0.15s;
+    }
+    .btn-x-share:hover {
+        background: #1E293B;
+    }
     </style>
     """,
     unsafe_allow_html=True,
 )
 
 # ==============================================================================
-# CONFIGURACIÓN DE SUPABASE
+# CONFIGURACIÓN DE SUPABASE Y PORTAL
 # ==============================================================================
 SUPABASE_URL = st.secrets.get(
     "SUPABASE_URL",
@@ -73,6 +91,7 @@ SUPABASE_KEY = st.secrets.get(
     os.getenv("SUPABASE_KEY", "PEGA_AQUI_TU_SUPABASE_KEY"),
 )
 BUCKET_MULTIMEDIA = "multimedia"
+PORTAL_BASE_URL = "https://elmetro-news-9rkg.vercel.app"
 
 AUTORES_PREDETERMINADOS = [
     "Redacción El Metropolitano",
@@ -112,6 +131,77 @@ FOTO_MD_RE = re.compile(r"!\[(.*?)\]\((https?://[^\s)]+)\)")
 @st.cache_resource
 def obtener_cliente_supabase() -> Client:
     return create_client(SUPABASE_URL, SUPABASE_KEY)
+
+
+# ==============================================================================
+# UTILIDADES DE DIFUSIÓN EN REDES SOCIALES (X E INSTAGRAM)
+# ==============================================================================
+def construir_url_articulo(articulo_id) -> str:
+    return f"{PORTAL_BASE_URL}/articulo/{articulo_id}"
+
+
+def construir_enlace_intent_x(art: dict) -> str:
+    antetitulo = (art.get("antetitulo") or "").strip()
+    titulo = (art.get("titulo") or "").strip()
+    seccion = (art.get("seccion") or "").strip()
+    url_nota = construir_url_articulo(art.get("id", ""))
+
+    encabezado = f"🔴 {antetitulo.upper()} | {titulo}" if antetitulo else f"📰 {titulo}"
+    tag_sec = f"#{re.sub(r'[^A-Za-z0-9ÁÉÍÓÚáéíóúÑñ]', '', seccion)}" if seccion else ""
+    texto_tuit = f"{encabezado}\n\nLee la nota completa aquí 👇\n{url_nota}\n\n#ElMetropolitano {tag_sec}".strip()
+
+    params = urllib.parse.urlencode({"text": texto_tuit})
+    return f"https://x.com/intent/tweet?{params}"
+
+
+def construir_caption_instagram(art: dict) -> str:
+    antetitulo = (art.get("antetitulo") or "").strip()
+    titulo = (art.get("titulo") or "").strip()
+    bajada = (art.get("bajada") or "").strip()
+    seccion = (art.get("seccion") or "").strip()
+    autor = (art.get("autor") or "Redacción El Metropolitano").strip()
+
+    lineas = []
+    if antetitulo:
+        lineas.append(f"🔴 {antetitulo.upper()}")
+    lineas.append(titulo)
+    if bajada:
+        lineas.append("")
+        lineas.append(bajada)
+    lineas.append("")
+    lineas.append(f"✍️ Por {autor}")
+    lineas.append("🔗 Lee la noticia completa en el enlace de nuestra biografía.")
+    tag_sec = f"#{re.sub(r'[^A-Za-z0-9ÁÉÍÓÚáéíóúÑñ]', '', seccion)}" if seccion else ""
+    lineas.append("")
+    lineas.append(f"#ElMetropolitano #Noticias #Venezuela {tag_sec}".strip())
+    return "\n".join(lineas)
+
+
+def render_panel_difusion_redes(art: dict, titulo_caja: str = "📲 Difusión rápida en redes"):
+    """Muestra botones gratuitos para publicar en X con un clic y copiar el post de Instagram."""
+    if not art or not art.get("id"):
+        return
+
+    url_x = construir_enlace_intent_x(art)
+    caption_ig = construir_caption_instagram(art)
+    img_url = (art.get("imagen_url") or "").strip()
+
+    with st.container(border=True):
+        st.markdown(f"#### {titulo_caja}")
+        st.caption(f"Enlace directo: `{construir_url_articulo(art['id'])}`")
+
+        st.markdown(
+            f'<a class="btn-x-share" href="{url_x}" target="_blank" rel="noopener noreferrer">'
+            f"𝕏 Publicar en Twitter / X ahora ↗"
+            f"</a>",
+            unsafe_allow_html=True,
+        )
+
+        with st.expander("📸 Copy listo para Instagram", expanded=False):
+            st.caption("Usa el ícono de copiar en la esquina superior derecha del recuadro:")
+            st.code(caption_ig, language="text")
+            if img_url:
+                st.markdown(f"[Abrir imagen destacada para descargar ↗]({img_url})")
 
 
 # ==============================================================================
@@ -176,24 +266,30 @@ def cargar_articulos() -> list[dict]:
         return st.session_state.get("articulos_cache", [])
 
 
-def guardar_articulo(payload: dict) -> bool:
+def guardar_articulo(payload: dict) -> dict | None:
     try:
         supabase = obtener_cliente_supabase()
-        supabase.table("articulos").insert(payload).execute()
-        return True
+        res = supabase.table("articulos").insert(payload).execute()
+        if res.data and len(res.data) > 0:
+            return res.data[0]
+        return payload
     except Exception as exc:
         st.error(f"Error al guardar la entrada en Supabase: {exc}")
-        return False
+        return None
 
 
-def actualizar_articulo(articulo_id, payload: dict) -> bool:
+def actualizar_articulo(articulo_id, payload: dict) -> dict | None:
     try:
         supabase = obtener_cliente_supabase()
-        supabase.table("articulos").update(payload).eq("id", articulo_id).execute()
-        return True
+        res = supabase.table("articulos").update(payload).eq("id", articulo_id).execute()
+        if res.data and len(res.data) > 0:
+            return res.data[0]
+        combinado = dict(payload)
+        combinado["id"] = articulo_id
+        return combinado
     except Exception as exc:
         st.error(f"Error al actualizar la entrada en Supabase: {exc}")
-        return False
+        return None
 
 
 def eliminar_articulo(articulo_id) -> bool:
@@ -293,7 +389,6 @@ def _html_a_formato_metro(html_raw: str) -> str:
         return ""
     txt = html_raw
 
-    # Extrae cualquier <figure> sin depender del orden de los atributos HTML
     txt = re.sub(r"<figure\b[^>]*>.*?</figure>", _reemplazar_figure_a_markdown, txt, flags=re.S | re.I)
 
     txt = re.sub(r'<a[^>]*href="(.*?)"[^>]*>(.*?)</a>', r"[\2](\1)", txt, flags=re.S | re.I)
@@ -379,7 +474,6 @@ def _cb_insertar_foto_en_estado(
     if not url:
         return
 
-    # Toma lo último sincronizado desde el puente si existe, o el cuerpo en sesión
     html_puente = st.session_state.get(key_puente, "")
     base_texto = _html_a_formato_metro(html_puente) if html_puente else (st.session_state.get(key_cuerpo) or "")
 
@@ -414,7 +508,6 @@ def render_lienzo_editor_wordpress(key_cuerpo: str, scope: str, altura: int = 47
     if not st.session_state.get(key_puente):
         st.session_state[key_puente] = _formato_metro_a_html(st.session_state.get(key_cuerpo, ""))
 
-    # Sincroniza inmediatamente en cada pasada lo que ya escribió el redactor en el puente
     if st.session_state.get(key_puente):
         st.session_state[key_cuerpo] = _html_a_formato_metro(st.session_state[key_puente])
 
@@ -674,7 +767,6 @@ def render_lienzo_editor_wordpress(key_cuerpo: str, scope: str, altura: int = 47
             sincronizar();
           }};
 
-          // Sincronización inicial al cargar para asegurar que el puente tenga siempre el DOM actual
           setTimeout(sincronizar, 120);
         }})();
       </script>
@@ -684,7 +776,6 @@ def render_lienzo_editor_wordpress(key_cuerpo: str, scope: str, altura: int = 47
 
     components.html(componente_html, height=altura, scrolling=False)
 
-    # Oculta visualmente el input puente sin bloquear eventos de React/Streamlit
     st.markdown(
         f"""
         <style>
@@ -709,7 +800,6 @@ def render_lienzo_editor_wordpress(key_cuerpo: str, scope: str, altura: int = 47
     if html_recibido:
         st.session_state[key_cuerpo] = _html_a_formato_metro(html_recibido)
 
-    # Vista previa desplegable (colapsada por defecto)
     with st.expander("👀 Vista previa de lectura", expanded=False):
         bloques_prev = [
             b.strip() for b in (st.session_state.get(key_cuerpo) or "").split("\n\n") if b.strip()
@@ -830,6 +920,9 @@ def render_formulario_wordpress(articulo_existente: dict | None = None):
                         cargar_articulos()
                         st.rerun()
 
+        if es_edicion and articulo_existente.get("publicado"):
+            render_panel_difusion_redes(articulo_existente)
+
         with st.container(border=True):
             st.markdown("#### Categoría y ubicación")
             sec_def = (
@@ -948,14 +1041,20 @@ def render_formulario_wordpress(articulo_existente: dict | None = None):
             }
 
             if es_edicion:
-                if actualizar_articulo(art_id, payload):
+                art_guardado = actualizar_articulo(art_id, payload)
+                if art_guardado:
                     st.session_state["wp_flash_msg"] = "✅ Entrada actualizada correctamente en El Metropolitano."
+                    if publicado:
+                        st.session_state["wp_articulo_difundir"] = art_guardado
                     st.session_state["wp_id_cargado"] = None
                     cargar_articulos()
                     st.rerun()
             else:
-                if guardar_articulo(payload):
+                art_creado = guardar_articulo(payload)
+                if art_creado:
                     st.session_state["wp_flash_msg"] = "✅ Entrada publicada/guardada correctamente."
+                    if publicado:
+                        st.session_state["wp_articulo_difundir"] = art_creado
                     st.session_state[key_cuerpo] = ""
                     st.session_state[key_puente] = "<p><br></p>"
                     st.session_state[f"wp_version_editor_{scope}"] = (
@@ -986,9 +1085,15 @@ st.markdown(
     unsafe_allow_html=True,
 )
 
-# Muestra el aviso persistente después del rerun para que el editor siempre lo vea
 if st.session_state.get("wp_flash_msg"):
     st.success(st.session_state.pop("wp_flash_msg"))
+
+if st.session_state.get("wp_articulo_difundir"):
+    art_dif = st.session_state.pop("wp_articulo_difundir")
+    render_panel_difusion_redes(
+        art_dif,
+        titulo_caja="🚀 ¡Lista para difundir! Compártela en X o copia el texto de Instagram",
+    )
 
 with st.sidebar:
     st.markdown("### 📰 Entradas")
