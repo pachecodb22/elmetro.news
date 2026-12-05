@@ -412,7 +412,7 @@ def _html_a_formato_metro(html_raw: str) -> str:
 
 
 def _formato_metro_a_html(texto_metro: str) -> str:
-    """Convierte el texto de Supabase a HTML visual editable sin bloquear el cursor."""
+    """Convierte el texto de Supabase a HTML visual editable."""
     if not texto_metro or not texto_metro.strip():
         return "<p><br></p>"
     bloques = [b.strip() for b in re.split(r"\n{2,}", texto_metro) if b.strip()]
@@ -447,7 +447,6 @@ def _formato_metro_a_html(texto_metro: str) -> str:
 
     if not partes_html:
         return "<p><br></p>"
-    # Garantizar siempre un párrafo editable al final para que el cursor pueda escribir
     if not partes_html[-1].endswith("</p>"):
         partes_html.append("<p><br></p>")
     return "".join(partes_html)
@@ -458,27 +457,25 @@ def preparar_cuerpo_para_supabase(texto_cuerpo: str) -> str:
 
 
 def render_lienzo_editor_wordpress(key_cuerpo: str, scope: str, altura: int = 510):
-    """Lienzo visual estilo WordPress sin localStorage fantasma y con cursor siempre activo."""
-    key_respaldo = f"wp_respaldo_{scope}"
+    """Lienzo visual estilo WordPress con subida directa de imágenes en el cursor y botón de ayuda '?'."""
     key_puente = f"wp_puente_html_{scope}"
     key_version = f"wp_version_editor_{scope}"
 
     st.session_state.setdefault(key_cuerpo, "")
-    st.session_state.setdefault(key_respaldo, st.session_state[key_cuerpo])
     st.session_state.setdefault(key_version, 0)
     ver = st.session_state[key_version]
 
-    # Puente oculto en la parte superior para capturar el HTML del editor
+    # Campo sincronizador (oculto fuera de pantalla sin zero-size para que Streamlit acepte su valor)
     st.markdown(
         f"""
         <style>
         div[data-testid="stTextInput"]:has(input[aria-label="{key_puente}"]) {{
-            height: 0px !important;
-            min-height: 0px !important;
-            margin: 0px !important;
-            padding: 0px !important;
-            overflow: hidden !important;
-            opacity: 0 !important;
+            position: fixed !important;
+            left: -9999px !important;
+            top: 0px !important;
+            width: 10px !important;
+            height: 10px !important;
+            pointer-events: none !important;
         }}
         </style>
         """,
@@ -491,21 +488,15 @@ def render_lienzo_editor_wordpress(key_cuerpo: str, scope: str, altura: int = 51
     )
 
     if html_recibido and html_recibido.strip():
-        convertido = _html_a_formato_metro(html_recibido)
-        st.session_state[key_cuerpo] = convertido
-        st.session_state[key_respaldo] = convertido
-    elif st.session_state.get(key_respaldo):
-        st.session_state[key_cuerpo] = st.session_state[key_respaldo]
+        st.session_state[key_cuerpo] = _html_a_formato_metro(html_recibido)
 
     texto_seguro = st.session_state.get(key_cuerpo) or ""
+    html_vivo = (_formato_metro_a_html(texto_seguro) if texto_seguro else "<p><br></p>").replace("</script>", "<\\/script>")
+    alto_cuerpo = altura - 66
 
-    key_url = f"wp_foto_url_{scope}"
-    key_pie = f"wp_foto_pie_{scope}"
-    key_huella = f"wp_foto_huella_{scope}"
-
-    st.session_state.setdefault(key_url, "")
-    st.session_state.setdefault(key_pie, "")
-    st.session_state.setdefault(key_huella, "")
+    supabase_url_js = json.dumps(SUPABASE_URL.rstrip("/"))
+    supabase_key_js = json.dumps(SUPABASE_KEY)
+    bucket_js = json.dumps(BUCKET_MULTIMEDIA)
 
     c_lbl, c_clr = st.columns([4, 1])
     with c_lbl:
@@ -513,65 +504,9 @@ def render_lienzo_editor_wordpress(key_cuerpo: str, scope: str, altura: int = 51
     with c_clr:
         if st.button("🗑️ Limpiar cuerpo", key=f"wp_clear_{scope}", use_container_width=True):
             st.session_state[key_cuerpo] = ""
-            st.session_state[key_respaldo] = ""
             st.session_state[key_puente] = ""
-            st.session_state[key_url] = ""
-            st.session_state[key_pie] = ""
-            st.session_state[key_huella] = ""
             st.session_state[key_version] = ver + 1
             st.rerun()
-
-    # Subida de foto a Supabase
-    with st.expander("➕ Subir imagen para intercalar en el artículo", expanded=bool(st.session_state.get(key_url))):
-        c_up, c_pie = st.columns([1, 1])
-        with c_up:
-            archivo_foto = st.file_uploader(
-                "Seleccionar fotografía",
-                type=["png", "jpg", "jpeg", "webp"],
-                key=f"wp_up_foto_{scope}",
-            )
-            if archivo_foto is not None:
-                huella = f"{archivo_foto.name}_{archivo_foto.size}"
-                if st.session_state.get(key_huella) != huella:
-                    with st.spinner("Subiendo imagen a Supabase..."):
-                        url_subida = subir_a_storage(archivo_foto)
-                    if url_subida:
-                        st.session_state[key_url] = url_subida
-                        st.session_state[key_huella] = huella
-        with c_pie:
-            st.text_input(
-                "Pie de foto (leyenda o crédito)",
-                placeholder="Ej. Momento de la coronación. Foto: Cortesía",
-                key=key_pie,
-            )
-
-        url_actual = (st.session_state.get(key_url) or "").strip()
-        pie_actual = (st.session_state.get(key_pie) or "").strip()
-        if url_actual:
-            st.info(
-                "📸 **Imagen lista.** Usa la barra azul que apareció justo encima del editor "
-                "para elegir el párrafo exacto e insertarla."
-            )
-
-    html_vivo = (_formato_metro_a_html(texto_seguro) if texto_seguro else "<p><br></p>").replace("</script>", "<\\/script>")
-    url_json = json.dumps(url_actual)
-    pie_json = json.dumps(pie_actual)
-    tiene_foto_lista = bool(url_actual)
-    alto_total = altura + (54 if tiene_foto_lista else 0)
-    alto_cuerpo = altura - 64
-
-    barra_foto_html = ""
-    if tiene_foto_lista:
-        barra_foto_html = """
-        <div class="wp-img-bar">
-          <span style="font-weight:700;color:#1E3A8A;font-size:12px;">🖼️ Insertar foto subida:</span>
-          <select id="wp-pos-select" class="wp-select"></select>
-          <button type="button" class="wp-btn-insert-img"
-            onmousedown="event.preventDefault(); insertarFotoEnDom()">
-            Insertar aquí
-          </button>
-        </div>
-        """
 
     componente_html = f"""
     <!DOCTYPE html>
@@ -596,7 +531,7 @@ def render_lienzo_editor_wordpress(key_cuerpo: str, scope: str, altura: int = 51
           overflow: hidden;
           display: flex;
           flex-direction: column;
-          height: {alto_total - 4}px;
+          height: {altura - 4}px;
         }}
         .wp-toolbar {{
           position: sticky;
@@ -610,39 +545,6 @@ def render_lienzo_editor_wordpress(key_cuerpo: str, scope: str, altura: int = 51
           background: #F1F5F9;
           border-bottom: 1px solid #CBD5E1;
           flex-shrink: 0;
-        }}
-        .wp-img-bar {{
-          display: flex;
-          flex-wrap: wrap;
-          align-items: center;
-          gap: 8px;
-          padding: 8px 12px;
-          background: #EFF6FF;
-          border-bottom: 1px solid #BFDBFE;
-          flex-shrink: 0;
-        }}
-        .wp-select {{
-          flex: 1;
-          min-width: 220px;
-          padding: 5px 8px;
-          border: 1px solid #93C5FD;
-          border-radius: 4px;
-          background: #FFFFFF;
-          color: #0F172A;
-          font-size: 12.5px;
-        }}
-        .wp-btn-insert-img {{
-          padding: 6px 13px;
-          background: #1D4ED8;
-          color: #FFFFFF;
-          border: none;
-          border-radius: 4px;
-          font-size: 12.5px;
-          font-weight: 700;
-          cursor: pointer;
-        }}
-        .wp-btn-insert-img:hover {{
-          background: #1E40AF;
         }}
         .wp-btn {{
           padding: 5px 11px;
@@ -659,11 +561,112 @@ def render_lienzo_editor_wordpress(key_cuerpo: str, scope: str, altura: int = 51
           background: #E2E8F0;
           border-color: #94A3B8;
         }}
+        .wp-img-group {{
+          position: relative;
+          display: inline-flex;
+          align-items: center;
+          gap: 5px;
+        }}
+        .wp-btn-img {{
+          padding: 5px 12px;
+          border: 1px solid #1D4ED8;
+          background: #EFF6FF;
+          color: #1D4ED8;
+          font-weight: 700;
+          border-radius: 4px;
+          cursor: pointer;
+          font-size: 12.5px;
+          line-height: 1.2;
+        }}
+        .wp-btn-img:hover {{
+          background: #DBEAFE;
+        }}
+        .wp-help-wrap {{
+          position: relative;
+          display: inline-flex;
+          align-items: center;
+        }}
+        .wp-help-btn {{
+          width: 22px;
+          height: 22px;
+          border-radius: 999px;
+          border: 1px solid #93C5FD;
+          background: #FFFFFF;
+          color: #1D4ED8;
+          font-weight: 800;
+          font-size: 12px;
+          cursor: help;
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          padding: 0;
+          line-height: 1;
+        }}
+        .wp-help-btn:hover {{
+          background: #1D4ED8;
+          color: #FFFFFF;
+          border-color: #1D4ED8;
+        }}
+        .wp-tooltip {{
+          visibility: hidden;
+          opacity: 0;
+          position: absolute;
+          top: 30px;
+          right: 0;
+          width: 290px;
+          background: #0F172A;
+          color: #F8FAFC;
+          padding: 11px 13px;
+          border-radius: 7px;
+          font-size: 12px;
+          line-height: 1.5;
+          box-shadow: 0 10px 25px rgba(15, 23, 42, 0.25);
+          border: 1px solid #334155;
+          z-index: 999;
+          transition: opacity 0.16s ease, visibility 0.16s ease;
+          pointer-events: none;
+        }}
+        .wp-tooltip::before {{
+          content: "";
+          position: absolute;
+          top: -6px;
+          right: 6px;
+          width: 10px;
+          height: 10px;
+          background: #0F172A;
+          border-left: 1px solid #334155;
+          border-top: 1px solid #334155;
+          transform: rotate(45deg);
+        }}
+        .wp-tooltip strong {{
+          color: #93C5FD;
+          display: block;
+          margin-bottom: 4px;
+          font-size: 12.5px;
+        }}
+        .wp-tooltip ol {{
+          margin: 4px 0 0 16px;
+          padding: 0;
+        }}
+        .wp-tooltip li {{
+          margin-bottom: 3px;
+        }}
+        .wp-help-wrap:hover .wp-tooltip,
+        .wp-help-wrap:focus-within .wp-tooltip {{
+          visibility: visible;
+          opacity: 1;
+        }}
         .wp-sep {{
           width: 1px;
           height: 18px;
           background: #CBD5E1;
           margin: 0 2px;
+        }}
+        .wp-status {{
+          font-size: 12px;
+          color: #1D4ED8;
+          font-weight: 600;
+          margin-left: auto;
         }}
         .wp-content {{
           flex: 1;
@@ -731,10 +734,32 @@ def render_lienzo_editor_wordpress(key_cuerpo: str, scope: str, altura: int = 51
             onmousedown="event.preventDefault(); aplicarFormato('link')">
             🔗 Enlace
           </button>
+          <span class="wp-sep"></span>
+          <div class="wp-img-group">
+            <button type="button" class="wp-btn-img"
+              onmousedown="event.preventDefault(); abrirSelectorImagen()">
+              🖼️ Insertar imagen
+            </button>
+            <div class="wp-help-wrap">
+              <button type="button" class="wp-help-btn" aria-label="Cómo insertar imágenes intercaladas">?</button>
+              <div class="wp-tooltip" role="tooltip">
+                <strong>¿Cómo intercalar una foto en el texto?</strong>
+                <ol>
+                  <li>Haz clic en el párrafo exacto donde quieres colocar la imagen.</li>
+                  <li>Pulsa <b>🖼️ Insertar imagen</b> y elige el archivo (JPG, PNG o WebP).</li>
+                  <li>Escribe el pie de foto o crédito en la ventana emergente.</li>
+                </ol>
+                <div style="margin-top:6px;color:#CBD5E1;font-size:11px;">
+                  La imagen se insertará justo debajo de ese párrafo sin borrar tu redacción.
+                </div>
+              </div>
+            </div>
+          </div>
+          <span id="wp-upload-status" class="wp-status"></span>
+          <input type="file" id="wp-file-picker" accept="image/png,image/jpeg,image/webp" style="display:none;" />
         </div>
-        {barra_foto_html}
         <div id="wp-editor-{scope}-{ver}" class="wp-content" contenteditable="true"
-             oninput="onCambioEditor()" onblur="sincronizar()">
+             oninput="sincronizar()" onblur="sincronizar()">
           {html_vivo}
         </div>
       </div>
@@ -742,14 +767,12 @@ def render_lienzo_editor_wordpress(key_cuerpo: str, scope: str, altura: int = 51
       <script>
         (function() {{
           const editor = document.getElementById("wp-editor-{scope}-{ver}");
-          const fotoUrl = {url_json};
-          const fotoPie = {pie_json};
+          const filePicker = document.getElementById("wp-file-picker");
+          const statusEl = document.getElementById("wp-upload-status");
+          const SUPABASE_URL = {supabase_url_js};
+          const SUPABASE_KEY = {supabase_key_js};
+          const BUCKET = {bucket_js};
           let rangoGuardado = null;
-
-          // Limpiar cualquier rastro viejo en localStorage de versiones anteriores
-          try {{
-            window.localStorage.removeItem("metro_draft_html_{scope}");
-          }} catch (e) {{}}
 
           function asegurarParrafoEditable() {{
             if (!editor.innerHTML || editor.innerHTML.trim() === "") {{
@@ -760,54 +783,6 @@ def render_lienzo_editor_wordpress(key_cuerpo: str, scope: str, altura: int = 51
               const p = document.createElement("p");
               p.innerHTML = "<br>";
               editor.appendChild(p);
-            }}
-          }}
-
-          function obtenerBloquesDom() {{
-            return Array.from(editor.childNodes).filter(n => {{
-              if (n.nodeType === Node.TEXT_NODE) return n.textContent.trim().length > 0;
-              if (n.nodeType === Node.ELEMENT_NODE) {{
-                const txt = (n.innerText || "").trim();
-                return txt.length > 0 || n.tagName === "FIGURE" || n.querySelector("img");
-              }}
-              return false;
-            }});
-          }}
-
-          function actualizarSelectorParrafos() {{
-            const sel = document.getElementById("wp-pos-select");
-            if (!sel) return;
-            const prevVal = sel.value;
-            const bloques = obtenerBloquesDom();
-            sel.innerHTML = "";
-
-            const optTop = document.createElement("option");
-            optTop.value = "top";
-            optTop.textContent = "Al principio (antes del párrafo 1)";
-            sel.appendChild(optTop);
-
-            bloques.forEach((nodo, idx) => {{
-              const opt = document.createElement("option");
-              opt.value = String(idx);
-              let resumen = "";
-              if (nodo.nodeType === Node.ELEMENT_NODE && (nodo.tagName === "FIGURE" || nodo.querySelector("img"))) {{
-                resumen = "[Imagen intercalada]";
-              }} else {{
-                resumen = (nodo.textContent || "").trim().replace(/\\s+/g, " ").slice(0, 42);
-              }}
-              opt.textContent = "Después del párrafo " + (idx + 1) + ": “" + resumen + "”";
-              sel.appendChild(opt);
-            }});
-
-            const optEnd = document.createElement("option");
-            optEnd.value = "end";
-            optEnd.textContent = "Al final de la entrada";
-            sel.appendChild(optEnd);
-
-            if (prevVal && Array.from(sel.options).some(o => o.value === prevVal)) {{
-              sel.value = prevVal;
-            }} else {{
-              sel.value = bloques.length > 0 ? "0" : "end";
             }}
           }}
 
@@ -824,28 +799,9 @@ def render_lienzo_editor_wordpress(key_cuerpo: str, scope: str, altura: int = 51
           editor.addEventListener("mouseup", guardarRango);
           editor.addEventListener("keyup", guardarRango);
           editor.addEventListener("mouseleave", function() {{ sincronizar(); }});
-          editor.addEventListener("click", function(e) {{
-            if (e.target === editor) {{
-              asegurarParrafoEditable();
-              const ultimoP = editor.lastElementChild;
-              if (ultimoP) {{
-                const range = document.createRange();
-                const sel = window.getSelection();
-                range.selectNodeContents(ultimoP);
-                range.collapse(false);
-                sel.removeAllRanges();
-                sel.addRange(range);
-              }}
-            }}
-          }});
-
-          window.onCambioEditor = function() {{
-            asegurarParrafoEditable();
-            actualizarSelectorParrafos();
-            sincronizar();
-          }};
 
           window.sincronizar = function() {{
+            asegurarParrafoEditable();
             const htmlVal = editor.innerHTML;
             const inputs = window.parent.document.querySelectorAll('input[aria-label="{key_puente}"]');
             if (inputs.length > 0) {{
@@ -856,57 +812,109 @@ def render_lienzo_editor_wordpress(key_cuerpo: str, scope: str, altura: int = 51
             }}
           }};
 
-          window.insertarFotoEnDom = function() {{
-            if (!fotoUrl) return;
-            const sel = document.getElementById("wp-pos-select");
-            const pos = sel ? sel.value : "end";
+          window.abrirSelectorImagen = function() {{
+            guardarRango();
+            filePicker.value = "";
+            filePicker.click();
+          }};
 
+          filePicker.addEventListener("change", async function(e) {{
+            const file = e.target.files && e.target.files[0];
+            if (!file) return;
+
+            statusEl.textContent = "⏳ Subiendo imagen...";
+            try {{
+              const ext = (file.name.split(".").pop() || "jpg").toLowerCase();
+              const ahora = new Date();
+              const ym = ahora.getUTCFullYear() + "/" + String(ahora.getUTCMonth() + 1).padStart(2, "0");
+              const rand = Math.random().toString(36).substring(2, 12) + Date.now().toString(36);
+              const ruta = "el-metropolitano/" + ym + "/" + rand + "." + ext;
+
+              const uploadUrl = SUPABASE_URL + "/storage/v1/object/" + BUCKET + "/" + ruta;
+              const resp = await fetch(uploadUrl, {{
+                method: "POST",
+                headers: {{
+                  "apikey": SUPABASE_KEY,
+                  "Authorization": "Bearer " + SUPABASE_KEY,
+                  "Content-Type": file.type || "image/jpeg",
+                  "x-upsert": "true"
+                }},
+                body: file
+              }});
+
+              if (!resp.ok) {{
+                const errTxt = await resp.text();
+                throw new Error(errTxt || ("HTTP " + resp.status));
+              }}
+
+              const publicUrl = SUPABASE_URL + "/storage/v1/object/public/" + BUCKET + "/" + ruta;
+              statusEl.textContent = "";
+
+              const pie = window.prompt("Pie de foto o crédito (opcional):", "") || "";
+              insertarFigureEnCursor(publicUrl, pie.trim());
+            }} catch (err) {{
+              statusEl.textContent = "";
+              window.alert("No se pudo subir la imagen: " + err.message);
+            }}
+          }});
+
+          function insertarFigureEnCursor(url, pie) {{
+            editor.focus();
             const fig = document.createElement("figure");
             fig.setAttribute("contenteditable", "false");
-            fig.setAttribute("data-foto-url", fotoUrl);
-            fig.setAttribute("data-foto-pie", fotoPie || "");
+            fig.setAttribute("data-foto-url", url);
+            fig.setAttribute("data-foto-pie", pie);
             fig.style.cssText = "margin:14px 0;padding:10px;border:1px solid #cbd5e1;border-radius:6px;background:#f8fafc;";
 
             const img = document.createElement("img");
-            img.src = fotoUrl;
+            img.src = url;
             img.style.cssText = "max-width:100%;border-radius:4px;display:block;";
             fig.appendChild(img);
 
-            if (fotoPie) {{
+            if (pie) {{
               const cap = document.createElement("figcaption");
               cap.style.cssText = "font-size:12px;color:#475569;margin-top:6px;font-style:italic;";
-              cap.textContent = fotoPie;
+              cap.textContent = pie;
               fig.appendChild(cap);
             }}
 
             const pDespues = document.createElement("p");
             pDespues.innerHTML = "<br>";
 
-            const bloques = obtenerBloquesDom();
-            if (pos === "top") {{
-              const pAntes = document.createElement("p");
-              pAntes.innerHTML = "<br>";
-              editor.insertBefore(fig, editor.firstChild);
-              editor.insertBefore(pAntes, fig);
-            }} else if (pos === "end" || bloques.length === 0) {{
-              editor.appendChild(fig);
-              editor.appendChild(pDespues);
-            }} else {{
-              const idx = parseInt(pos, 10);
-              const refNode = bloques[idx];
-              if (refNode && refNode.nextSibling) {{
-                editor.insertBefore(fig, refNode.nextSibling);
+            const sel = window.getSelection();
+            if (rangoGuardado && sel) {{
+              sel.removeAllRanges();
+              sel.addRange(rangoGuardado);
+            }}
+
+            if (sel && sel.rangeCount > 0 && editor.contains(sel.getRangeAt(0).commonAncestorContainer)) {{
+              let nodo = sel.getRangeAt(0).commonAncestorContainer;
+              if (nodo.nodeType === Node.TEXT_NODE) nodo = nodo.parentNode;
+              while (nodo && nodo !== editor && nodo.parentNode !== editor) {{
+                nodo = nodo.parentNode;
+              }}
+              if (nodo && nodo !== editor && nodo.parentNode === editor) {{
+                editor.insertBefore(fig, nodo.nextSibling);
                 editor.insertBefore(pDespues, fig.nextSibling);
               }} else {{
                 editor.appendChild(fig);
                 editor.appendChild(pDespues);
               }}
+            }} else {{
+              editor.appendChild(fig);
+              editor.appendChild(pDespues);
             }}
 
-            asegurarParrafoEditable();
-            actualizarSelectorParrafos();
+            const nuevoRango = document.createRange();
+            nuevoRango.selectNodeContents(pDespues);
+            nuevoRango.collapse(true);
+            if (sel) {{
+              sel.removeAllRanges();
+              sel.addRange(nuevoRango);
+            }}
+            guardarRango();
             sincronizar();
-          }};
+          }}
 
           window.aplicarFormato = function(accion) {{
             editor.focus();
@@ -935,11 +943,10 @@ def render_lienzo_editor_wordpress(key_cuerpo: str, scope: str, altura: int = 51
             }}
 
             guardarRango();
-            onCambioEditor();
+            sincronizar();
           }};
 
           asegurarParrafoEditable();
-          actualizarSelectorParrafos();
           setTimeout(sincronizar, 100);
         }})();
       </script>
@@ -947,7 +954,7 @@ def render_lienzo_editor_wordpress(key_cuerpo: str, scope: str, altura: int = 51
     </html>
     """
 
-    components.html(componente_html, height=alto_total, scrolling=False)
+    components.html(componente_html, height=altura, scrolling=False)
 
 
 # ==============================================================================
@@ -958,7 +965,6 @@ def render_formulario_wordpress(articulo_existente: dict | None = None):
     art_id = articulo_existente["id"] if es_edicion else "nuevo"
     scope = f"editar_{art_id}" if es_edicion else "nueva_entrada"
     key_cuerpo = f"wp_cuerpo_{scope}"
-    key_respaldo = f"wp_respaldo_{scope}"
     key_puente = f"wp_puente_html_{scope}"
 
     if es_edicion:
@@ -967,14 +973,12 @@ def render_formulario_wordpress(articulo_existente: dict | None = None):
             cuerpo_ini = articulo_existente.get("cuerpo") or ""
             html_ini = _formato_metro_a_html(cuerpo_ini)
             st.session_state[key_cuerpo] = cuerpo_ini
-            st.session_state[key_respaldo] = cuerpo_ini
             st.session_state[key_puente] = html_ini
             st.session_state[f"wp_version_editor_{scope}"] = (
                 st.session_state.get(f"wp_version_editor_{scope}", 0) + 1
             )
     else:
         st.session_state.setdefault(key_cuerpo, "")
-        st.session_state.setdefault(key_respaldo, "")
 
     col_lienzo, col_inspector = st.columns([7, 3], gap="large")
 
@@ -1125,9 +1129,7 @@ def render_formulario_wordpress(articulo_existente: dict | None = None):
             st.session_state.get(key_puente, "")
         )
         cuerpo_limpio = preparar_cuerpo_para_supabase(
-            cuerpo_desde_puente
-            or st.session_state.get(key_cuerpo, "")
-            or st.session_state.get(key_respaldo, "")
+            cuerpo_desde_puente or st.session_state.get(key_cuerpo, "")
         ).strip()
 
         if not titulo.strip():
@@ -1178,11 +1180,7 @@ def render_formulario_wordpress(articulo_existente: dict | None = None):
                     if publicado:
                         st.session_state["wp_articulo_difundir"] = art_creado
                     st.session_state[key_cuerpo] = ""
-                    st.session_state[key_respaldo] = ""
-                    st.session_state[key_puente] = "<p><br></p>"
-                    st.session_state[f"wp_foto_url_{scope}"] = ""
-                    st.session_state[f"wp_foto_pie_{scope}"] = ""
-                    st.session_state[f"wp_foto_huella_{scope}"] = ""
+                    st.session_state[key_puente] = ""
                     st.session_state[f"wp_version_editor_{scope}"] = (
                         st.session_state.get(f"wp_version_editor_{scope}", 0) + 1
                     )
