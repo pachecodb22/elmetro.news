@@ -383,6 +383,8 @@ def render_lienzo_editor_wordpress(key_cuerpo: str, scope: str, altura: int = 43
     st.session_state.setdefault(key_pie, "")
     st.session_state.setdefault(key_huella, "")
 
+    st.markdown("**Cuerpo de la noticia**")
+
     # Bloque de imagen intercalada estilo Gutenberg
     with st.expander("➕ Añadir bloque de imagen con pie de foto", expanded=False):
         c_up, c_pie = st.columns([1, 1])
@@ -644,7 +646,7 @@ def render_formulario_wordpress(articulo_existente: dict | None = None):
     col_lienzo, col_inspector = st.columns([7, 3], gap="large")
 
     # --------------------------------------------------------------------------
-    # COLUMNA IZQUIERDA: LIENZO DE REDACCIÓN
+    # COLUMNA IZQUIERDA: LIENZO DE REDACCIÓN (TÍTULO -> SUMARIO -> CUERPO)
     # --------------------------------------------------------------------------
     with col_lienzo:
         if es_edicion:
@@ -658,13 +660,6 @@ def render_formulario_wordpress(articulo_existente: dict | None = None):
                     st.session_state.pop("wp_id_cargado", None)
                     st.rerun()
 
-        titulo = st.text_input(
-            "Añadir el título",
-            value=(articulo_existente.get("titulo") or "") if es_edicion else "",
-            placeholder="Escribe aquí el titular de la noticia...",
-            key=f"wp_titulo_{scope}",
-        )
-
         antetitulo = st.text_input(
             "Antetítulo / Cintillo superior (opcional)",
             value=(articulo_existente.get("antetitulo") or "") if es_edicion else "",
@@ -672,16 +667,22 @@ def render_formulario_wordpress(articulo_existente: dict | None = None):
             key=f"wp_antetitulo_{scope}",
         )
 
-        render_lienzo_editor_wordpress(key_cuerpo, scope)
+        titulo = st.text_input(
+            "Titular",
+            value=(articulo_existente.get("titulo") or "") if es_edicion else "",
+            placeholder="Escribe aquí el titular de la noticia...",
+            key=f"wp_titulo_{scope}",
+        )
 
-        with st.expander("📝 Extracto / Bajada de la entrada", expanded=True):
-            bajada = st.text_area(
-                "Bajada o resumen que aparece en portada",
-                value=(articulo_existente.get("bajada") or "") if es_edicion else "",
-                height=90,
-                placeholder="Escribe un resumen breve de 2 o 3 líneas...",
-                key=f"wp_bajada_{scope}",
-            )
+        bajada = st.text_area(
+            "Sumario / Bajada (resumen que aparece debajo del titular y en portada)",
+            value=(articulo_existente.get("bajada") or "") if es_edicion else "",
+            height=90,
+            placeholder="Escribe un resumen breve de 2 o 3 líneas antes de redactar el cuerpo...",
+            key=f"wp_bajada_{scope}",
+        )
+
+        render_lienzo_editor_wordpress(key_cuerpo, scope)
 
     # --------------------------------------------------------------------------
     # COLUMNA DERECHA: INSPECTOR DE PUBLICACIÓN (ESTILO WORDPRESS)
@@ -797,7 +798,7 @@ def render_formulario_wordpress(articulo_existente: dict | None = None):
             st.session_state.get(key_cuerpo, "")
         ).strip()
         if not titulo.strip():
-            st.warning("Añade un título antes de guardar.")
+            st.warning("Añade un titular antes de guardar.")
         elif not autor.strip():
             st.warning("Selecciona o escribe un autor para la entrada.")
         elif not cuerpo_limpio:
