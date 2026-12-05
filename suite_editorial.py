@@ -1,12 +1,10 @@
 import os
 import re
 import uuid
-import json
-import base64
 import urllib.parse
 from datetime import datetime, timezone
 import streamlit as st
-import streamlit.components.v1 as components
+from streamlit_quill import st_quill
 from supabase import create_client, Client
 
 st.set_page_config(
@@ -266,6 +264,32 @@ def cargar_articulos() -> list[dict]:
         return st.session_state.get("articulos_cache", [])
 
 
+def guardar_articulo(payload: dict) -> dict | None:
+    try:
+        supabase = obtener_cliente_supabase()
+        res = supabase.table("articulos").insert(payload).execute()
+        if res.data and len(res.data) > 0:
+            return res.data[0]
+        return payload
+    except Exception as exc:
+        st.error(f"Error al guardar la entrada en Supabase: {exc}")
+        return None
+
+
+def actualizar_articulo(articulo_id, payload: dict) -> dict | None:
+    try:
+        supabase = obtener_cliente_supabase()
+        res = supabase.table("articulos").update(payload).eq("id", articulo_id).execute()
+        if res.data and len(res.data) > 0:
+            return res.data[0]
+        combinado = dict(payload)
+        combinado["id"] = articulo_id
+        return combinado
+    except Exception as exc:
+        st.error(f"Error al actualizar la entrada en Supabase: {exc}")
+        return None
+
+
 def eliminar_articulo(articulo_id) -> bool:
     try:
         supabase = obtener_cliente_supabase()
@@ -334,886 +358,160 @@ def selector_autor_wordpress(autor_actual: str = "", scope: str = "nuevo") -> st
 
 
 # ==============================================================================
-# CONVERSIÓN DE FORMATO SUPABASE <-> HTML VISUAL
+# CONVERSIÓN DE FORMATO SUPABASE <-> HTML DE QUILL
 # ==============================================================================
-def _formato_metro_a_html(texto_metro: str) -> str:
-    """Convierte el texto de Supabase a HTML visual editable con figuras y pies de foto."""
+def formato_metro_a_quill_html(texto_metro: str) -> str:
+    """Convierte el texto guardado en Supabase (Markdown / Marcadores) a HTML para st_quill."""
     if not texto_metro or not texto_metro.strip():
-        return "<p><br></p>"
+        return ""
     bloques = [b.strip() for b in re.split(r"\n{2,}", texto_metro) if b.strip()]
-    partes_html = []
+    partes = []
 
     for b in bloques:
         m_md = FOTO_MD_RE.fullmatch(b)
         m_int = MARCADOR_FOTO_RE.fullmatch(b)
         if m_md or m_int:
-            if m_md:
-                pie, url = m_md.groups()
-            else:
-                url, pie = m_int.groups()
-            pie_esc = pie.replace('"', "&quot;")
-            url_esc = url.replace('"', "&quot;")
-            partes_html.append(
-                f'<figure contenteditable="false" data-foto-url="{url_esc}" data-foto-pie="{pie_esc}">'
-                f'<img src="{url_esc}" alt="{pie_esc}" />'
-                f"<figcaption>{pie if pie else 'Imagen intercalada'}</figcaption>"
-                f"</figure><p><br></p>"
-            )
+            pie, url = m_md.groups() if m_md else (m_int.group(2), m_int.group(1))
+            partes.append(f'<p><img src="{url}" alt="{pie}"></p>')
+            if pie.strip():
+                partes.append(f"<p><em>{pie.strip()}</em></p>")
         elif b.startswith("## "):
-            partes_html.append(f"<h2>{b[3:].strip()}</h2>")
+            partes.append(f"<h2>{b[3:].strip()}</h2>")
+        elif b.startswith("### "):
+            partes.append(f"<h3>{b[4:].strip()}</h3>")
         elif b.startswith("> "):
-            partes_html.append(f"<blockquote>{b[2:].strip()}</blockquote>")
+            partes.append(f"<blockquote>{b[2:].strip()}</blockquote>")
         else:
             linea = re.sub(r"\*\*(.+?)\*\*", r"<strong>\1</strong>", b)
             linea = re.sub(r"\*(.+?)\*", r"<em>\1</em>", linea)
             linea = re.sub(r"\[([^\]]+)\]\((https?://[^\s)]+)\)", r'<a href="\2">\1</a>', linea)
-            partes_html.append(f"<p>{linea}</p>")
+            partes.append(f"<p>{linea}</p>")
 
-    if not partes_html:
-        return "<p><br></p>"
-    if not partes_html[-1].endswith("</p>"):
-        partes_html.append("<p><br></p>")
-    return "".join(partes_html)
+    return "".join(partes)
+
+
+def quill_html_a_formato_metro(html_quill: str) -> str:
+    """Convierte el HTML generado por st_quill al formato limpio compatible con el portal."""
+    if not html_quill or not html_quill.strip():
+        return ""
+
+    txt = html_quill
+
+    # Detectar imagen seguida opcionalmente por un párrafo en cursiva como pie de foto
+    txt = re.sub(
+        r'<p>\s*<img[^>]+src="([^"]+)"[^>]*>\s*</p>\s*<p>\s*<em>(.*?)</em>\s*</p>',
+        lambda m: f"\n\n![{re.sub(r'<[^>]+>', '', m.group(2)).strip()}]({m.group(1).strip()})\n\n",
+        txt,
+        flags=re.IGNORECASE | re.DOTALL,
+    )
+
+    # Cualquier otra imagen suelta dentro del editor
+    txt = re.sub(
+        r'<img[^>]+src="([^"]+)"[^>]*>',
+        lambda m: f"\n\n![]({m.group(1).strip()})\n\n",
+        txt,
+        flags=re.IGNORECASE,
+    )
+
+    txt = re.sub(r'<a[^>]*href="(.*?)"[^>]*>(.*?)</a>', r"[\2](\1)", txt, flags=re.IGNORECASE | re.DOTALL)
+    txt = re.sub(r"<strong>(.*?)</strong>", r"**\1**", txt, flags=re.IGNORECASE | re.DOTALL)
+    txt = re.sub(r"<b>(.*?)</b>", r"**\1**", txt, flags=re.IGNORECASE | re.DOTALL)
+    txt = re.sub(r"<em>(.*?)</em>", r"*\1*", txt, flags=re.IGNORECASE | re.DOTALL)
+    txt = re.sub(r"<i>(.*?)</i>", r"*\1*", txt, flags=re.IGNORECASE | re.DOTALL)
+    txt = re.sub(r"<h2[^>]*>(.*?)</h2>", r"\n\n## \1\n\n", txt, flags=re.IGNORECASE | re.DOTALL)
+    txt = re.sub(r"<h3[^>]*>(.*?)</h3>", r"\n\n### \1\n\n", txt, flags=re.IGNORECASE | re.DOTALL)
+    txt = re.sub(r"<blockquote[^>]*>(.*?)</blockquote>", r"\n\n> \1\n\n", txt, flags=re.IGNORECASE | re.DOTALL)
+
+    txt = re.sub(r"<li[^>]*>(.*?)</li>", r"\n- \1", txt, flags=re.IGNORECASE | re.DOTALL)
+    txt = re.sub(r"</?(ul|ol)[^>]*>", "\n", txt, flags=re.IGNORECASE)
+
+    txt = re.sub(r"<br\s*/?>", "\n", txt, flags=re.IGNORECASE)
+    txt = re.sub(r"</p>\s*<p[^>]*>", "\n\n", txt, flags=re.IGNORECASE)
+    txt = re.sub(r"<p[^>]*>", "", txt, flags=re.IGNORECASE)
+    txt = re.sub(r"</p>", "\n\n", txt, flags=re.IGNORECASE)
+
+    # Limpiar etiquetas HTML sobrantes (excepto <u> que se conserva)
+    txt = re.sub(r"<(?!/?u\b)[^>]+>", "", txt, flags=re.IGNORECASE)
+    txt = (
+        txt.replace("&nbsp;", " ")
+        .replace("&amp;", "&")
+        .replace("&lt;", "<")
+        .replace("&gt;", ">")
+        .replace("&quot;", '"')
+    )
+    txt = re.sub(r"\n{3,}", "\n\n", txt)
+    return txt.strip()
 
 
 # ==============================================================================
-# EDITOR VISUAL ESTILO WORDPRESS CON PAYLOAD CODIFICADO EN BASE64
+# EDITOR VISUAL ESTILO WORDPRESS CON ST_QUILL + INSERCIÓN DE FOTOS CON PIE DE FOTO
 # ==============================================================================
-def render_editor_wordpress_wysiwyg(
-    scope: str,
-    cuerpo_inicial: str,
-    metadatos_payload: dict,
-    es_edicion: bool,
-    articulo_id=None,
-    altura: int = 610,
-):
-    """
-    Editor visual tipo WordPress blindado mediante Base64:
-    - Ningún carácter del titular, cuerpo o metadatos puede romper el script.
-    - Botones de formato instantáneo (B, I, U, H2, Cita, Enlace, Quitar formato).
-    - Modal interno para subir fotos intercaladas con pie de foto y publicar directo a Supabase.
-    """
-    key_version = f"wp_version_editor_{scope}"
-    st.session_state.setdefault(key_version, 0)
+def render_editor_quill_wordpress(scope: str, html_inicial: str) -> str:
+    key_seed = f"wp_quill_seed_{scope}"
+    key_ver = f"wp_quill_ver_{scope}"
+    st.session_state.setdefault(key_seed, html_inicial)
+    st.session_state.setdefault(key_ver, 0)
 
-    def _limpiar_editor_callback():
-        st.session_state[key_version] = st.session_state.get(key_version, 0) + 1
-
-    ver = st.session_state[key_version]
-    html_vivo = (
-        _formato_metro_a_html(cuerpo_inicial)
-        if (cuerpo_inicial and ver == 0)
-        else "<p><br></p>"
-    )
-
-    alto_cuerpo = altura - 134
-    texto_boton_principal = (
-        "💾 Actualizar entrada en El Metropolitano"
-        if es_edicion
-        else (
-            "🚀 Publicar entrada en El Metropolitano"
-            if metadatos_payload.get("publicado", True)
-            else "📝 Guardar como borrador"
-        )
-    )
-
-    config_dict = {
-        "supabaseUrl": SUPABASE_URL.rstrip("/"),
-        "supabaseKey": SUPABASE_KEY,
-        "bucket": BUCKET_MULTIMEDIA,
-        "portalUrl": PORTAL_BASE_URL,
-        "metadatos": metadatos_payload,
-        "esEdicion": es_edicion,
-        "artId": articulo_id,
-        "htmlInicial": html_vivo,
-    }
-    config_b64 = base64.b64encode(
-        json.dumps(config_dict, ensure_ascii=False).encode("utf-8")
-    ).decode("ascii")
-
-    c_lbl, c_clr = st.columns([4, 1])
+    c_lbl, c_img_btn, c_clr = st.columns([3.5, 2.2, 1.3], vertical_alignment="center")
     with c_lbl:
         st.markdown("**Cuerpo de la noticia**")
+
+    with c_img_btn:
+        with st.popover("🖼️ Insertar foto con pie de foto", use_container_width=True):
+            st.caption("Sube una imagen a Supabase y agrégala al cuerpo con su leyenda:")
+            foto_subida = st.file_uploader(
+                "Archivo (JPG, PNG, WebP)",
+                type=["png", "jpg", "jpeg", "webp"],
+                key=f"q_img_file_{scope}",
+            )
+            foto_pie = st.text_input(
+                "Pie de foto o crédito",
+                placeholder="Ej. Vista del acto en Caracas. Foto: Cortesía",
+                key=f"q_img_pie_{scope}",
+            )
+            if st.button("Insertar foto en el editor", type="primary", key=f"q_img_add_{scope}", use_container_width=True):
+                if foto_subida is None:
+                    st.warning("Selecciona una imagen primero.")
+                else:
+                    with st.spinner("Subiendo imagen..."):
+                        url_pub = subir_a_storage(foto_subida)
+                    if url_pub:
+                        actual_html = st.session_state.get(f"wp_quill_live_{scope}") or st.session_state[key_seed]
+                        bloque_foto = f'<p><img src="{url_pub}" alt="{foto_pie.strip()}"></p>'
+                        if foto_pie.strip():
+                            bloque_foto += f"<p><em>{foto_pie.strip()}</em></p>"
+                        bloque_foto += "<p><br></p>"
+                        st.session_state[key_seed] = actual_html + bloque_foto
+                        st.session_state[key_ver] += 1
+                        st.rerun()
+
     with c_clr:
-        st.button(
-            "🗑️ Limpiar cuerpo",
-            key=f"wp_clear_{scope}",
-            on_click=_limpiar_editor_callback,
-            use_container_width=True,
-        )
+        if st.button("🗑️ Limpiar cuerpo", key=f"wp_clear_{scope}", use_container_width=True):
+            st.session_state[key_seed] = ""
+            st.session_state[f"wp_quill_live_{scope}"] = ""
+            st.session_state[key_ver] += 1
+            st.rerun()
 
-    plantilla_html = """
-    <style>
-      * { box-sizing: border-box; }
-      body {
-        margin: 0;
-        padding: 0;
-        background: transparent;
-        font-family: Inter, system-ui, -apple-system, sans-serif;
-      }
-      .wp-box {
-        position: relative;
-        border: 1px solid #CBD5E1;
-        border-radius: 8px;
-        background: #FFFFFF;
-        display: flex;
-        flex-direction: column;
-        height: __BOX_HEIGHT__px;
-        overflow: hidden;
-      }
-      .wp-toolbar {
-        display: flex;
-        flex-wrap: wrap;
-        align-items: center;
-        gap: 6px;
-        padding: 9px 12px;
-        background: #F1F5F9;
-        border-bottom: 1px solid #CBD5E1;
-        flex-shrink: 0;
-      }
-      .wp-btn {
-        padding: 6px 10px;
-        border: 1px solid #CBD5E1;
-        background: #FFFFFF;
-        color: #0F172A;
-        border-radius: 4px;
-        cursor: pointer;
-        font-size: 12.5px;
-        line-height: 1.2;
-        user-select: none;
-      }
-      .wp-btn:hover { background: #E2E8F0; border-color: #94A3B8; }
-      .wp-btn.is-active { background: #1D4ED8; color: #FFFFFF; border-color: #1D4ED8; }
-      .wp-btn-clear-fmt {
-        padding: 6px 9px;
-        border: 1px solid #CBD5E1;
-        background: #F8FAFC;
-        color: #475569;
-        border-radius: 4px;
-        cursor: pointer;
-        font-size: 12px;
-        line-height: 1.2;
-        user-select: none;
-      }
-      .wp-btn-clear-fmt:hover { background: #FEE2E2; border-color: #FCA5A5; color: #991B1B; }
-      .wp-btn-img {
-        padding: 6px 12px;
-        border: 1px solid #1D4ED8;
-        background: #EFF6FF;
-        color: #1D4ED8;
-        font-weight: 700;
-        border-radius: 4px;
-        cursor: pointer;
-        font-size: 12.5px;
-        line-height: 1.2;
-        user-select: none;
-      }
-      .wp-btn-img:hover { background: #DBEAFE; }
-      .wp-sep { width: 1px; height: 18px; background: #CBD5E1; margin: 0 2px; }
-      .wp-content {
-        flex: 1;
-        min-height: __BODY_HEIGHT__px;
-        overflow-y: auto;
-        padding: 20px 24px;
-        background: #FFFFFF;
-        color: #111827;
-        line-height: 1.75;
-        font-size: 16px;
-        outline: none;
-        font-family: Georgia, 'Merriweather', serif;
-        cursor: text;
-      }
-      .wp-content p { min-height: 1.4em; margin: 0 0 0.9em 0; }
-      .wp-content h2 {
-        font-size: 1.4rem;
-        font-weight: 800;
-        color: #0F172A;
-        margin: 1.15em 0 0.45em 0;
-        font-family: Inter, system-ui, sans-serif;
-      }
-      .wp-content blockquote {
-        border-left: 4px solid #1D4ED8;
-        background: #F8FAFC;
-        padding: 10px 16px;
-        margin: 1em 0;
-        font-style: italic;
-        color: #1E293B;
-      }
-      .wp-content a { color: #1D4ED8; text-decoration: underline; }
-      .wp-content figure {
-        margin: 16px 0;
-        padding: 10px;
-        border: 1px solid #CBD5E1;
-        border-radius: 6px;
-        background: #F8FAFC;
-        position: relative;
-      }
-      .wp-content figure img { max-width: 100%; border-radius: 4px; display: block; }
-      .wp-content figure figcaption {
-        font-family: Inter, system-ui, sans-serif;
-        font-size: 12.5px;
-        color: #475569;
-        margin-top: 7px;
-        font-style: italic;
-      }
-      .wp-fig-del {
-        position: absolute;
-        top: 14px;
-        right: 14px;
-        background: rgba(15, 23, 42, 0.85);
-        color: #FFFFFF;
-        border: none;
-        border-radius: 4px;
-        padding: 4px 8px;
-        font-size: 11px;
-        font-family: Inter, system-ui, sans-serif;
-        cursor: pointer;
-      }
-      .wp-fig-del:hover { background: #DC2626; }
-      .wp-modal-backdrop {
-        display: none;
-        position: absolute;
-        inset: 0;
-        background: rgba(15, 23, 42, 0.55);
-        z-index: 100;
-        align-items: center;
-        justify-content: center;
-        padding: 16px;
-      }
-      .wp-modal-backdrop.is-open { display: flex; }
-      .wp-modal {
-        background: #FFFFFF;
-        border-radius: 8px;
-        width: 100%;
-        max-width: 440px;
-        padding: 18px 20px;
-        box-shadow: 0 20px 35px rgba(15, 23, 42, 0.25);
-        border: 1px solid #CBD5E1;
-      }
-      .wp-modal h4 { margin: 0 0 12px 0; font-size: 15px; color: #0F172A; }
-      .wp-modal label {
-        display: block;
-        font-size: 12px;
-        font-weight: 600;
-        color: #334155;
-        margin: 10px 0 4px 0;
-      }
-      .wp-modal input[type="text"],
-      .wp-modal input[type="url"],
-      .wp-modal input[type="file"] {
-        width: 100%;
-        padding: 8px 10px;
-        border: 1px solid #CBD5E1;
-        border-radius: 5px;
-        font-size: 13px;
-      }
-      .wp-modal-actions {
-        display: flex;
-        justify-content: flex-end;
-        gap: 8px;
-        margin-top: 16px;
-      }
-      .wp-modal-cancel {
-        padding: 7px 14px;
-        border: 1px solid #CBD5E1;
-        background: #F8FAFC;
-        color: #334155;
-        border-radius: 5px;
-        cursor: pointer;
-        font-size: 13px;
-      }
-      .wp-modal-ok {
-        padding: 7px 16px;
-        border: none;
-        background: #1D4ED8;
-        color: #FFFFFF;
-        font-weight: 600;
-        border-radius: 5px;
-        cursor: pointer;
-        font-size: 13px;
-      }
-      .wp-modal-ok:disabled { background: #94A3B8; cursor: not-allowed; }
-      .wp-modal-msg { font-size: 12px; margin-top: 8px; font-weight: 600; }
-      .wp-footer-bar {
-        padding: 10px 14px;
-        background: #F8FAFC;
-        border-top: 1px solid #CBD5E1;
-        display: flex;
-        flex-wrap: wrap;
-        align-items: center;
-        justify-content: space-between;
-        gap: 10px;
-        flex-shrink: 0;
-      }
-      .wp-submit-btn {
-        background: #1D4ED8;
-        color: #FFFFFF;
-        border: none;
-        border-radius: 6px;
-        padding: 9px 18px;
-        font-size: 13.5px;
-        font-weight: 700;
-        cursor: pointer;
-      }
-      .wp-submit-btn:hover { background: #1E40AF; }
-      .wp-submit-btn:disabled { background: #94A3B8; cursor: not-allowed; }
-      .wp-feedback { font-size: 13px; font-weight: 600; flex: 1; }
-      .wp-feedback.ok { color: #166534; }
-      .wp-feedback.err { color: #B91C1C; }
-      .wp-x-link {
-        display: inline-block;
-        margin-left: 10px;
-        background: #0F172A;
-        color: #FFFFFF !important;
-        text-decoration: none;
-        padding: 5px 10px;
-        border-radius: 5px;
-        font-size: 12px;
-      }
-    </style>
-
-    <div class="wp-box" id="wp-root" data-cfg="__CONFIG_B64__">
-      <div class="wp-toolbar">
-        <button type="button" id="btn-fmt-bold" class="wp-btn" style="font-weight:700;" data-cmd="bold">B · Negrita</button>
-        <button type="button" id="btn-fmt-italic" class="wp-btn" style="font-style:italic;" data-cmd="italic">I · Cursiva</button>
-        <button type="button" id="btn-fmt-underline" class="wp-btn" style="text-decoration:underline;" data-cmd="underline">U · Subrayar</button>
-        <span class="wp-sep"></span>
-        <button type="button" id="btn-fmt-h2" class="wp-btn" style="font-weight:600;" data-cmd="h2">H2 · Subtítulo</button>
-        <button type="button" id="btn-fmt-quote" class="wp-btn" data-cmd="quote">“ ” Cita destacada</button>
-        <button type="button" id="btn-fmt-link" class="wp-btn" data-cmd="link">🔗 Enlace</button>
-        <button type="button" id="btn-fmt-clear" class="wp-btn-clear-fmt" data-cmd="clear">Tx · Quitar formato</button>
-        <span class="wp-sep"></span>
-        <button type="button" id="btn-open-img-modal" class="wp-btn-img">🖼️ Insertar imagen con pie de foto</button>
-      </div>
-
-      <div id="wp-editor-canvas" class="wp-content" contenteditable="true"></div>
-
-      <div class="wp-footer-bar">
-        <button type="button" id="wp-btn-publish" class="wp-submit-btn">__BTN_TEXT__</button>
-        <div id="wp-publish-feedback" class="wp-feedback"></div>
-      </div>
-
-      <div id="wp-modal-img" class="wp-modal-backdrop">
-        <div class="wp-modal">
-          <h4>🖼️ Insertar imagen intercalada en la noticia</h4>
-          <label for="wp-img-file-input">1. Selecciona una imagen (JPG, PNG o WebP)</label>
-          <input type="file" id="wp-img-file-input" accept="image/png,image/jpeg,image/webp" />
-          <label for="wp-img-url-input">O pega la URL directa de una imagen</label>
-          <input type="url" id="wp-img-url-input" placeholder="https://..." />
-          <label for="wp-img-caption-input">2. Pie de foto o crédito (aparecerá debajo de la foto)</label>
-          <input type="text" id="wp-img-caption-input" placeholder="Ej. Vista general del encuentro. Foto: Cortesía" />
-          <div id="wp-modal-img-msg" class="wp-modal-msg"></div>
-          <div class="wp-modal-actions">
-            <button type="button" id="wp-modal-img-cancel" class="wp-modal-cancel">Cancelar</button>
-            <button type="button" id="wp-modal-img-confirm" class="wp-modal-ok">Insertar imagen</button>
-          </div>
-        </div>
-      </div>
-
-      <div id="wp-modal-link" class="wp-modal-backdrop">
-        <div class="wp-modal">
-          <h4>🔗 Insertar enlace en el texto</h4>
-          <label for="wp-link-url-input">URL de destino (https://...)</label>
-          <input type="url" id="wp-link-url-input" placeholder="https://ejemplo.com/noticia" />
-          <div id="wp-modal-link-msg" class="wp-modal-msg" style="color:#B91C1C;"></div>
-          <div class="wp-modal-actions">
-            <button type="button" id="wp-modal-link-cancel" class="wp-modal-cancel">Cancelar</button>
-            <button type="button" id="wp-modal-link-confirm" class="wp-modal-ok">Aplicar enlace</button>
-          </div>
-        </div>
-      </div>
-    </div>
-
-    <script>
-      function decodeB64Utf8(b64) {
-        const bin = atob(b64);
-        const bytes = new Uint8Array(bin.length);
-        for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-        return new TextDecoder("utf-8").decode(bytes);
-      }
-
-      const rootEl = document.getElementById("wp-root");
-      const CFG = JSON.parse(decodeB64Utf8(rootEl.getAttribute("data-cfg")));
-      const editor = document.getElementById("wp-editor-canvas");
-      editor.innerHTML = CFG.htmlInicial || "<p><br></p>";
-
-      const btnPublish = document.getElementById("wp-btn-publish");
-      const feedbackEl = document.getElementById("wp-publish-feedback");
-
-      const modalImg = document.getElementById("wp-modal-img");
-      const btnOpenImg = document.getElementById("btn-open-img-modal");
-      const imgFileInput = document.getElementById("wp-img-file-input");
-      const imgUrlInput = document.getElementById("wp-img-url-input");
-      const imgCaptionInput = document.getElementById("wp-img-caption-input");
-      const imgModalMsg = document.getElementById("wp-modal-img-msg");
-      const imgModalCancel = document.getElementById("wp-modal-img-cancel");
-      const imgModalConfirm = document.getElementById("wp-modal-img-confirm");
-
-      const modalLink = document.getElementById("wp-modal-link");
-      const linkUrlInput = document.getElementById("wp-link-url-input");
-      const linkModalMsg = document.getElementById("wp-modal-link-msg");
-      const linkModalCancel = document.getElementById("wp-modal-link-cancel");
-      const linkModalConfirm = document.getElementById("wp-modal-link-confirm");
-
-      let rangoGuardado = null;
-
-      function asegurarParrafoEditable() {
-        if (!editor.innerHTML || editor.innerHTML.trim() === "") {
-          editor.innerHTML = "<p><br></p>";
-        }
-        const ultimo = editor.lastElementChild;
-        if (!ultimo || ultimo.tagName === "FIGURE") {
-          const p = document.createElement("p");
-          p.innerHTML = "<br>";
-          editor.appendChild(p);
-        }
-      }
-
-      function adjuntarBotonesEliminarFiguras() {
-        editor.querySelectorAll("figure").forEach(function(fig) {
-          if (!fig.querySelector(".wp-fig-del")) {
-            const delBtn = document.createElement("button");
-            delBtn.type = "button";
-            delBtn.className = "wp-fig-del";
-            delBtn.textContent = "✕ Quitar foto";
-            delBtn.onclick = function(ev) {
-              ev.preventDefault();
-              ev.stopPropagation();
-              fig.remove();
-              asegurarParrafoEditable();
-            };
-            fig.appendChild(delBtn);
-          }
-        });
-      }
-
-      function obtenerElementoAncestro(tagNames) {
-        const sel = window.getSelection();
-        if (!sel || sel.rangeCount === 0) return null;
-        let nodo = sel.getRangeAt(0).commonAncestorContainer;
-        if (nodo.nodeType === Node.TEXT_NODE) nodo = nodo.parentNode;
-        while (nodo && nodo !== editor) {
-          if (nodo.tagName && tagNames.includes(nodo.tagName.toUpperCase())) return nodo;
-          nodo = nodo.parentNode;
-        }
-        return null;
-      }
-
-      function obtenerBloqueRaizCursor(sel) {
-        if (!sel || sel.rangeCount === 0) return null;
-        let nodo = sel.getRangeAt(0).commonAncestorContainer;
-        if (nodo.nodeType === Node.TEXT_NODE) nodo = nodo.parentNode;
-        while (nodo && nodo !== editor && nodo.parentNode !== editor) {
-          nodo = nodo.parentNode;
-        }
-        return (nodo && nodo !== editor && nodo.parentNode === editor) ? nodo : null;
-      }
-
-      function actualizarEstadoBotones() {
-        const bBold = document.getElementById("btn-fmt-bold");
-        const bItalic = document.getElementById("btn-fmt-italic");
-        const bUnder = document.getElementById("btn-fmt-underline");
-        const bH2 = document.getElementById("btn-fmt-h2");
-        const bQuote = document.getElementById("btn-fmt-quote");
-        const bLink = document.getElementById("btn-fmt-link");
-
-        try {
-          bBold.classList.toggle("is-active", document.queryCommandState("bold") || Boolean(obtenerElementoAncestro(["STRONG", "B"])));
-          bItalic.classList.toggle("is-active", document.queryCommandState("italic") || Boolean(obtenerElementoAncestro(["EM", "I"])));
-          bUnder.classList.toggle("is-active", document.queryCommandState("underline") || Boolean(obtenerElementoAncestro(["U"])));
-        } catch (e) {}
-
-        bH2.classList.toggle("is-active", Boolean(obtenerElementoAncestro(["H2"])));
-        bQuote.classList.toggle("is-active", Boolean(obtenerElementoAncestro(["BLOCKQUOTE"])));
-        bLink.classList.toggle("is-active", Boolean(obtenerElementoAncestro(["A"])));
-      }
-
-      function guardarRango() {
-        const sel = window.getSelection();
-        if (sel && sel.rangeCount > 0) {
-          const range = sel.getRangeAt(0);
-          if (editor.contains(range.commonAncestorContainer)) {
-            rangoGuardado = range.cloneRange();
-          }
-        }
-        actualizarEstadoBotones();
-      }
-
-      editor.addEventListener("mouseup", guardarRango);
-      editor.addEventListener("keyup", guardarRango);
-      editor.addEventListener("focus", actualizarEstadoBotones);
-
-      function restaurarRango() {
-        editor.focus();
-        const sel = window.getSelection();
-        if (rangoGuardado && sel) {
-          sel.removeAllRanges();
-          sel.addRange(rangoGuardado);
-        }
-        return sel;
-      }
-
-      function reemplazarTagBloque(bloqueEl, nuevoTag) {
-        if (!bloqueEl || !editor.contains(bloqueEl)) return;
-        const nuevoEl = document.createElement(nuevoTag);
-        nuevoEl.innerHTML = bloqueEl.innerHTML || "<br>";
-        bloqueEl.parentNode.replaceChild(nuevoEl, bloqueEl);
-        const sel = window.getSelection();
-        const range = document.createRange();
-        range.selectNodeContents(nuevoEl);
-        range.collapse(false);
-        if (sel) {
-          sel.removeAllRanges();
-          sel.addRange(range);
-        }
-      }
-
-      function envolverSeleccionInline(tagName, attrs) {
-        const sel = window.getSelection();
-        if (!sel || sel.rangeCount === 0) return;
-        const range = sel.getRangeAt(0);
-        if (range.collapsed) return;
-        const wrapper = document.createElement(tagName);
-        if (attrs) {
-          Object.keys(attrs).forEach(function(k) { wrapper.setAttribute(k, attrs[k]); });
-        }
-        wrapper.appendChild(range.extractContents());
-        range.insertNode(wrapper);
-        const nuevoRango = document.createRange();
-        nuevoRango.selectNodeContents(wrapper);
-        sel.removeAllRanges();
-        sel.addRange(nuevoRango);
-      }
-
-      function ejecutarComandoFormato(accion) {
-        const sel = restaurarRango();
-        if (!sel || sel.rangeCount === 0) return;
-
-        if (accion === "bold") {
-          const ok = document.execCommand("bold", false, null);
-          if (!ok && !sel.getRangeAt(0).collapsed) envolverSeleccionInline("strong");
-        } else if (accion === "italic") {
-          const ok = document.execCommand("italic", false, null);
-          if (!ok && !sel.getRangeAt(0).collapsed) envolverSeleccionInline("em");
-        } else if (accion === "underline") {
-          const ok = document.execCommand("underline", false, null);
-          if (!ok && !sel.getRangeAt(0).collapsed) envolverSeleccionInline("u");
-        } else if (accion === "h2") {
-          const h2Actual = obtenerElementoAncestro(["H2"]);
-          if (h2Actual) reemplazarTagBloque(h2Actual, "p");
-          else {
-            const bloque = obtenerBloqueRaizCursor(sel);
-            if (bloque && bloque.tagName !== "FIGURE") reemplazarTagBloque(bloque, "h2");
-            else document.execCommand("formatBlock", false, "H2");
-          }
-        } else if (accion === "quote") {
-          const quoteActual = obtenerElementoAncestro(["BLOCKQUOTE"]);
-          if (quoteActual) reemplazarTagBloque(quoteActual, "p");
-          else {
-            const bloque = obtenerBloqueRaizCursor(sel);
-            if (bloque && bloque.tagName !== "FIGURE") reemplazarTagBloque(bloque, "blockquote");
-            else document.execCommand("formatBlock", false, "BLOCKQUOTE");
-          }
-        } else if (accion === "link") {
-          const enlaceActual = obtenerElementoAncestro(["A"]);
-          if (enlaceActual) {
-            enlaceActual.parentNode.replaceChild(document.createTextNode(enlaceActual.textContent), enlaceActual);
-          } else {
-            linkUrlInput.value = "https://";
-            linkModalMsg.textContent = "";
-            modalLink.classList.add("is-open");
-            setTimeout(function() { linkUrlInput.focus(); linkUrlInput.select(); }, 30);
-            return;
-          }
-        } else if (accion === "clear") {
-          document.execCommand("removeFormat", false, null);
-          document.execCommand("unlink", false, null);
-          const bloqueEspecial = obtenerElementoAncestro(["H2", "BLOCKQUOTE"]);
-          if (bloqueEspecial) reemplazarTagBloque(bloqueEspecial, "p");
-        }
-        guardarRango();
-      }
-
-      document.querySelectorAll("[data-cmd]").forEach(function(btn) {
-        btn.onmousedown = function(e) {
-          e.preventDefault();
-          ejecutarComandoFormato(btn.getAttribute("data-cmd"));
-        };
-      });
-
-      linkModalCancel.onclick = function() { modalLink.classList.remove("is-open"); };
-      linkModalConfirm.onclick = function() {
-        const url = (linkUrlInput.value || "").trim();
-        if (!url || url === "https://") {
-          linkModalMsg.textContent = "Escribe una URL válida.";
-          return;
-        }
-        modalLink.classList.remove("is-open");
-        const sel = restaurarRango();
-        if (sel && sel.rangeCount > 0) {
-          if (sel.getRangeAt(0).collapsed) {
-            const a = document.createElement("a");
-            a.href = url;
-            a.target = "_blank";
-            a.textContent = url;
-            sel.getRangeAt(0).insertNode(a);
-          } else {
-            const ok = document.execCommand("createLink", false, url);
-            if (!ok) envolverSeleccionInline("a", { href: url, target: "_blank" });
-          }
-        }
-        guardarRango();
-      };
-
-      btnOpenImg.onmousedown = function(e) {
-        e.preventDefault();
-        guardarRango();
-        imgFileInput.value = "";
-        imgUrlInput.value = "";
-        imgCaptionInput.value = "";
-        imgModalMsg.textContent = "";
-        modalImg.classList.add("is-open");
-      };
-
-      imgModalCancel.onclick = function() { modalImg.classList.remove("is-open"); };
-
-      function insertarFigureEnCursor(url, pie) {
-        const fig = document.createElement("figure");
-        fig.setAttribute("contenteditable", "false");
-        fig.setAttribute("data-foto-url", url);
-        fig.setAttribute("data-foto-pie", pie);
-
-        const img = document.createElement("img");
-        img.src = url;
-        img.alt = pie || "Imagen de la noticia";
-        fig.appendChild(img);
-
-        const cap = document.createElement("figcaption");
-        cap.textContent = pie || "Imagen intercalada";
-        fig.appendChild(cap);
-
-        const pDespues = document.createElement("p");
-        pDespues.innerHTML = "<br>";
-
-        const sel = restaurarRango();
-        const nodoRaiz = obtenerBloqueRaizCursor(sel);
-        if (nodoRaiz) {
-          editor.insertBefore(fig, nodoRaiz.nextSibling);
-          editor.insertBefore(pDespues, fig.nextSibling);
-        } else {
-          editor.appendChild(fig);
-          editor.appendChild(pDespues);
-        }
-
-        adjuntarBotonesEliminarFiguras();
-
-        const nuevoRango = document.createRange();
-        nuevoRango.selectNodeContents(pDespues);
-        nuevoRango.collapse(true);
-        if (sel) {
-          sel.removeAllRanges();
-          sel.addRange(nuevoRango);
-        }
-        guardarRango();
-      }
-
-      imgModalConfirm.onclick = async function() {
-        const file = imgFileInput.files && imgFileInput.files[0];
-        const manualUrl = (imgUrlInput.value || "").trim();
-        const pie = (imgCaptionInput.value || "").trim();
-
-        if (!file && !manualUrl) {
-          imgModalMsg.style.color = "#B91C1C";
-          imgModalMsg.textContent = "Selecciona un archivo de imagen o pega una URL.";
-          return;
-        }
-
-        if (file) {
-          imgModalConfirm.disabled = true;
-          imgModalMsg.style.color = "#1D4ED8";
-          imgModalMsg.textContent = "⏳ Subiendo imagen a Supabase...";
-          try {
-            const ext = (file.name.split(".").pop() || "jpg").toLowerCase();
-            const ahora = new Date();
-            const ym = ahora.getUTCFullYear() + "/" + String(ahora.getUTCMonth() + 1).padStart(2, "0");
-            const rand = Math.random().toString(36).substring(2, 12) + Date.now().toString(36);
-            const ruta = "el-metropolitano/" + ym + "/" + rand + "." + ext;
-
-            const uploadUrl = CFG.supabaseUrl + "/storage/v1/object/" + CFG.bucket + "/" + ruta;
-            const resp = await fetch(uploadUrl, {
-              method: "POST",
-              headers: {
-                "apikey": CFG.supabaseKey,
-                "Authorization": "Bearer " + CFG.supabaseKey,
-                "Content-Type": file.type || "image/jpeg",
-                "x-upsert": "true"
-              },
-              body: file
-            });
-
-            if (!resp.ok) {
-              const errTxt = await resp.text();
-              throw new Error(errTxt || ("HTTP " + resp.status));
-            }
-
-            const publicUrl = CFG.supabaseUrl + "/storage/v1/object/public/" + CFG.bucket + "/" + ruta;
-            modalImg.classList.remove("is-open");
-            insertarFigureEnCursor(publicUrl, pie);
-          } catch (err) {
-            imgModalMsg.style.color = "#B91C1C";
-            imgModalMsg.textContent = "❌ Error al subir: " + err.message;
-          } finally {
-            imgModalConfirm.disabled = false;
-          }
-        } else {
-          modalImg.classList.remove("is-open");
-          insertarFigureEnCursor(manualUrl, pie);
-        }
-      };
-
-      function htmlAFormatoMetro(htmlRaw) {
-        if (!htmlRaw) return "";
-        let txt = htmlRaw;
-        txt = txt.replace(/<figure\b[^>]*>[\s\S]*?<\/figure>/gi, function(bloque) {
-          const mUrl = bloque.match(/data-foto-url="([^"]+)"/i) || bloque.match(/<img[^>]+src="([^"]+)"/i);
-          const url = mUrl ? mUrl[1].trim() : "";
-          const mPie = bloque.match(/data-foto-pie="([^"]*)"/i);
-          let pie = mPie ? mPie[1].trim() : "";
-          if (!pie) {
-            const mCap = bloque.match(/<figcaption[^>]*>([\s\S]*?)<\/figcaption>/i);
-            pie = mCap ? mCap[1].replace(/<[^>]+>/g, "").trim() : "";
-          }
-          if (!url) return "";
-          return "\n\n![" + pie + "](" + url + ")\n\n";
-        });
-        txt = txt.replace(/<a[^>]*href="(.*?)"[^>]*>([\s\S]*?)<\/a>/gi, "[$2]($1)");
-        txt = txt.replace(/<strong[^>]*>([\s\S]*?)<\/strong>/gi, "**$1**");
-        txt = txt.replace(/<b[^>]*>([\s\S]*?)<\/b>/gi, "**$1**");
-        txt = txt.replace(/<em[^>]*>([\s\S]*?)<\/em>/gi, "*$1*");
-        txt = txt.replace(/<i[^>]*>([\s\S]*?)<\/i>/gi, "*$1*");
-        txt = txt.replace(/<u[^>]*>([\s\S]*?)<\/u>/gi, "<u>$1</u>");
-        txt = txt.replace(/<h2[^>]*>([\s\S]*?)<\/h2>/gi, "\n\n## $1\n\n");
-        txt = txt.replace(/<blockquote[^>]*>([\s\S]*?)<\/blockquote>/gi, "\n\n> $1\n\n");
-        txt = txt.replace(/<br\s*\/?>\s*<br\s*\/?>/gi, "\n\n");
-        txt = txt.replace(/<br\s*\/?>/gi, "\n\n");
-        txt = txt.replace(/<\/p>\s*<p[^>]*>/gi, "\n\n");
-        txt = txt.replace(/<\/div>\s*<div[^>]*>/gi, "\n\n");
-        txt = txt.replace(/<p[^>]*>/gi, "");
-        txt = txt.replace(/<\/p>/gi, "\n\n");
-        txt = txt.replace(/<div[^>]*>/gi, "\n\n");
-        txt = txt.replace(/<\/div>/gi, "\n\n");
-        txt = txt.replace(/&nbsp;/gi, " ");
-        txt = txt.replace(/&amp;/gi, "&");
-        txt = txt.replace(/&lt;/gi, "<");
-        txt = txt.replace(/&gt;/gi, ">");
-        txt = txt.replace(/\n{3,}/g, "\n\n");
-        return txt.trim();
-      }
-
-      btnPublish.onclick = async function() {
-        feedbackEl.className = "wp-feedback";
-        feedbackEl.textContent = "";
-
-        const titulo = (CFG.metadatos.titulo || "").trim();
-        const autor = (CFG.metadatos.autor || "").trim();
-        const cuerpoLimpio = htmlAFormatoMetro(editor.innerHTML);
-
-        if (!titulo) {
-          feedbackEl.className = "wp-feedback err";
-          feedbackEl.textContent = "⚠️ Escribe primero el Titular arriba antes de publicar.";
-          return;
-        }
-        if (!autor) {
-          feedbackEl.className = "wp-feedback err";
-          feedbackEl.textContent = "⚠️ Selecciona o escribe un Autor en la columna derecha.";
-          return;
-        }
-        if (!cuerpoLimpio) {
-          feedbackEl.className = "wp-feedback err";
-          feedbackEl.textContent = "⚠️ Escribe contenido en el cuerpo de la noticia antes de publicar.";
-          return;
-        }
-
-        btnPublish.disabled = true;
-        feedbackEl.style.color = "#1D4ED8";
-        feedbackEl.textContent = "⏳ Guardando en El Metropolitano...";
-
-        const payload = {
-          titulo: titulo,
-          antetitulo: CFG.metadatos.antetitulo || null,
-          bajada: CFG.metadatos.bajada || "",
-          cuerpo: cuerpoLimpio,
-          seccion: CFG.metadatos.seccion,
-          tipo: CFG.metadatos.tipo,
-          autor: autor,
-          rol_autor: CFG.metadatos.rol_autor || null,
-          imagen_url: CFG.metadatos.imagen_url || null,
-          audio_url: CFG.metadatos.audio_url || null,
-          publicado: Boolean(CFG.metadatos.publicado)
-        };
-
-        try {
-          let endpoint = CFG.supabaseUrl + "/rest/v1/articulos";
-          let method = "POST";
-
-          if (CFG.esEdicion && CFG.artId !== null && CFG.artId !== undefined) {
-            endpoint = CFG.supabaseUrl + "/rest/v1/articulos?id=eq." + encodeURIComponent(CFG.artId);
-            method = "PATCH";
-          }
-
-          const resp = await fetch(endpoint, {
-            method: method,
-            headers: {
-              "apikey": CFG.supabaseKey,
-              "Authorization": "Bearer " + CFG.supabaseKey,
-              "Content-Type": "application/json",
-              "Prefer": "return=representation"
-            },
-            body: JSON.stringify(payload)
-          });
-
-          if (!resp.ok) {
-            const errTxt = await resp.text();
-            throw new Error(errTxt || ("HTTP " + resp.status));
-          }
-
-          const data = await resp.json();
-          const registro = Array.isArray(data) && data.length > 0 ? data[0] : payload;
-          const notaId = registro.id || CFG.artId || "";
-          const urlNota = notaId ? (CFG.portalUrl + "/articulo/" + notaId) : CFG.portalUrl;
-          const tuitTxt = encodeURIComponent("📰 " + titulo + "\n\nLee la nota completa aquí 👇\n" + urlNota + "\n\n#ElMetropolitano");
-          const urlX = "https://x.com/intent/tweet?text=" + tuitTxt;
-
-          feedbackEl.className = "wp-feedback ok";
-          feedbackEl.innerHTML = "✅ ¡Publicada correctamente!" +
-            (payload.publicado
-              ? '<a class="wp-x-link" href="' + urlX + '" target="_blank" rel="noopener noreferrer">𝕏 Compartir en X ↗</a>'
-              : "");
-
-          if (!CFG.esEdicion) {
-            editor.innerHTML = "<p><br></p>";
-          }
-        } catch (err) {
-          feedbackEl.className = "wp-feedback err";
-          feedbackEl.textContent = "❌ Error al guardar: " + err.message;
-        } finally {
-          btnPublish.disabled = false;
-        }
-      };
-
-      asegurarParrafoEditable();
-      adjuntarBotonesEliminarFiguras();
-    </script>
-    """
-
-    componente_html = (
-        plantilla_html.replace("__BOX_HEIGHT__", str(altura - 8))
-        .replace("__BODY_HEIGHT__", str(alto_cuerpo))
-        .replace("__CONFIG_B64__", config_b64)
-        .replace("__BTN_TEXT__", texto_boton_principal)
+    ver = st.session_state[key_ver]
+    contenido_html = st_quill(
+        value=st.session_state[key_seed],
+        html=True,
+        toolbar=[
+            ["bold", "italic", "underline", "strike"],
+            [{"header": 2}, {"header": 3}],
+            ["blockquote"],
+            [{"list": "ordered"}, {"list": "bullet"}],
+            ["link", "image"],
+            ["clean"],
+        ],
+        placeholder="Redacta aquí la noticia. Selecciona cualquier texto para aplicar negrita, cursiva, subtítulos o citas...",
+        key=f"quill_widget_{scope}_{ver}",
     )
 
-    components.html(componente_html, height=altura, scrolling=False)
+    if contenido_html is not None:
+        st.session_state[f"wp_quill_live_{scope}"] = contenido_html
+        return contenido_html
+    return st.session_state.get(f"wp_quill_live_{scope}", st.session_state[key_seed])
 
 
 # ==============================================================================
@@ -1226,9 +524,53 @@ def render_formulario_wordpress(articulo_existente: dict | None = None):
 
     if es_edicion and st.session_state.get("wp_id_cargado") != art_id:
         st.session_state["wp_id_cargado"] = art_id
-        st.session_state[f"wp_version_editor_{scope}"] = 0
+        html_precargado = formato_metro_a_quill_html(articulo_existente.get("cuerpo") or "")
+        st.session_state[f"wp_quill_seed_{scope}"] = html_precargado
+        st.session_state[f"wp_quill_live_{scope}"] = html_precargado
+        st.session_state[f"wp_quill_ver_{scope}"] = st.session_state.get(f"wp_quill_ver_{scope}", 0) + 1
+
+    alerta_superior = st.empty()
 
     col_lienzo, col_inspector = st.columns([7, 3], gap="large")
+
+    with col_lienzo:
+        if es_edicion:
+            col_top_ed1, col_top_ed2 = st.columns([3, 1])
+            with col_top_ed1:
+                st.markdown(f"### Editando entrada #{art_id}")
+            with col_top_ed2:
+                if st.button("← Volver a entradas", key=f"wp_volver_{scope}", use_container_width=True):
+                    st.session_state["wp_vista_activa"] = "Todas las entradas"
+                    st.session_state.pop("wp_articulo_seleccionado", None)
+                    st.session_state.pop("wp_id_cargado", None)
+                    st.rerun()
+
+        antetitulo = st.text_input(
+            "Antetítulo / Cintillo superior (opcional)",
+            value=(articulo_existente.get("antetitulo") or "") if es_edicion else "",
+            placeholder="Ej. EXCLUSIVA · POLÍTICA · DEPORTES",
+            key=f"wp_antetitulo_{scope}",
+        )
+
+        titulo = st.text_input(
+            "Titular",
+            value=(articulo_existente.get("titulo") or "") if es_edicion else "",
+            placeholder="Escribe aquí el titular de la noticia...",
+            key=f"wp_titulo_{scope}",
+        )
+
+        bajada = st.text_area(
+            "Sumario / Bajada (resumen que aparece debajo del titular y en portada)",
+            value=(articulo_existente.get("bajada") or "") if es_edicion else "",
+            height=90,
+            placeholder="Escribe un resumen breve de 2 o 3 líneas antes de redactar el cuerpo...",
+            key=f"wp_bajada_{scope}",
+        )
+
+        html_editor = render_editor_quill_wordpress(
+            scope=scope,
+            html_inicial=formato_metro_a_quill_html(articulo_existente.get("cuerpo") or "") if es_edicion else "",
+        )
 
     with col_inspector:
         with st.container(border=True):
@@ -1240,7 +582,18 @@ def render_formulario_wordpress(articulo_existente: dict | None = None):
             )
             estado_txt = "Visible para todos los lectores" if publicado else "Guardada como borrador privado"
             st.caption(f"Estado: **{estado_txt}**")
-            st.info("Usa el botón azul **Publicar / Actualizar** debajo del cuerpo de la noticia.")
+
+            texto_boton = (
+                "💾 Actualizar entrada"
+                if es_edicion
+                else ("🚀 Publicar entrada" if publicado else "📝 Guardar borrador")
+            )
+            guardar_click = st.button(
+                texto_boton,
+                type="primary",
+                key=f"wp_btn_submit_{scope}",
+                use_container_width=True,
+            )
 
             if es_edicion:
                 if st.button("Mover a la papelera", key=f"wp_btn_del_{scope}", use_container_width=True):
@@ -1303,22 +656,14 @@ def render_formulario_wordpress(articulo_existente: dict | None = None):
                 type=["png", "jpg", "jpeg", "webp"],
                 key=f"wp_img_file_{scope}",
             )
-            key_url_portada = f"wp_img_url_{scope}"
-            if archivo_portada is not None:
-                archivo_id = f"{archivo_portada.name}_{archivo_portada.size}"
-                if st.session_state.get(f"wp_img_uploaded_{scope}") != archivo_id:
-                    with st.spinner("Subiendo imagen destacada..."):
-                        url_subida = subir_a_storage(archivo_portada)
-                        if url_subida:
-                            st.session_state[key_url_portada] = url_subida
-                            st.session_state[f"wp_img_uploaded_{scope}"] = archivo_id
-
             url_portada_manual = st.text_input(
                 "O URL de imagen destacada",
                 value=url_img_actual,
-                key=key_url_portada,
+                key=f"wp_img_url_{scope}",
             )
-            if url_portada_manual.strip():
+            if archivo_portada:
+                st.image(archivo_portada, use_container_width=True)
+            elif url_portada_manual.strip():
                 st.image(url_portada_manual.strip(), use_container_width=True)
 
         with st.container(border=True):
@@ -1329,78 +674,70 @@ def render_formulario_wordpress(articulo_existente: dict | None = None):
                 type=["mp3", "wav", "ogg", "m4a"],
                 key=f"wp_aud_file_{scope}",
             )
-            key_url_audio = f"wp_aud_url_{scope}"
-            if archivo_audio is not None:
-                audio_id = f"{archivo_audio.name}_{archivo_audio.size}"
-                if st.session_state.get(f"wp_aud_uploaded_{scope}") != audio_id:
-                    with st.spinner("Subiendo episodio de audio..."):
-                        url_aud_subida = subir_a_storage(archivo_audio)
-                        if url_aud_subida:
-                            st.session_state[key_url_audio] = url_aud_subida
-                            st.session_state[f"wp_aud_uploaded_{scope}"] = audio_id
-
             url_audio_manual = st.text_input(
                 "O URL del audio",
                 value=url_aud_actual,
-                key=key_url_audio,
+                key=f"wp_aud_url_{scope}",
             )
             if url_audio_manual.strip():
                 st.audio(url_audio_manual.strip())
 
-    with col_lienzo:
-        if es_edicion:
-            col_top_ed1, col_top_ed2 = st.columns([3, 1])
-            with col_top_ed1:
-                st.markdown(f"### Editando entrada #{art_id}")
-            with col_top_ed2:
-                if st.button("← Volver a entradas", key=f"wp_volver_{scope}", use_container_width=True):
-                    st.session_state["wp_vista_activa"] = "Todas las entradas"
-                    st.session_state.pop("wp_articulo_seleccionado", None)
-                    st.session_state.pop("wp_id_cargado", None)
-                    st.rerun()
+    if guardar_click:
+        cuerpo_limpio = quill_html_a_formato_metro(html_editor).strip()
 
-        antetitulo = st.text_input(
-            "Antetítulo / Cintillo superior (opcional)",
-            value=(articulo_existente.get("antetitulo") or "") if es_edicion else "",
-            placeholder="Ej. EXCLUSIVA · POLÍTICA · DEPORTES",
-            key=f"wp_antetitulo_{scope}",
-        )
+        if not titulo.strip():
+            alerta_superior.warning("⚠️ Añade un **Titular** antes de publicar o guardar la entrada.")
+        elif not autor.strip():
+            alerta_superior.warning("⚠️ Selecciona o escribe un **Autor** para la entrada.")
+        elif not cuerpo_limpio:
+            alerta_superior.warning("⚠️ El **Cuerpo de la noticia** no puede estar vacío.")
+        else:
+            with st.spinner("Guardando entrada en El Metropolitano..."):
+                imagen_final = (
+                    subir_a_storage(archivo_portada)
+                    if archivo_portada
+                    else url_portada_manual.strip()
+                )
+                audio_final = (
+                    subir_a_storage(archivo_audio)
+                    if archivo_audio
+                    else url_audio_manual.strip()
+                )
 
-        titulo = st.text_input(
-            "Titular",
-            value=(articulo_existente.get("titulo") or "") if es_edicion else "",
-            placeholder="Escribe aquí el titular de la noticia...",
-            key=f"wp_titulo_{scope}",
-        )
+                payload = {
+                    "titulo": titulo.strip(),
+                    "antetitulo": antetitulo.strip() or None,
+                    "bajada": bajada.strip(),
+                    "cuerpo": cuerpo_limpio,
+                    "seccion": seccion,
+                    "tipo": tipo,
+                    "autor": autor.strip(),
+                    "rol_autor": rol_autor.strip() or None,
+                    "imagen_url": imagen_final or None,
+                    "audio_url": audio_final or None,
+                    "publicado": publicado,
+                }
 
-        bajada = st.text_area(
-            "Sumario / Bajada (resumen que aparece debajo del titular y en portada)",
-            value=(articulo_existente.get("bajada") or "") if es_edicion else "",
-            height=90,
-            placeholder="Escribe un resumen breve de 2 o 3 líneas antes de redactar el cuerpo...",
-            key=f"wp_bajada_{scope}",
-        )
-
-        metadatos_actuales = {
-            "titulo": titulo.strip(),
-            "antetitulo": antetitulo.strip() or None,
-            "bajada": bajada.strip(),
-            "seccion": seccion,
-            "tipo": tipo,
-            "autor": autor.strip(),
-            "rol_autor": rol_autor.strip() or None,
-            "imagen_url": url_portada_manual.strip() or None,
-            "audio_url": url_audio_manual.strip() or None,
-            "publicado": publicado,
-        }
-
-        render_editor_wordpress_wysiwyg(
-            scope=scope,
-            cuerpo_inicial=(articulo_existente.get("cuerpo") or "") if es_edicion else "",
-            metadatos_payload=metadatos_actuales,
-            es_edicion=es_edicion,
-            articulo_id=art_id if es_edicion else None,
-        )
+                if es_edicion:
+                    art_guardado = actualizar_articulo(art_id, payload)
+                    if art_guardado:
+                        st.session_state["wp_flash_msg"] = "✅ Entrada actualizada correctamente en El Metropolitano."
+                        if publicado:
+                            st.session_state["wp_articulo_difundir"] = art_guardado
+                        st.session_state["wp_id_cargado"] = None
+                        cargar_articulos()
+                        st.rerun()
+                else:
+                    art_creado = guardar_articulo(payload)
+                    if art_creado:
+                        st.session_state["wp_flash_msg"] = "✅ Entrada publicada/guardada correctamente en El Metropolitano."
+                        if publicado:
+                            st.session_state["wp_articulo_difundir"] = art_creado
+                        st.session_state[f"wp_quill_seed_{scope}"] = ""
+                        st.session_state[f"wp_quill_live_{scope}"] = ""
+                        st.session_state[f"wp_quill_ver_{scope}"] = st.session_state.get(f"wp_quill_ver_{scope}", 0) + 1
+                        cargar_articulos()
+                        st.rerun()
 
 
 # ==============================================================================
@@ -1426,6 +763,13 @@ st.markdown(
 
 if st.session_state.get("wp_flash_msg"):
     st.success(st.session_state.pop("wp_flash_msg"))
+
+if st.session_state.get("wp_articulo_difundir"):
+    art_dif = st.session_state.pop("wp_articulo_difundir")
+    render_panel_difusion_redes(
+        art_dif,
+        titulo_caja="🚀 ¡Lista para difundir! Compártela en X o copia el texto de Instagram",
+    )
 
 with st.sidebar:
     st.markdown("### 📰 Entradas")
