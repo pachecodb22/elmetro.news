@@ -457,7 +457,7 @@ def preparar_cuerpo_para_supabase(texto_cuerpo: str) -> str:
 
 
 def render_lienzo_editor_wordpress(key_cuerpo: str, scope: str, altura: int = 510):
-    """Lienzo visual estilo WordPress con interruptores reversibles, limpieza segura y ayuda '?'."""
+    """Lienzo visual estilo WordPress con sincronización continua y respaldo de texto plano."""
     key_puente = f"wp_puente_html_{scope}"
     key_version = f"wp_version_editor_{scope}"
 
@@ -469,17 +469,19 @@ def render_lienzo_editor_wordpress(key_cuerpo: str, scope: str, altura: int = 51
         st.session_state[key_puente] = ""
         st.session_state[key_version] = st.session_state.get(key_version, 0) + 1
 
-    # Campo sincronizador (oculto fuera de pantalla sin zero-size para que Streamlit acepte su valor)
+    # Campo sincronizador (dentro del viewport en tamaño 1px para que el navegador nunca suspenda sus eventos)
     st.markdown(
         f"""
         <style>
         div[data-testid="stTextInput"]:has(input[aria-label="{key_puente}"]) {{
             position: fixed !important;
-            left: -9999px !important;
-            top: 0px !important;
-            width: 10px !important;
-            height: 10px !important;
+            bottom: 0px !important;
+            right: 0px !important;
+            width: 2px !important;
+            height: 2px !important;
+            opacity: 0.01 !important;
             pointer-events: none !important;
+            overflow: hidden !important;
         }}
         </style>
         """,
@@ -492,7 +494,9 @@ def render_lienzo_editor_wordpress(key_cuerpo: str, scope: str, altura: int = 51
     )
 
     if html_recibido and html_recibido.strip():
-        st.session_state[key_cuerpo] = _html_a_formato_metro(html_recibido)
+        convertido = _html_a_formato_metro(html_recibido)
+        if convertido:
+            st.session_state[key_cuerpo] = convertido
 
     ver = st.session_state[key_version]
     texto_seguro = st.session_state.get(key_cuerpo) or ""
@@ -781,6 +785,7 @@ def render_lienzo_editor_wordpress(key_cuerpo: str, scope: str, altura: int = 51
           const SUPABASE_KEY = {supabase_key_js};
           const BUCKET = {bucket_js};
           let rangoGuardado = null;
+          let ultimoHtmlEnviado = "";
 
           function mostrarTooltip() {{
             tooltipBox.style.display = "block";
@@ -867,21 +872,32 @@ def render_lienzo_editor_wordpress(key_cuerpo: str, scope: str, altura: int = 51
           }}
 
           editor.addEventListener("mouseup", guardarRango);
-          editor.addEventListener("keyup", guardarRango);
+          editor.addEventListener("keyup", function() {{ guardarRango(); sincronizar(); }});
           editor.addEventListener("focus", actualizarEstadoBotones);
           editor.addEventListener("mouseleave", function() {{ sincronizar(); }});
 
-          window.sincronizar = function() {{
+          window.sincronizar = function(forzar) {{
             asegurarParrafoEditable();
             const htmlVal = editor.innerHTML;
-            const inputs = window.parent.document.querySelectorAll('input[aria-label="{key_puente}"]');
-            if (inputs.length > 0) {{
-              const setter = Object.getOwnPropertyDescriptor(window.parent.HTMLInputElement.prototype, "value").set;
-              setter.call(inputs[0], htmlVal);
-              inputs[0].dispatchEvent(new Event("input", {{ bubbles: true }}));
-              inputs[0].dispatchEvent(new Event("change", {{ bubbles: true }}));
-            }}
+            if (!forzar && htmlVal === ultimoHtmlEnviado) return;
+            ultimoHtmlEnviado = htmlVal;
+
+            try {{
+              const inputs = window.parent.document.querySelectorAll('input[aria-label="{key_puente}"]');
+              if (inputs.length > 0) {{
+                const inp = inputs[0];
+                const setter = Object.getOwnPropertyDescriptor(window.parent.HTMLInputElement.prototype, "value").set;
+                setter.call(inp, htmlVal);
+                inp.dispatchEvent(new Event("input", {{ bubbles: true }}));
+                inp.dispatchEvent(new Event("change", {{ bubbles: true }}));
+              }}
+            }} catch (e) {{}}
           }};
+
+          // Sincronización periódica continua mientras el usuario edita
+          setInterval(function() {{
+            sincronizar(false);
+          }}, 450);
 
           window.abrirSelectorImagen = function() {{
             guardarRango();
@@ -984,7 +1000,7 @@ def render_lienzo_editor_wordpress(key_cuerpo: str, scope: str, altura: int = 51
               sel.addRange(nuevoRango);
             }}
             guardarRango();
-            sincronizar();
+            sincronizar(true);
           }}
 
           function convertirBloqueAParrafo(bloqueEl) {{
@@ -1052,11 +1068,11 @@ def render_lienzo_editor_wordpress(key_cuerpo: str, scope: str, altura: int = 51
             }}
 
             guardarRango();
-            sincronizar();
+            sincronizar(true);
           }};
 
           asegurarParrafoEditable();
-          setTimeout(sincronizar, 100);
+          setTimeout(function() {{ sincronizar(true); }}, 120);
         }})();
       </script>
     </body>
@@ -1088,6 +1104,9 @@ def render_formulario_wordpress(articulo_existente: dict | None = None):
             )
     else:
         st.session_state.setdefault(key_cuerpo, "")
+
+    # Contenedor superior para mostrar errores de validación siempre visibles
+    alerta_superior = st.empty()
 
     col_lienzo, col_inspector = st.columns([7, 3], gap="large")
 
@@ -1242,59 +1261,60 @@ def render_formulario_wordpress(articulo_existente: dict | None = None):
         ).strip()
 
         if not titulo.strip():
-            st.warning("Añade un título antes de guardar.")
+            alerta_superior.warning("⚠️ Añade un **Titular** antes de publicar o guardar la entrada.")
         elif not autor.strip():
-            st.warning("Selecciona o escribe un autor para la entrada.")
+            alerta_superior.warning("⚠️ Selecciona o escribe un **Autor** para la entrada.")
         elif not cuerpo_limpio:
-            st.warning("El cuerpo de la entrada no puede estar vacío.")
+            alerta_superior.warning("⚠️ El **Cuerpo de la noticia** está vacío o aún no se sincronizó. Haz clic fuera del cuadro de texto y pulsa **Publicar entrada** de nuevo.")
         else:
-            imagen_final = (
-                subir_a_storage(archivo_portada)
-                if archivo_portada
-                else url_portada_manual.strip()
-            )
-            audio_final = (
-                subir_a_storage(archivo_audio)
-                if archivo_audio
-                else url_audio_manual.strip()
-            )
+            with st.spinner("Publicando entrada en El Metropolitano..."):
+                imagen_final = (
+                    subir_a_storage(archivo_portada)
+                    if archivo_portada
+                    else url_portada_manual.strip()
+                )
+                audio_final = (
+                    subir_a_storage(archivo_audio)
+                    if archivo_audio
+                    else url_audio_manual.strip()
+                )
 
-            payload = {
-                "titulo": titulo.strip(),
-                "antetitulo": antetitulo.strip() or None,
-                "bajada": bajada.strip(),
-                "cuerpo": cuerpo_limpio,
-                "seccion": seccion,
-                "tipo": tipo,
-                "autor": autor.strip(),
-                "rol_autor": rol_autor.strip() or None,
-                "imagen_url": imagen_final or None,
-                "audio_url": audio_final or None,
-                "publicado": publicado,
-            }
+                payload = {
+                    "titulo": titulo.strip(),
+                    "antetitulo": antetitulo.strip() or None,
+                    "bajada": bajada.strip(),
+                    "cuerpo": cuerpo_limpio,
+                    "seccion": seccion,
+                    "tipo": tipo,
+                    "autor": autor.strip(),
+                    "rol_autor": rol_autor.strip() or None,
+                    "imagen_url": imagen_final or None,
+                    "audio_url": audio_final or None,
+                    "publicado": publicado,
+                }
 
-            if es_edicion:
-                art_guardado = actualizar_articulo(art_id, payload)
-                if art_guardado:
-                    st.session_state["wp_flash_msg"] = "✅ Entrada actualizada correctamente en El Metropolitano."
-                    if publicado:
-                        st.session_state["wp_articulo_difundir"] = art_guardado
-                    st.session_state["wp_id_cargado"] = None
-                    cargar_articulos()
-                    st.rerun()
-            else:
-                art_creado = guardar_articulo(payload)
-                if art_creado:
-                    st.session_state["wp_flash_msg"] = "✅ Entrada publicada/guardada correctamente."
-                    if publicado:
-                        st.session_state["wp_articulo_difundir"] = art_creado
-                    st.session_state[key_cuerpo] = ""
-                    st.session_state[key_puente] = ""
-                    st.session_state[f"wp_version_editor_{scope}"] = (
-                        st.session_state.get(f"wp_version_editor_{scope}", 0) + 1
-                    )
-                    cargar_articulos()
-                    st.rerun()
+                if es_edicion:
+                    art_guardado = actualizar_articulo(art_id, payload)
+                    if art_guardado:
+                        st.session_state["wp_flash_msg"] = "✅ Entrada actualizada correctamente en El Metropolitano."
+                        if publicado:
+                            st.session_state["wp_articulo_difundir"] = art_guardado
+                        st.session_state["wp_id_cargado"] = None
+                        cargar_articulos()
+                        st.rerun()
+                else:
+                    art_creado = guardar_articulo(payload)
+                    if art_creado:
+                        st.session_state["wp_flash_msg"] = "✅ Entrada publicada/guardada correctamente."
+                        if publicado:
+                            st.session_state["wp_articulo_difundir"] = art_creado
+                        st.session_state[key_cuerpo] = ""
+                        st.session_state[key_puente] = ""
+                        st.session_state[f"wp_version_editor_{scope}"] = (
+                            st.session_state.get(f"wp_version_editor_{scope}", 0) + 1
+                        )
+                        cargar_articulos()
+                        st.rerun()
 
 
 # ==============================================================================
