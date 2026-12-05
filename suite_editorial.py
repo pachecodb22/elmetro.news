@@ -213,7 +213,6 @@ def _html_a_formato_metro(html_raw: str) -> str:
         return ""
     txt = html_raw
 
-    # Figuras de fotos insertadas desde el editor
     txt = re.sub(
         r'<figure[^>]*data-foto-url="(.*?)"[^>]*data-foto-pie="(.*?)"[^>]*>.*?</figure>',
         r"\n\n![\2](\1)\n\n",
@@ -314,13 +313,13 @@ def _cb_insertar_foto_intercalada(key_cuerpo: str, key_url: str, key_pie: str, k
 
 
 def mostrar_vista_previa_nota(texto_cuerpo: str):
-    st.markdown("#### 👀 Vista previa de lectura")
-    bloques = [b.strip() for b in (texto_cuerpo or "").split("\n\n") if b.strip()]
-    if not bloques:
-        st.caption("La vista previa aparecerá aquí a medida que escribas y des formato a la nota.")
-        return
+    """Vista previa desplegable (colapsada por defecto) para ahorrar espacio en el editor."""
+    with st.expander("👀 Vista previa de lectura", expanded=False):
+        bloques = [b.strip() for b in (texto_cuerpo or "").split("\n\n") if b.strip()]
+        if not bloques:
+            st.caption("La vista previa aparecerá aquí a medida que escribas y des formato a la nota.")
+            return
 
-    with st.container(border=True):
         for bloque in bloques:
             m_md = FOTO_MD_RE.fullmatch(bloque)
             m_int = MARCADOR_FOTO_RE.fullmatch(bloque)
@@ -341,7 +340,7 @@ def mostrar_vista_previa_nota(texto_cuerpo: str):
 def render_editor_completo_nota(key_cuerpo: str, scope: str, altura: int = 410):
     """
     Editor visual con selección de texto en tiempo real (negrita, cursiva, subrayar,
-    subtítulo y cita) + asistente de imagen intercalada con pie de foto + vista previa.
+    subtítulo y cita) + asistente de imagen intercalada con pie de foto + vista previa desplegable.
     """
     st.session_state.setdefault(key_cuerpo, "")
     key_puente = f"puente_html_{scope}"
