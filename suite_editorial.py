@@ -178,7 +178,6 @@ def construir_caption_instagram(art: dict) -> str:
 
 
 def render_panel_difusion_redes(art: dict, titulo_caja: str = "📲 Difusión rápida en redes"):
-    """Muestra botones gratuitos para publicar en X con un clic y copiar el post de Instagram."""
     if not art or not art.get("id"):
         return
 
@@ -208,7 +207,6 @@ def render_panel_difusion_redes(art: dict, titulo_caja: str = "📲 Difusión r�
 # STORAGE Y BASE DE DATOS (SUPABASE)
 # ==============================================================================
 def subir_a_storage(archivo) -> str:
-    """Sube un archivo (imagen o audio) al bucket 'multimedia' y retorna su URL pública."""
     if archivo is None:
         return ""
     try:
@@ -303,7 +301,7 @@ def eliminar_articulo(articulo_id) -> bool:
 
 
 # ==============================================================================
-# GESTIÓN DE AUTORES (PREDETERMINADOS + NUEVO AUTOR)
+# GESTIÓN DE AUTORES
 # ==============================================================================
 def obtener_lista_autores(articulos: list[dict] | None = None) -> list[str]:
     autores = []
@@ -360,7 +358,7 @@ def selector_autor_wordpress(autor_actual: str = "", scope: str = "nuevo") -> st
 
 
 # ==============================================================================
-# CONVERSIÓN DE FORMATO Y EDITOR VISUAL ESTILO WORDPRESS
+# CONVERSIÓN DE FORMATO Y EDITOR VISUAL BLINDADO
 # ==============================================================================
 def _reemplazar_figure_a_markdown(match: re.Match) -> str:
     bloque = match.group(0)
@@ -390,7 +388,6 @@ def _html_a_formato_metro(html_raw: str) -> str:
     txt = html_raw
 
     txt = re.sub(r"<figure\b[^>]*>.*?</figure>", _reemplazar_figure_a_markdown, txt, flags=re.S | re.I)
-
     txt = re.sub(r'<a[^>]*href="(.*?)"[^>]*>(.*?)</a>', r"[\2](\1)", txt, flags=re.S | re.I)
     txt = re.sub(r"<strong[^>]*>(.*?)</strong>", r"**\1**", txt, flags=re.S | re.I)
     txt = re.sub(r"<b[^>]*>(.*?)</b>", r"**\1**", txt, flags=re.S | re.I)
@@ -400,12 +397,15 @@ def _html_a_formato_metro(html_raw: str) -> str:
     txt = re.sub(r"<h2[^>]*>(.*?)</h2>", r"\n\n## \1\n\n", txt, flags=re.S | re.I)
     txt = re.sub(r"<blockquote[^>]*>(.*?)</blockquote>", r"\n\n> \1\n\n", txt, flags=re.S | re.I)
 
-    txt = re.sub(r"<br\s*/?>", "\n", txt, flags=re.I)
+    # Normalizar saltos de bloque (<p>, <div>, <br>) a párrafos separados
+    txt = re.sub(r"<br\s*/?>\s*<br\s*/?>", "\n\n", txt, flags=re.I)
+    txt = re.sub(r"<br\s*/?>", "\n\n", txt, flags=re.I)
     txt = re.sub(r"</p>\s*<p[^>]*>", "\n\n", txt, flags=re.S | re.I)
+    txt = re.sub(r"</div>\s*<div[^>]*>", "\n\n", txt, flags=re.S | re.I)
     txt = re.sub(r"<p[^>]*>", "", txt, flags=re.I)
     txt = re.sub(r"</p>", "\n\n", txt, flags=re.I)
-    txt = re.sub(r"<div[^>]*>", "\n", txt, flags=re.I)
-    txt = re.sub(r"</div>", "\n", txt, flags=re.I)
+    txt = re.sub(r"<div[^>]*>", "\n\n", txt, flags=re.I)
+    txt = re.sub(r"</div>", "\n\n", txt, flags=re.I)
     txt = re.sub(r"&nbsp;", " ", txt, flags=re.I)
     txt = re.sub(r"\n{3,}", "\n\n", txt)
     return txt.strip()
@@ -415,7 +415,7 @@ def _formato_metro_a_html(texto_metro: str) -> str:
     """Convierte el texto de Supabase a HTML visual para editar sin código."""
     if not texto_metro:
         return "<p><br></p>"
-    bloques = [b.strip() for b in texto_metro.split("\n\n") if b.strip()]
+    bloques = [b.strip() for b in re.split(r"\n{2,}", texto_metro) if b.strip()]
     partes_html = []
 
     for b in bloques:
@@ -460,37 +460,60 @@ def preparar_cuerpo_para_supabase(texto_cuerpo: str) -> str:
     return MARCADOR_FOTO_RE.sub(r"![\2](\1)", texto_cuerpo or "")
 
 
+def _obtener_bloques_texto(texto: str) -> list[str]:
+    """Divide el texto en bloques/párrafos individuales para poder intercalar fotos."""
+    if not texto:
+        return []
+    # Primero intentamos por doble salto; si el usuario usó Enter simple, dividimos por línea
+    por_doble = [b.strip() for b in re.split(r"\n{2,}", texto) if b.strip()]
+    if len(por_doble) > 1:
+        return por_doble
+    return [b.strip() for b in texto.splitlines() if b.strip()]
+
+
 def _cb_insertar_foto_en_estado(
     key_cuerpo: str,
+    key_respaldo: str,
     key_puente: str,
     key_version: str,
     key_url: str,
     key_pie: str,
     key_pos: str,
 ):
-    """Inserta la foto directamente en el estado de Python y regenera el editor con la foto adentro."""
+    """Inserta la foto en el párrafo elegido sin borrar jamás el texto previo."""
     url = (st.session_state.get(key_url) or "").strip()
     pie = (st.session_state.get(key_pie) or "").strip()
     if not url:
         return
 
-    html_puente = st.session_state.get(key_puente, "")
-    base_texto = _html_a_formato_metro(html_puente) if html_puente else (st.session_state.get(key_cuerpo) or "")
+    # Tomamos la versión más completa disponible entre puente HTML, cuerpo y respaldo
+    html_puente = (st.session_state.get(key_puente) or "").strip()
+    texto_desde_puente = _html_a_formato_metro(html_puente) if html_puente else ""
+    texto_cuerpo = (st.session_state.get(key_cuerpo) or "").strip()
+    texto_respaldo = (st.session_state.get(key_respaldo) or "").strip()
+
+    base_texto = texto_desde_puente or texto_cuerpo or texto_respaldo
 
     bloque_foto = f"![{pie}]({url})"
-    bloques = [b.strip() for b in base_texto.split("\n\n") if b.strip()]
+    bloques = _obtener_bloques_texto(base_texto)
     idx = st.session_state.get(key_pos, -1)
 
     if not bloques:
         nuevo_texto = f"{bloque_foto}\n\n"
+    elif idx == -2:
+        # Al principio de la entrada
+        bloques.insert(0, bloque_foto)
+        nuevo_texto = "\n\n".join(bloques) + "\n\n"
     elif isinstance(idx, int) and 0 <= idx < len(bloques):
         bloques.insert(idx + 1, bloque_foto)
         nuevo_texto = "\n\n".join(bloques) + "\n\n"
     else:
-        nuevo_texto = f"{base_texto.rstrip()}\n\n{bloque_foto}\n\n"
+        bloques.append(bloque_foto)
+        nuevo_texto = "\n\n".join(bloques) + "\n\n"
 
     nuevo_html = _formato_metro_a_html(nuevo_texto)
     st.session_state[key_cuerpo] = nuevo_texto
+    st.session_state[key_respaldo] = nuevo_texto
     st.session_state[key_puente] = nuevo_html
     st.session_state[key_version] = st.session_state.get(key_version, 0) + 1
     st.session_state[key_url] = ""
@@ -498,18 +521,30 @@ def _cb_insertar_foto_en_estado(
 
 
 def render_lienzo_editor_wordpress(key_cuerpo: str, scope: str, altura: int = 470):
-    """Lienzo central estilo WordPress con barra de formato fija y bloqueo seguro de fotos."""
-    st.session_state.setdefault(key_cuerpo, "")
+    """Lienzo central estilo WordPress con respaldo anti-pérdida y selector de posición por párrafo."""
+    key_respaldo = f"wp_respaldo_{scope}"
     key_puente = f"wp_puente_html_{scope}"
     key_version = f"wp_version_editor_{scope}"
+
+    st.session_state.setdefault(key_cuerpo, "")
+    st.session_state.setdefault(key_respaldo, st.session_state[key_cuerpo])
     st.session_state.setdefault(key_version, 0)
     ver = st.session_state[key_version]
 
-    if not st.session_state.get(key_puente):
-        st.session_state[key_puente] = _formato_metro_a_html(st.session_state.get(key_cuerpo, ""))
+    # 1. Leer primero lo que haya enviado el puente oculto ANTES de cualquier widget
+    html_puente_actual = (st.session_state.get(key_puente) or "").strip()
+    if html_puente_actual:
+        texto_convertido = _html_a_formato_metro(html_puente_actual)
+        # Solo actualizamos si trae contenido real (evita que un rerun vacío borre el respaldo)
+        if texto_convertido:
+            st.session_state[key_cuerpo] = texto_convertido
+            st.session_state[key_respaldo] = texto_convertido
+    elif st.session_state.get(key_respaldo):
+        st.session_state[key_cuerpo] = st.session_state[key_respaldo]
 
-    if st.session_state.get(key_puente):
-        st.session_state[key_cuerpo] = _html_a_formato_metro(st.session_state[key_puente])
+    texto_seguro = st.session_state.get(key_cuerpo) or st.session_state.get(key_respaldo) or ""
+    if not html_puente_actual and texto_seguro:
+        st.session_state[key_puente] = _formato_metro_a_html(texto_seguro)
 
     key_url = f"wp_foto_url_{scope}"
     key_pie = f"wp_foto_pie_{scope}"
@@ -522,7 +557,7 @@ def render_lienzo_editor_wordpress(key_cuerpo: str, scope: str, altura: int = 47
 
     st.markdown("**Cuerpo de la noticia**")
 
-    with st.expander("➕ Añadir bloque de imagen con pie de foto", expanded=False):
+    with st.expander("➕ Añadir bloque de imagen con pie de foto", expanded=bool(st.session_state.get(key_url))):
         c_up, c_pie = st.columns([1, 1])
         with c_up:
             archivo_foto = st.file_uploader(
@@ -545,17 +580,17 @@ def render_lienzo_editor_wordpress(key_cuerpo: str, scope: str, altura: int = 47
                 placeholder="Ej. Momento de la coronación. Foto: Cortesía",
                 key=key_pie,
             )
-            bloques = [
-                b.strip() for b in (st.session_state.get(key_cuerpo) or "").split("\n\n") if b.strip()
-            ]
-            opciones_pos = [-1] + list(range(len(bloques)))
+            bloques = _obtener_bloques_texto(texto_seguro)
+            opciones_pos = [-1, -2] + list(range(len(bloques))) if bloques else [-1]
 
             def _fmt_pos(idx):
                 if idx == -1:
                     return "Al final de la entrada"
+                if idx == -2:
+                    return "Al principio (antes del párrafo 1)"
                 resumen = FOTO_MD_RE.sub("[Imagen]", bloques[idx])
                 resumen = MARCADOR_FOTO_RE.sub("[Imagen]", resumen)
-                resumen = re.sub(r"[*_#>`]", "", resumen).strip()[:42]
+                resumen = re.sub(r"[*_#>`]", "", resumen).strip()[:45]
                 return f"Después del párrafo {idx + 1}: “{resumen}”"
 
             st.selectbox(
@@ -564,6 +599,9 @@ def render_lienzo_editor_wordpress(key_cuerpo: str, scope: str, altura: int = 47
                 format_func=_fmt_pos,
                 key=key_pos,
             )
+
+            if not bloques:
+                st.caption("💡 Escribe primero tus párrafos en el editor y haz clic fuera del recuadro para elegir entre párrafos.")
 
         url_actual = (st.session_state.get(key_url) or "").strip()
         pie_actual = (st.session_state.get(key_pie) or "").strip()
@@ -575,10 +613,10 @@ def render_lienzo_editor_wordpress(key_cuerpo: str, scope: str, altura: int = 47
             key=f"wp_btn_ins_foto_{scope}",
             disabled=not bool(url_actual),
             on_click=_cb_insertar_foto_en_estado,
-            args=(key_cuerpo, key_puente, key_version, key_url, key_pie, key_pos),
+            args=(key_cuerpo, key_respaldo, key_puente, key_version, key_url, key_pie, key_pos),
         )
 
-    html_vivo = (st.session_state.get(key_puente) or "<p><br></p>").replace("</script>", "<\\/script>")
+    html_vivo = (_formato_metro_a_html(texto_seguro) if texto_seguro else "<p><br></p>").replace("</script>", "<\\/script>")
     alto_cuerpo = altura - 64
 
     componente_html = f"""
@@ -725,9 +763,12 @@ def render_lienzo_editor_wordpress(key_cuerpo: str, scope: str, altura: int = 47
 
           editor.addEventListener("mouseup", guardarRango);
           editor.addEventListener("keyup", guardarRango);
+          editor.addEventListener("mouseleave", function() {{ sincronizar(); }});
 
           window.sincronizar = function() {{
             const htmlVal = editor.innerHTML;
+            const textoPlano = (editor.innerText || "").trim();
+            if (!textoPlano && !htmlVal.includes("<img")) return;
             const inputs = window.parent.document.querySelectorAll('input[aria-label="{key_puente}"]');
             if (inputs.length > 0) {{
               const setter = Object.getOwnPropertyDescriptor(window.parent.HTMLInputElement.prototype, "value").set;
@@ -767,7 +808,7 @@ def render_lienzo_editor_wordpress(key_cuerpo: str, scope: str, altura: int = 47
             sincronizar();
           }};
 
-          setTimeout(sincronizar, 120);
+          setTimeout(sincronizar, 150);
         }})();
       </script>
     </body>
@@ -798,12 +839,15 @@ def render_lienzo_editor_wordpress(key_cuerpo: str, scope: str, altura: int = 47
         label_visibility="collapsed",
     )
     if html_recibido:
-        st.session_state[key_cuerpo] = _html_a_formato_metro(html_recibido)
+        convertido = _html_a_formato_metro(html_recibido)
+        if convertido:
+            st.session_state[key_cuerpo] = convertido
+            st.session_state[key_respaldo] = convertido
 
     with st.expander("👀 Vista previa de lectura", expanded=False):
-        bloques_prev = [
-            b.strip() for b in (st.session_state.get(key_cuerpo) or "").split("\n\n") if b.strip()
-        ]
+        bloques_prev = _obtener_bloques_texto(
+            st.session_state.get(key_cuerpo) or st.session_state.get(key_respaldo) or ""
+        )
         if not bloques_prev:
             st.caption("La vista previa aparecerá aquí a medida que escribas la entrada.")
         else:
@@ -832,6 +876,7 @@ def render_formulario_wordpress(articulo_existente: dict | None = None):
     art_id = articulo_existente["id"] if es_edicion else "nuevo"
     scope = f"editar_{art_id}" if es_edicion else "nueva_entrada"
     key_cuerpo = f"wp_cuerpo_{scope}"
+    key_respaldo = f"wp_respaldo_{scope}"
     key_puente = f"wp_puente_html_{scope}"
 
     if es_edicion:
@@ -840,18 +885,17 @@ def render_formulario_wordpress(articulo_existente: dict | None = None):
             cuerpo_ini = articulo_existente.get("cuerpo") or ""
             html_ini = _formato_metro_a_html(cuerpo_ini)
             st.session_state[key_cuerpo] = cuerpo_ini
+            st.session_state[key_respaldo] = cuerpo_ini
             st.session_state[key_puente] = html_ini
             st.session_state[f"wp_version_editor_{scope}"] = (
                 st.session_state.get(f"wp_version_editor_{scope}", 0) + 1
             )
     else:
         st.session_state.setdefault(key_cuerpo, "")
+        st.session_state.setdefault(key_respaldo, "")
 
     col_lienzo, col_inspector = st.columns([7, 3], gap="large")
 
-    # --------------------------------------------------------------------------
-    # COLUMNA IZQUIERDA: LIENZO DE REDACCIÓN (TÍTULO -> SUMARIO -> CUERPO)
-    # --------------------------------------------------------------------------
     with col_lienzo:
         if es_edicion:
             col_top_ed1, col_top_ed2 = st.columns([3, 1])
@@ -888,9 +932,6 @@ def render_formulario_wordpress(articulo_existente: dict | None = None):
 
         render_lienzo_editor_wordpress(key_cuerpo, scope)
 
-    # --------------------------------------------------------------------------
-    # COLUMNA DERECHA: INSPECTOR DE PUBLICACIÓN (ESTILO WORDPRESS)
-    # --------------------------------------------------------------------------
     with col_inspector:
         with st.container(border=True):
             st.markdown("#### Publicación")
@@ -997,15 +1038,14 @@ def render_formulario_wordpress(articulo_existente: dict | None = None):
             if url_audio_manual.strip():
                 st.audio(url_audio_manual.strip())
 
-    # --------------------------------------------------------------------------
-    # PROCESAR GUARDADO / ACTUALIZACIÓN
-    # --------------------------------------------------------------------------
     if guardar_click:
         cuerpo_desde_puente = _html_a_formato_metro(
             st.session_state.get(key_puente, "")
         )
         cuerpo_limpio = preparar_cuerpo_para_supabase(
-            cuerpo_desde_puente or st.session_state.get(key_cuerpo, "")
+            cuerpo_desde_puente
+            or st.session_state.get(key_cuerpo, "")
+            or st.session_state.get(key_respaldo, "")
         ).strip()
 
         if not titulo.strip():
@@ -1056,6 +1096,7 @@ def render_formulario_wordpress(articulo_existente: dict | None = None):
                     if publicado:
                         st.session_state["wp_articulo_difundir"] = art_creado
                     st.session_state[key_cuerpo] = ""
+                    st.session_state[key_respaldo] = ""
                     st.session_state[key_puente] = "<p><br></p>"
                     st.session_state[f"wp_version_editor_{scope}"] = (
                         st.session_state.get(f"wp_version_editor_{scope}", 0) + 1
