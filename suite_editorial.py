@@ -457,7 +457,7 @@ def preparar_cuerpo_para_supabase(texto_cuerpo: str) -> str:
 
 
 def render_lienzo_editor_wordpress(key_cuerpo: str, scope: str, altura: int = 510):
-    """Lienzo visual estilo WordPress con subida directa de imágenes y tooltip '?' autoajustable."""
+    """Lienzo visual estilo WordPress con interruptores reversibles en todos los botones y ayuda '?'."""
     key_puente = f"wp_puente_html_{scope}"
     key_version = f"wp_version_editor_{scope}"
 
@@ -547,7 +547,7 @@ def render_lienzo_editor_wordpress(key_cuerpo: str, scope: str, altura: int = 51
           flex-shrink: 0;
         }}
         .wp-btn {{
-          padding: 5px 11px;
+          padding: 5px 10px;
           border: 1px solid #CBD5E1;
           background: #FFFFFF;
           color: #0F172A;
@@ -555,11 +555,31 @@ def render_lienzo_editor_wordpress(key_cuerpo: str, scope: str, altura: int = 51
           cursor: pointer;
           font-size: 12.5px;
           line-height: 1.2;
-          transition: background 0.15s, border-color 0.15s;
+          transition: background 0.15s, border-color 0.15s, color 0.15s;
         }}
         .wp-btn:hover {{
           background: #E2E8F0;
           border-color: #94A3B8;
+        }}
+        .wp-btn.is-active {{
+          background: #1D4ED8;
+          color: #FFFFFF;
+          border-color: #1D4ED8;
+        }}
+        .wp-btn-clear-fmt {{
+          padding: 5px 9px;
+          border: 1px solid #CBD5E1;
+          background: #F8FAFC;
+          color: #475569;
+          border-radius: 4px;
+          cursor: pointer;
+          font-size: 12px;
+          line-height: 1.2;
+        }}
+        .wp-btn-clear-fmt:hover {{
+          background: #FEE2E2;
+          border-color: #FCA5A5;
+          color: #991B1B;
         }}
         .wp-img-group {{
           display: inline-flex;
@@ -567,7 +587,7 @@ def render_lienzo_editor_wordpress(key_cuerpo: str, scope: str, altura: int = 51
           gap: 5px;
         }}
         .wp-btn-img {{
-          padding: 5px 12px;
+          padding: 5px 11px;
           border: 1px solid #1D4ED8;
           background: #EFF6FF;
           color: #1D4ED8;
@@ -685,30 +705,34 @@ def render_lienzo_editor_wordpress(key_cuerpo: str, scope: str, altura: int = 51
     <body>
       <div class="wp-box">
         <div class="wp-toolbar">
-          <button type="button" class="wp-btn" style="font-weight:700;"
+          <button type="button" id="btn-fmt-bold" class="wp-btn" style="font-weight:700;"
             onmousedown="event.preventDefault(); aplicarFormato('bold')">
             B · Negrita
           </button>
-          <button type="button" class="wp-btn" style="font-style:italic;"
+          <button type="button" id="btn-fmt-italic" class="wp-btn" style="font-style:italic;"
             onmousedown="event.preventDefault(); aplicarFormato('italic')">
             I · Cursiva
           </button>
-          <button type="button" class="wp-btn" style="text-decoration:underline;"
+          <button type="button" id="btn-fmt-underline" class="wp-btn" style="text-decoration:underline;"
             onmousedown="event.preventDefault(); aplicarFormato('underline')">
             U · Subrayar
           </button>
           <span class="wp-sep"></span>
-          <button type="button" class="wp-btn" style="font-weight:600;"
+          <button type="button" id="btn-fmt-h2" class="wp-btn" style="font-weight:600;"
             onmousedown="event.preventDefault(); aplicarFormato('h2')">
             H2 · Subtítulo
           </button>
-          <button type="button" class="wp-btn"
+          <button type="button" id="btn-fmt-quote" class="wp-btn"
             onmousedown="event.preventDefault(); aplicarFormato('quote')">
             “ ” Cita destacada
           </button>
-          <button type="button" class="wp-btn"
+          <button type="button" id="btn-fmt-link" class="wp-btn"
             onmousedown="event.preventDefault(); aplicarFormato('link')">
             🔗 Enlace
+          </button>
+          <button type="button" class="wp-btn-clear-fmt" title="Quitar todo el formato al texto seleccionado"
+            onmousedown="event.preventDefault(); aplicarFormato('clear')">
+            Tx · Quitar formato
           </button>
           <span class="wp-sep"></span>
           <div class="wp-img-group">
@@ -792,6 +816,39 @@ def render_lienzo_editor_wordpress(key_cuerpo: str, scope: str, altura: int = 51
             }}
           }}
 
+          function obtenerElementoAncestro(tagNames) {{
+            const sel = window.getSelection();
+            if (!sel || sel.rangeCount === 0) return null;
+            let nodo = sel.getRangeAt(0).commonAncestorContainer;
+            if (nodo.nodeType === Node.TEXT_NODE) nodo = nodo.parentNode;
+            while (nodo && nodo !== editor) {{
+              if (nodo.tagName && tagNames.includes(nodo.tagName.toUpperCase())) {{
+                return nodo;
+              }}
+              nodo = nodo.parentNode;
+            }}
+            return null;
+          }}
+
+          function actualizarEstadoBotones() {{
+            const bBold = document.getElementById("btn-fmt-bold");
+            const bItalic = document.getElementById("btn-fmt-italic");
+            const bUnder = document.getElementById("btn-fmt-underline");
+            const bH2 = document.getElementById("btn-fmt-h2");
+            const bQuote = document.getElementById("btn-fmt-quote");
+            const bLink = document.getElementById("btn-fmt-link");
+
+            try {{
+              if (bBold) bBold.classList.toggle("is-active", document.queryCommandState("bold"));
+              if (bItalic) bItalic.classList.toggle("is-active", document.queryCommandState("italic"));
+              if (bUnder) bUnder.classList.toggle("is-active", document.queryCommandState("underline"));
+            }} catch (e) {{}}
+
+            if (bH2) bH2.classList.toggle("is-active", Boolean(obtenerElementoAncestro(["H2"])));
+            if (bQuote) bQuote.classList.toggle("is-active", Boolean(obtenerElementoAncestro(["BLOCKQUOTE"])));
+            if (bLink) bLink.classList.toggle("is-active", Boolean(obtenerElementoAncestro(["A"])));
+          }}
+
           function guardarRango() {{
             const sel = window.getSelection();
             if (sel && sel.rangeCount > 0) {{
@@ -800,10 +857,12 @@ def render_lienzo_editor_wordpress(key_cuerpo: str, scope: str, altura: int = 51
                 rangoGuardado = range.cloneRange();
               }}
             }}
+            actualizarEstadoBotones();
           }}
 
           editor.addEventListener("mouseup", guardarRango);
           editor.addEventListener("keyup", guardarRango);
+          editor.addEventListener("focus", actualizarEstadoBotones);
           editor.addEventListener("mouseleave", function() {{ sincronizar(); }});
 
           window.sincronizar = function() {{
@@ -922,6 +981,22 @@ def render_lienzo_editor_wordpress(key_cuerpo: str, scope: str, altura: int = 51
             sincronizar();
           }}
 
+          function convertirBloqueAParrafo(bloqueEl) {{
+            if (!bloqueEl || !editor.contains(bloqueEl)) return;
+            const p = document.createElement("p");
+            p.innerHTML = bloqueEl.innerHTML || "<br>";
+            bloqueEl.parentNode.replaceChild(p, bloqueEl);
+
+            const sel = window.getSelection();
+            const range = document.createRange();
+            range.selectNodeContents(p);
+            range.collapse(false);
+            if (sel) {{
+              sel.removeAllRanges();
+              sel.addRange(range);
+            }}
+          }}
+
           window.aplicarFormato = function(accion) {{
             editor.focus();
             const sel = window.getSelection();
@@ -938,13 +1013,35 @@ def render_lienzo_editor_wordpress(key_cuerpo: str, scope: str, altura: int = 51
             }} else if (accion === "underline") {{
               document.execCommand("underline", false, null);
             }} else if (accion === "h2") {{
-              document.execCommand("formatBlock", false, "H2");
+              const h2Actual = obtenerElementoAncestro(["H2"]);
+              if (h2Actual) {{
+                convertirBloqueAParrafo(h2Actual);
+              }} else {{
+                document.execCommand("formatBlock", false, "H2");
+              }}
             }} else if (accion === "quote") {{
-              document.execCommand("formatBlock", false, "BLOCKQUOTE");
+              const quoteActual = obtenerElementoAncestro(["BLOCKQUOTE"]);
+              if (quoteActual) {{
+                convertirBloqueAParrafo(quoteActual);
+              }} else {{
+                document.execCommand("formatBlock", false, "BLOCKQUOTE");
+              }}
             }} else if (accion === "link") {{
-              const url = window.prompt("Pega la URL del enlace (https://...):", "https://");
-              if (url && url.trim() !== "" && url.trim() !== "https://") {{
-                document.execCommand("createLink", false, url.trim());
+              const enlaceActual = obtenerElementoAncestro(["A"]);
+              if (enlaceActual) {{
+                document.execCommand("unlink", false, null);
+              }} else {{
+                const url = window.prompt("Pega la URL del enlace (https://...):", "https://");
+                if (url && url.trim() !== "" && url.trim() !== "https://") {{
+                  document.execCommand("createLink", false, url.trim());
+                }}
+              }}
+            }} else if (accion === "clear") {{
+              document.execCommand("removeFormat", false, null);
+              document.execCommand("unlink", false, null);
+              const bloqueEspecial = obtenerElementoAncestro(["H2", "BLOCKQUOTE"]);
+              if (bloqueEspecial) {{
+                convertirBloqueAParrafo(bloqueEspecial);
               }}
             }}
 
