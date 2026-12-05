@@ -377,7 +377,7 @@ def _formato_metro_a_html(texto_metro: str) -> str:
 
 
 # ==============================================================================
-# EDITOR VISUAL + PUBLICACIÓN DIRECTA A SUPABASE (SIN BLOQUEO DE IFRAME)
+# EDITOR VISUAL + PUBLICACIÓN DIRECTA A SUPABASE
 # ==============================================================================
 def render_editor_y_publicador_directo(
     scope: str,
@@ -388,8 +388,8 @@ def render_editor_y_publicador_directo(
     altura: int = 580,
 ):
     """
-    Renderiza el editor visual estilo WordPress junto con el botón de Publicar/Actualizar
-    directamente conectado a Supabase, evitando el aislamiento de iframe de Streamlit Cloud.
+    Editor visual estilo WordPress con barra de formato completa (con respaldo DOM),
+    inserción de imágenes intercaladas y publicación directa en Supabase.
     """
     key_version = f"wp_version_editor_{scope}"
     st.session_state.setdefault(key_version, 0)
@@ -434,31 +434,32 @@ def render_editor_y_publicador_directo(
             use_container_width=True,
         )
 
-    componente_html = f"""
+    # Plantilla HTML/JS separada de f-string para evitar conflictos con llaves { } en regex de JavaScript
+    plantilla_html = """
     <!DOCTYPE html>
     <html>
     <head>
       <meta charset="utf-8" />
       <style>
-        * {{
+        * {
           box-sizing: border-box;
-        }}
-        html, body {{
+        }
+        html, body {
           margin: 0;
           padding: 0;
           background: transparent;
           font-family: Inter, system-ui, -apple-system, sans-serif;
           overflow: visible;
-        }}
-        .wp-box {{
+        }
+        .wp-box {
           border: 1px solid #CBD5E1;
           border-radius: 8px;
           background: #FFFFFF;
           display: flex;
           flex-direction: column;
-          height: {altura - 8}px;
-        }}
-        .wp-toolbar {{
+          height: __BOX_HEIGHT__px;
+        }
+        .wp-toolbar {
           position: relative;
           z-index: 20;
           display: flex;
@@ -471,8 +472,8 @@ def render_editor_y_publicador_directo(
           border-top-left-radius: 7px;
           border-top-right-radius: 7px;
           flex-shrink: 0;
-        }}
-        .wp-btn {{
+        }
+        .wp-btn {
           padding: 5px 10px;
           border: 1px solid #CBD5E1;
           background: #FFFFFF;
@@ -481,18 +482,19 @@ def render_editor_y_publicador_directo(
           cursor: pointer;
           font-size: 12.5px;
           line-height: 1.2;
+          user-select: none;
           transition: background 0.15s, border-color 0.15s, color 0.15s;
-        }}
-        .wp-btn:hover {{
+        }
+        .wp-btn:hover {
           background: #E2E8F0;
           border-color: #94A3B8;
-        }}
-        .wp-btn.is-active {{
+        }
+        .wp-btn.is-active {
           background: #1D4ED8;
           color: #FFFFFF;
           border-color: #1D4ED8;
-        }}
-        .wp-btn-clear-fmt {{
+        }
+        .wp-btn-clear-fmt {
           padding: 5px 9px;
           border: 1px solid #CBD5E1;
           background: #F8FAFC;
@@ -501,18 +503,19 @@ def render_editor_y_publicador_directo(
           cursor: pointer;
           font-size: 12px;
           line-height: 1.2;
-        }}
-        .wp-btn-clear-fmt:hover {{
+          user-select: none;
+        }
+        .wp-btn-clear-fmt:hover {
           background: #FEE2E2;
           border-color: #FCA5A5;
           color: #991B1B;
-        }}
-        .wp-img-group {{
+        }
+        .wp-img-group {
           display: inline-flex;
           align-items: center;
           gap: 5px;
-        }}
-        .wp-btn-img {{
+        }
+        .wp-btn-img {
           padding: 5px 11px;
           border: 1px solid #1D4ED8;
           background: #EFF6FF;
@@ -522,11 +525,12 @@ def render_editor_y_publicador_directo(
           cursor: pointer;
           font-size: 12.5px;
           line-height: 1.2;
-        }}
-        .wp-btn-img:hover {{
+          user-select: none;
+        }
+        .wp-btn-img:hover {
           background: #DBEAFE;
-        }}
-        .wp-help-btn {{
+        }
+        .wp-help-btn {
           width: 22px;
           height: 22px;
           border-radius: 999px;
@@ -541,13 +545,13 @@ def render_editor_y_publicador_directo(
           justify-content: center;
           padding: 0;
           line-height: 1;
-        }}
-        .wp-help-btn:hover {{
+        }
+        .wp-help-btn:hover {
           background: #1D4ED8;
           color: #FFFFFF;
           border-color: #1D4ED8;
-        }}
-        .wp-tooltip-floating {{
+        }
+        .wp-tooltip-floating {
           display: none;
           position: fixed;
           width: 300px;
@@ -562,35 +566,35 @@ def render_editor_y_publicador_directo(
           border: 1px solid #334155;
           z-index: 9999;
           pointer-events: none;
-        }}
-        .wp-tooltip-floating strong {{
+        }
+        .wp-tooltip-floating strong {
           color: #93C5FD;
           display: block;
           margin-bottom: 5px;
           font-size: 13px;
-        }}
-        .wp-tooltip-floating ol {{
+        }
+        .wp-tooltip-floating ol {
           margin: 4px 0 0 16px;
           padding: 0;
-        }}
-        .wp-tooltip-floating li {{
+        }
+        .wp-tooltip-floating li {
           margin-bottom: 4px;
-        }}
-        .wp-sep {{
+        }
+        .wp-sep {
           width: 1px;
           height: 18px;
           background: #CBD5E1;
           margin: 0 2px;
-        }}
-        .wp-status {{
+        }
+        .wp-status {
           font-size: 12px;
           color: #1D4ED8;
           font-weight: 600;
           margin-left: auto;
-        }}
-        .wp-content {{
+        }
+        .wp-content {
           flex: 1;
-          min-height: {alto_cuerpo}px;
+          min-height: __BODY_HEIGHT__px;
           overflow-y: auto;
           padding: 18px 20px;
           background: #FFFFFF;
@@ -600,31 +604,31 @@ def render_editor_y_publicador_directo(
           outline: none;
           font-family: Georgia, 'Merriweather', serif;
           cursor: text;
-        }}
-        .wp-content p {{
+        }
+        .wp-content p {
           min-height: 1.4em;
           margin: 0 0 0.85em 0;
-        }}
-        .wp-content h2 {{
+        }
+        .wp-content h2 {
           font-size: 1.35rem;
           font-weight: 800;
           color: #0F172A;
           margin: 1.1em 0 0.45em 0;
           font-family: Inter, system-ui, sans-serif;
-        }}
-        .wp-content blockquote {{
+        }
+        .wp-content blockquote {
           border-left: 4px solid #1D4ED8;
           background: #F8FAFC;
           padding: 10px 14px;
           margin: 1em 0;
           font-style: italic;
           color: #1E293B;
-        }}
-        .wp-content a {{
+        }
+        .wp-content a {
           color: #1D4ED8;
           text-decoration: underline;
-        }}
-        .wp-footer-bar {{
+        }
+        .wp-footer-bar {
           padding: 10px 14px;
           background: #F8FAFC;
           border-top: 1px solid #CBD5E1;
@@ -636,8 +640,8 @@ def render_editor_y_publicador_directo(
           justify-content: space-between;
           gap: 10px;
           flex-shrink: 0;
-        }}
-        .wp-submit-btn {{
+        }
+        .wp-submit-btn {
           background: #1D4ED8;
           color: #FFFFFF;
           border: none;
@@ -647,26 +651,26 @@ def render_editor_y_publicador_directo(
           font-weight: 700;
           cursor: pointer;
           transition: background 0.15s;
-        }}
-        .wp-submit-btn:hover {{
+        }
+        .wp-submit-btn:hover {
           background: #1E40AF;
-        }}
-        .wp-submit-btn:disabled {{
+        }
+        .wp-submit-btn:disabled {
           background: #94A3B8;
           cursor: not-allowed;
-        }}
-        .wp-feedback {{
+        }
+        .wp-feedback {
           font-size: 13px;
           font-weight: 600;
           flex: 1;
-        }}
-        .wp-feedback.ok {{
+        }
+        .wp-feedback.ok {
           color: #166534;
-        }}
-        .wp-feedback.err {{
+        }
+        .wp-feedback.err {
           color: #B91C1C;
-        }}
-        .wp-x-link {{
+        }
+        .wp-x-link {
           display: inline-block;
           margin-left: 10px;
           background: #0F172A;
@@ -675,7 +679,7 @@ def render_editor_y_publicador_directo(
           padding: 5px 10px;
           border-radius: 5px;
           font-size: 12px;
-        }}
+        }
       </style>
     </head>
     <body>
@@ -723,13 +727,11 @@ def render_editor_y_publicador_directo(
           <input type="file" id="wp-file-picker" accept="image/png,image/jpeg,image/webp" style="display:none;" />
         </div>
 
-        <div id="wp-editor-{scope}-{ver}" class="wp-content" contenteditable="true">
-          {html_vivo}
-        </div>
+        <div id="__EDITOR_ID__" class="wp-content" contenteditable="true">__HTML_VIVO__</div>
 
         <div class="wp-footer-bar">
           <button type="button" id="wp-btn-publish" class="wp-submit-btn" onclick="publicarDirecto()">
-            {texto_boton_principal}
+            __BTN_TEXT__
           </button>
           <div id="wp-publish-feedback" class="wp-feedback"></div>
         </div>
@@ -748,8 +750,8 @@ def render_editor_y_publicador_directo(
       </div>
 
       <script>
-        (function() {{
-          const editor = document.getElementById("wp-editor-{scope}-{ver}");
+        (function() {
+          const editor = document.getElementById("__EDITOR_ID__");
           const filePicker = document.getElementById("wp-file-picker");
           const statusEl = document.getElementById("wp-upload-status");
           const helpTrigger = document.getElementById("wp-help-trigger");
@@ -757,17 +759,17 @@ def render_editor_y_publicador_directo(
           const btnPublish = document.getElementById("wp-btn-publish");
           const feedbackEl = document.getElementById("wp-publish-feedback");
 
-          const SUPABASE_URL = {supabase_url_js};
-          const SUPABASE_KEY = {supabase_key_js};
-          const BUCKET = {bucket_js};
-          const PORTAL_URL = {portal_url_js};
-          const METADATOS = {meta_js};
-          const ES_EDICION = {es_edicion_js};
-          const ART_ID = {art_id_js};
+          const SUPABASE_URL = __SUPABASE_URL__;
+          const SUPABASE_KEY = __SUPABASE_KEY__;
+          const BUCKET = __BUCKET__;
+          const PORTAL_URL = __PORTAL_URL__;
+          const METADATOS = __METADATOS__;
+          const ES_EDICION = __ES_EDICION__;
+          const ART_ID = __ART_ID__;
 
           let rangoGuardado = null;
 
-          function mostrarTooltip() {{
+          function mostrarTooltip() {
             tooltipBox.style.display = "block";
             const btnRect = helpTrigger.getBoundingClientRect();
             const tipRect = tooltipBox.getBoundingClientRect();
@@ -778,44 +780,54 @@ def render_editor_y_publicador_directo(
             else if (left + tipRect.width > window.innerWidth - margen) left = window.innerWidth - tipRect.width - margen;
             tooltipBox.style.top = top + "px";
             tooltipBox.style.left = left + "px";
-          }}
+          }
 
-          function ocultarTooltip() {{
+          function ocultarTooltip() {
             tooltipBox.style.display = "none";
-          }}
+          }
 
           helpTrigger.addEventListener("mouseenter", mostrarTooltip);
           helpTrigger.addEventListener("mouseleave", ocultarTooltip);
           helpTrigger.addEventListener("focus", mostrarTooltip);
           helpTrigger.addEventListener("blur", ocultarTooltip);
 
-          function asegurarParrafoEditable() {{
-            if (!editor.innerHTML || editor.innerHTML.trim() === "") {{
+          function asegurarParrafoEditable() {
+            if (!editor.innerHTML || editor.innerHTML.trim() === "") {
               editor.innerHTML = "<p><br></p>";
-            }}
+            }
             const ultimo = editor.lastElementChild;
-            if (!ultimo || ultimo.tagName === "FIGURE") {{
+            if (!ultimo || ultimo.tagName === "FIGURE") {
               const p = document.createElement("p");
               p.innerHTML = "<br>";
               editor.appendChild(p);
-            }}
-          }}
+            }
+          }
 
-          function obtenerElementoAncestro(tagNames) {{
+          function obtenerElementoAncestro(tagNames) {
             const sel = window.getSelection();
             if (!sel || sel.rangeCount === 0) return null;
             let nodo = sel.getRangeAt(0).commonAncestorContainer;
             if (nodo.nodeType === Node.TEXT_NODE) nodo = nodo.parentNode;
-            while (nodo && nodo !== editor) {{
-              if (nodo.tagName && tagNames.includes(nodo.tagName.toUpperCase())) {{
+            while (nodo && nodo !== editor) {
+              if (nodo.tagName && tagNames.includes(nodo.tagName.toUpperCase())) {
                 return nodo;
-              }}
+              }
               nodo = nodo.parentNode;
-            }}
+            }
             return null;
-          }}
+          }
 
-          function actualizarEstadoBotones() {{
+          function obtenerBloqueRaizCursor(sel) {
+            if (!sel || sel.rangeCount === 0) return null;
+            let nodo = sel.getRangeAt(0).commonAncestorContainer;
+            if (nodo.nodeType === Node.TEXT_NODE) nodo = nodo.parentNode;
+            while (nodo && nodo !== editor && nodo.parentNode !== editor) {
+              nodo = nodo.parentNode;
+            }
+            return (nodo && nodo !== editor && nodo.parentNode === editor) ? nodo : null;
+          }
+
+          function actualizarEstadoBotones() {
             const bBold = document.getElementById("btn-fmt-bold");
             const bItalic = document.getElementById("btn-fmt-italic");
             const bUnder = document.getElementById("btn-fmt-underline");
@@ -823,44 +835,44 @@ def render_editor_y_publicador_directo(
             const bQuote = document.getElementById("btn-fmt-quote");
             const bLink = document.getElementById("btn-fmt-link");
 
-            try {{
-              if (bBold) bBold.classList.toggle("is-active", document.queryCommandState("bold"));
-              if (bItalic) bItalic.classList.toggle("is-active", document.queryCommandState("italic"));
-              if (bUnder) bUnder.classList.toggle("is-active", document.queryCommandState("underline"));
-            }} catch (e) {{}}
+            try {
+              if (bBold) bBold.classList.toggle("is-active", document.queryCommandState("bold") || Boolean(obtenerElementoAncestro(["STRONG", "B"])));
+              if (bItalic) bItalic.classList.toggle("is-active", document.queryCommandState("italic") || Boolean(obtenerElementoAncestro(["EM", "I"])));
+              if (bUnder) bUnder.classList.toggle("is-active", document.queryCommandState("underline") || Boolean(obtenerElementoAncestro(["U"])));
+            } catch (e) {}
 
             if (bH2) bH2.classList.toggle("is-active", Boolean(obtenerElementoAncestro(["H2"])));
             if (bQuote) bQuote.classList.toggle("is-active", Boolean(obtenerElementoAncestro(["BLOCKQUOTE"])));
             if (bLink) bLink.classList.toggle("is-active", Boolean(obtenerElementoAncestro(["A"])));
-          }}
+          }
 
-          function guardarRango() {{
+          function guardarRango() {
             const sel = window.getSelection();
-            if (sel && sel.rangeCount > 0) {{
+            if (sel && sel.rangeCount > 0) {
               const range = sel.getRangeAt(0);
-              if (editor.contains(range.commonAncestorContainer)) {{
+              if (editor.contains(range.commonAncestorContainer)) {
                 rangoGuardado = range.cloneRange();
-              }}
-            }}
+              }
+            }
             actualizarEstadoBotones();
-          }}
+          }
 
           editor.addEventListener("mouseup", guardarRango);
           editor.addEventListener("keyup", guardarRango);
           editor.addEventListener("focus", actualizarEstadoBotones);
 
-          window.abrirSelectorImagen = function() {{
+          window.abrirSelectorImagen = function() {
             guardarRango();
             filePicker.value = "";
             filePicker.click();
-          }};
+          };
 
-          filePicker.addEventListener("change", async function(e) {{
+          filePicker.addEventListener("change", async function(e) {
             const file = e.target.files && e.target.files[0];
             if (!file) return;
 
             statusEl.textContent = "⏳ Subiendo imagen...";
-            try {{
+            try {
               const ext = (file.name.split(".").pop() || "jpg").toLowerCase();
               const ahora = new Date();
               const ym = ahora.getUTCFullYear() + "/" + String(ahora.getUTCMonth() + 1).padStart(2, "0");
@@ -868,34 +880,34 @@ def render_editor_y_publicador_directo(
               const ruta = "el-metropolitano/" + ym + "/" + rand + "." + ext;
 
               const uploadUrl = SUPABASE_URL + "/storage/v1/object/" + BUCKET + "/" + ruta;
-              const resp = await fetch(uploadUrl, {{
+              const resp = await fetch(uploadUrl, {
                 method: "POST",
-                headers: {{
+                headers: {
                   "apikey": SUPABASE_KEY,
                   "Authorization": "Bearer " + SUPABASE_KEY,
                   "Content-Type": file.type || "image/jpeg",
                   "x-upsert": "true"
-                }},
+                },
                 body: file
-              }});
+              });
 
-              if (!resp.ok) {{
+              if (!resp.ok) {
                 const errTxt = await resp.text();
                 throw new Error(errTxt || ("HTTP " + resp.status));
-              }}
+              }
 
               const publicUrl = SUPABASE_URL + "/storage/v1/object/public/" + BUCKET + "/" + ruta;
               statusEl.textContent = "";
 
               const pie = window.prompt("Pie de foto o crédito (opcional):", "") || "";
               insertarFigureEnCursor(publicUrl, pie.trim());
-            }} catch (err) {{
+            } catch (err) {
               statusEl.textContent = "";
               window.alert("No se pudo subir la imagen: " + err.message);
-            }}
-          }});
+            }
+          });
 
-          function insertarFigureEnCursor(url, pie) {{
+          function insertarFigureEnCursor(url, pie) {
             editor.focus();
             const fig = document.createElement("figure");
             fig.setAttribute("contenteditable", "false");
@@ -908,126 +920,165 @@ def render_editor_y_publicador_directo(
             img.style.cssText = "max-width:100%;border-radius:4px;display:block;";
             fig.appendChild(img);
 
-            if (pie) {{
+            if (pie) {
               const cap = document.createElement("figcaption");
               cap.style.cssText = "font-size:12px;color:#475569;margin-top:6px;font-style:italic;";
               cap.textContent = pie;
               fig.appendChild(cap);
-            }}
+            }
 
             const pDespues = document.createElement("p");
             pDespues.innerHTML = "<br>";
 
             const sel = window.getSelection();
-            if (rangoGuardado && sel) {{
+            if (rangoGuardado && sel) {
               sel.removeAllRanges();
               sel.addRange(rangoGuardado);
-            }}
+            }
 
-            if (sel && sel.rangeCount > 0 && editor.contains(sel.getRangeAt(0).commonAncestorContainer)) {{
-              let nodo = sel.getRangeAt(0).commonAncestorContainer;
-              if (nodo.nodeType === Node.TEXT_NODE) nodo = nodo.parentNode;
-              while (nodo && nodo !== editor && nodo.parentNode !== editor) {{
-                nodo = nodo.parentNode;
-              }}
-              if (nodo && nodo !== editor && nodo.parentNode === editor) {{
-                editor.insertBefore(fig, nodo.nextSibling);
-                editor.insertBefore(pDespues, fig.nextSibling);
-              }} else {{
-                editor.appendChild(fig);
-                editor.appendChild(pDespues);
-              }}
-            }} else {{
+            const nodoRaiz = obtenerBloqueRaizCursor(sel);
+            if (nodoRaiz) {
+              editor.insertBefore(fig, nodoRaiz.nextSibling);
+              editor.insertBefore(pDespues, fig.nextSibling);
+            } else {
               editor.appendChild(fig);
               editor.appendChild(pDespues);
-            }}
+            }
 
             const nuevoRango = document.createRange();
             nuevoRango.selectNodeContents(pDespues);
             nuevoRango.collapse(true);
-            if (sel) {{
+            if (sel) {
               sel.removeAllRanges();
               sel.addRange(nuevoRango);
-            }}
+            }
             guardarRango();
-          }}
+          }
 
-          function convertirBloqueAParrafo(bloqueEl) {{
+          function reemplazarTagBloque(bloqueEl, nuevoTag) {
             if (!bloqueEl || !editor.contains(bloqueEl)) return;
-            const p = document.createElement("p");
-            p.innerHTML = bloqueEl.innerHTML || "<br>";
-            bloqueEl.parentNode.replaceChild(p, bloqueEl);
+            const nuevoEl = document.createElement(nuevoTag);
+            nuevoEl.innerHTML = bloqueEl.innerHTML || "<br>";
+            bloqueEl.parentNode.replaceChild(nuevoEl, bloqueEl);
 
             const sel = window.getSelection();
             const range = document.createRange();
-            range.selectNodeContents(p);
+            range.selectNodeContents(nuevoEl);
             range.collapse(false);
-            if (sel) {{
+            if (sel) {
               sel.removeAllRanges();
               sel.addRange(range);
-            }}
-          }}
+            }
+          }
 
-          window.aplicarFormato = function(accion) {{
+          function envolverSeleccionInline(tagName, attrs) {
+            const sel = window.getSelection();
+            if (!sel || sel.rangeCount === 0) return;
+            const range = sel.getRangeAt(0);
+            if (range.collapsed) return;
+
+            const wrapper = document.createElement(tagName);
+            if (attrs) {
+              Object.keys(attrs).forEach(function(k) {
+                wrapper.setAttribute(k, attrs[k]);
+              });
+            }
+            const contenido = range.extractContents();
+            wrapper.appendChild(contenido);
+            range.insertNode(wrapper);
+
+            const nuevoRango = document.createRange();
+            nuevoRango.selectNodeContents(wrapper);
+            sel.removeAllRanges();
+            sel.addRange(nuevoRango);
+          }
+
+          window.aplicarFormato = function(accion) {
             editor.focus();
             const sel = window.getSelection();
-            if (rangoGuardado && sel) {{
+            if (rangoGuardado && sel) {
               sel.removeAllRanges();
               sel.addRange(rangoGuardado);
-            }}
+            }
             if (!sel || sel.rangeCount === 0) return;
 
-            if (accion === "bold") {{
-              document.execCommand("bold", false, null);
-            }} else if (accion === "italic") {{
-              document.execCommand("italic", false, null);
-            }} else if (accion === "underline") {{
-              document.execCommand("underline", false, null);
-            }} else if (accion === "h2") {{
+            if (accion === "bold") {
+              const ok = document.execCommand("bold", false, null);
+              if (!ok && !sel.getRangeAt(0).collapsed) envolverSeleccionInline("strong");
+            } else if (accion === "italic") {
+              const ok = document.execCommand("italic", false, null);
+              if (!ok && !sel.getRangeAt(0).collapsed) envolverSeleccionInline("em");
+            } else if (accion === "underline") {
+              const ok = document.execCommand("underline", false, null);
+              if (!ok && !sel.getRangeAt(0).collapsed) envolverSeleccionInline("u");
+            } else if (accion === "h2") {
               const h2Actual = obtenerElementoAncestro(["H2"]);
-              if (h2Actual) convertirBloqueAParrafo(h2Actual);
-              else document.execCommand("formatBlock", false, "H2");
-            }} else if (accion === "quote") {{
+              if (h2Actual) {
+                reemplazarTagBloque(h2Actual, "p");
+              } else {
+                const bloque = obtenerBloqueRaizCursor(sel);
+                if (bloque && bloque.tagName !== "FIGURE") {
+                  reemplazarTagBloque(bloque, "h2");
+                } else {
+                  document.execCommand("formatBlock", false, "H2");
+                }
+              }
+            } else if (accion === "quote") {
               const quoteActual = obtenerElementoAncestro(["BLOCKQUOTE"]);
-              if (quoteActual) convertirBloqueAParrafo(quoteActual);
-              else document.execCommand("formatBlock", false, "BLOCKQUOTE");
-            }} else if (accion === "link") {{
+              if (quoteActual) {
+                reemplazarTagBloque(quoteActual, "p");
+              } else {
+                const bloque = obtenerBloqueRaizCursor(sel);
+                if (bloque && bloque.tagName !== "FIGURE") {
+                  reemplazarTagBloque(bloque, "blockquote");
+                } else {
+                  document.execCommand("formatBlock", false, "BLOCKQUOTE");
+                }
+              }
+            } else if (accion === "link") {
               const enlaceActual = obtenerElementoAncestro(["A"]);
-              if (enlaceActual) document.execCommand("unlink", false, null);
-              else {{
+              if (enlaceActual) {
+                const texto = document.createTextNode(enlaceActual.textContent);
+                enlaceActual.parentNode.replaceChild(texto, enlaceActual);
+              } else {
                 const url = window.prompt("Pega la URL del enlace (https://...):", "https://");
-                if (url && url.trim() !== "" && url.trim() !== "https://") {{
-                  document.execCommand("createLink", false, url.trim());
-                }}
-              }}
-            }} else if (accion === "clear") {{
+                if (url && url.trim() !== "" && url.trim() !== "https://") {
+                  const ok = document.execCommand("createLink", false, url.trim());
+                  if (!ok && !sel.getRangeAt(0).collapsed) {
+                    envolverSeleccionInline("a", { href: url.trim(), target: "_blank" });
+                  }
+                }
+              }
+            } else if (accion === "clear") {
               document.execCommand("removeFormat", false, null);
               document.execCommand("unlink", false, null);
               const bloqueEspecial = obtenerElementoAncestro(["H2", "BLOCKQUOTE"]);
-              if (bloqueEspecial) convertirBloqueAParrafo(bloqueEspecial);
-            }}
+              if (bloqueEspecial) {
+                reemplazarTagBloque(bloqueEspecial, "p");
+              }
+            }
 
             guardarRango();
-          }};
+          };
 
-          function htmlAFormatoMetro(htmlRaw) {{
+          function htmlAFormatoMetro(htmlRaw) {
             if (!htmlRaw) return "";
             let txt = htmlRaw;
 
-            txt = txt.replace(/<figure\b[^>]*>[\s\S]*?<\/figure>/gi, function(bloque) {{
+            txt = txt.replace(/<figure\b[^>]*>[\s\S]*?<\/figure>/gi, function(bloque) {
               const mUrl = bloque.match(/data-foto-url="([^"]+)"/i) || bloque.match(/<img[^>]+src="([^"]+)"/i);
               const url = mUrl ? mUrl[1].trim() : "";
               const mPie = bloque.match(/data-foto-pie="([^"]*)"/i);
               let pie = "";
-              if (mPie) {{
+              if (mPie) {
                 pie = mPie[1].trim();
-              }} else {{
+              } else {
                 const mCap = bloque.match(/<figcaption[^>]*>([\s\S]*?)<\/figcaption>/i);
                 pie = mCap ? mCap[1].replace(/<[^>]+>/g, "").trim() : "";
-              }}
+              }
               if (!url) return "";
-              return "\\n\\n![" + pie + "](" + url + ")\\n\\n";
-            }});
+              return "\n\n![" + pie + "](" + url + ")\n\n";
+            });
 
             txt = txt.replace(/<a[^>]*href="(.*?)"[^>]*>([\s\S]*?)<\/a>/gi, "[$2]($1)");
             txt = txt.replace(/<strong[^>]*>([\s\S]*?)<\/strong>/gi, "**$1**");
@@ -1035,26 +1086,26 @@ def render_editor_y_publicador_directo(
             txt = txt.replace(/<em[^>]*>([\s\S]*?)<\/em>/gi, "*$1*");
             txt = txt.replace(/<i[^>]*>([\s\S]*?)<\/i>/gi, "*$1*");
             txt = txt.replace(/<u[^>]*>([\s\S]*?)<\/u>/gi, "<u>$1</u>");
-            txt = txt.replace(/<h2[^>]*>([\s\S]*?)<\/h2>/gi, "\\n\\n## $1\\n\\n");
-            txt = txt.replace(/<blockquote[^>]*>([\s\S]*?)<\/blockquote>/gi, "\\n\\n> $1\\n\\n");
+            txt = txt.replace(/<h2[^>]*>([\s\S]*?)<\/h2>/gi, "\n\n## $1\n\n");
+            txt = txt.replace(/<blockquote[^>]*>([\s\S]*?)<\/blockquote>/gi, "\n\n> $1\n\n");
 
-            txt = txt.replace(/<br\s*\/?>\s*<br\s*\/?>/gi, "\\n\\n");
-            txt = txt.replace(/<br\s*\/?>/gi, "\\n\\n");
-            txt = txt.replace(/<\/p>\s*<p[^>]*>/gi, "\\n\\n");
-            txt = txt.replace(/<\/div>\s*<div[^>]*>/gi, "\\n\\n");
+            txt = txt.replace(/<br\s*\/?>\s*<br\s*\/?>/gi, "\n\n");
+            txt = txt.replace(/<br\s*\/?>/gi, "\n\n");
+            txt = txt.replace(/<\/p>\s*<p[^>]*>/gi, "\n\n");
+            txt = txt.replace(/<\/div>\s*<div[^>]*>/gi, "\n\n");
             txt = txt.replace(/<p[^>]*>/gi, "");
-            txt = txt.replace(/<\/p>/gi, "\\n\\n");
-            txt = txt.replace(/<div[^>]*>/gi, "\\n\\n");
-            txt = txt.replace(/<\/div>/gi, "\\n\\n");
+            txt = txt.replace(/<\/p>/gi, "\n\n");
+            txt = txt.replace(/<div[^>]*>/gi, "\n\n");
+            txt = txt.replace(/<\/div>/gi, "\n\n");
             txt = txt.replace(/&nbsp;/gi, " ");
             txt = txt.replace(/&amp;/gi, "&");
             txt = txt.replace(/&lt;/gi, "<");
             txt = txt.replace(/&gt;/gi, ">");
-            txt = txt.replace(/\n{{3,}}/g, "\\n\\n");
+            txt = txt.replace(/\n{3,}/g, "\n\n");
             return txt.trim();
-          }}
+          }
 
-          window.publicarDirecto = async function() {{
+          window.publicarDirecto = async function() {
             feedbackEl.className = "wp-feedback";
             feedbackEl.textContent = "";
 
@@ -1062,27 +1113,27 @@ def render_editor_y_publicador_directo(
             const autor = (METADATOS.autor || "").trim();
             const cuerpoLimpio = htmlAFormatoMetro(editor.innerHTML);
 
-            if (!titulo) {{
+            if (!titulo) {
               feedbackEl.className = "wp-feedback err";
               feedbackEl.textContent = "⚠️ Escribe primero el Titular arriba antes de publicar.";
               return;
-            }}
-            if (!autor) {{
+            }
+            if (!autor) {
               feedbackEl.className = "wp-feedback err";
               feedbackEl.textContent = "⚠️ Selecciona o escribe un Autor en la columna derecha.";
               return;
-            }}
-            if (!cuerpoLimpio) {{
+            }
+            if (!cuerpoLimpio) {
               feedbackEl.className = "wp-feedback err";
               feedbackEl.textContent = "⚠️ Escribe contenido en el cuerpo de la noticia antes de publicar.";
               return;
-            }}
+            }
 
             btnPublish.disabled = true;
             feedbackEl.style.color = "#1D4ED8";
             feedbackEl.textContent = "⏳ Guardando en El Metropolitano...";
 
-            const payload = {{
+            const payload = {
               titulo: titulo,
               antetitulo: METADATOS.antetitulo || null,
               bajada: METADATOS.bajada || "",
@@ -1094,38 +1145,38 @@ def render_editor_y_publicador_directo(
               imagen_url: METADATOS.imagen_url || null,
               audio_url: METADATOS.audio_url || null,
               publicado: Boolean(METADATOS.publicado)
-            }};
+            };
 
-            try {{
+            try {
               let endpoint = SUPABASE_URL + "/rest/v1/articulos";
               let method = "POST";
 
-              if (ES_EDICION && ART_ID !== null && ART_ID !== undefined) {{
+              if (ES_EDICION && ART_ID !== null && ART_ID !== undefined) {
                 endpoint = SUPABASE_URL + "/rest/v1/articulos?id=eq." + encodeURIComponent(ART_ID);
                 method = "PATCH";
-              }}
+              }
 
-              const resp = await fetch(endpoint, {{
+              const resp = await fetch(endpoint, {
                 method: method,
-                headers: {{
+                headers: {
                   "apikey": SUPABASE_KEY,
                   "Authorization": "Bearer " + SUPABASE_KEY,
                   "Content-Type": "application/json",
                   "Prefer": "return=representation"
-                }},
+                },
                 body: JSON.stringify(payload)
-              }});
+              });
 
-              if (!resp.ok) {{
+              if (!resp.ok) {
                 const errTxt = await resp.text();
                 throw new Error(errTxt || ("HTTP " + resp.status));
-              }}
+              }
 
               const data = await resp.json();
               const registro = Array.isArray(data) && data.length > 0 ? data[0] : payload;
               const notaId = registro.id || ART_ID || "";
               const urlNota = notaId ? (PORTAL_URL + "/articulo/" + notaId) : PORTAL_URL;
-              const tuitTxt = encodeURIComponent("📰 " + titulo + "\\n\\nLee la nota completa aquí 👇\\n" + urlNota + "\\n\\n#ElMetropolitano");
+              const tuitTxt = encodeURIComponent("📰 " + titulo + "\n\nLee la nota completa aquí 👇\n" + urlNota + "\n\n#ElMetropolitano");
               const urlX = "https://x.com/intent/tweet?text=" + tuitTxt;
 
               feedbackEl.className = "wp-feedback ok";
@@ -1134,23 +1185,38 @@ def render_editor_y_publicador_directo(
                   ? '<a class="wp-x-link" href="' + urlX + '" target="_blank" rel="noopener noreferrer">𝕏 Compartir en X ↗</a>'
                   : "");
 
-              if (!ES_EDICION) {{
+              if (!ES_EDICION) {
                 editor.innerHTML = "<p><br></p>";
-              }}
-            }} catch (err) {{
+              }
+            } catch (err) {
               feedbackEl.className = "wp-feedback err";
               feedbackEl.textContent = "❌ Error al guardar: " + err.message;
-            }} finally {{
+            } finally {
               btnPublish.disabled = false;
-            }}
-          }};
+            }
+          };
 
           asegurarParrafoEditable();
-        }})();
+        })();
       </script>
     </body>
     </html>
     """
+
+    componente_html = (
+        plantilla_html.replace("__BOX_HEIGHT__", str(altura - 8))
+        .replace("__BODY_HEIGHT__", str(alto_cuerpo))
+        .replace("__EDITOR_ID__", f"wp-editor-{scope}-{ver}")
+        .replace("__HTML_VIVO__", html_vivo)
+        .replace("__BTN_TEXT__", texto_boton_principal)
+        .replace("__SUPABASE_URL__", supabase_url_js)
+        .replace("__SUPABASE_KEY__", supabase_key_js)
+        .replace("__BUCKET__", bucket_js)
+        .replace("__PORTAL_URL__", portal_url_js)
+        .replace("__METADATOS__", meta_js)
+        .replace("__ES_EDICION__", es_edicion_js)
+        .replace("__ART_ID__", art_id_js)
+    )
 
     components.html(componente_html, height=altura, scrolling=False)
 
