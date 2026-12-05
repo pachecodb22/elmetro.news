@@ -1,6 +1,7 @@
 import os
 import re
 import uuid
+import json
 import urllib.parse
 from datetime import datetime, timezone
 import streamlit as st
@@ -468,56 +469,8 @@ def _obtener_bloques_texto(texto: str) -> list[str]:
     return [b.strip() for b in texto.splitlines() if b.strip()]
 
 
-def _cb_insertar_foto_en_estado(
-    key_cuerpo: str,
-    key_respaldo: str,
-    key_puente: str,
-    key_version: str,
-    key_url: str,
-    key_pie: str,
-    key_pos: str,
-):
-    """Inserta la foto en la posición elegida conservando intactos todos los párrafos."""
-    url = (st.session_state.get(key_url) or "").strip()
-    pie = (st.session_state.get(key_pie) or "").strip()
-    if not url:
-        return
-
-    html_puente = (st.session_state.get(key_puente) or "").strip()
-    texto_puente = _html_a_formato_metro(html_puente) if html_puente else ""
-    base_texto = (
-        texto_puente
-        or (st.session_state.get(key_cuerpo) or "").strip()
-        or (st.session_state.get(key_respaldo) or "").strip()
-    )
-
-    bloque_foto = f"![{pie}]({url})"
-    bloques = _obtener_bloques_texto(base_texto)
-    idx = st.session_state.get(key_pos, -1)
-
-    if not bloques:
-        nuevo_texto = f"{bloque_foto}\n\n"
-    elif idx == -2:
-        bloques.insert(0, bloque_foto)
-        nuevo_texto = "\n\n".join(bloques)
-    elif isinstance(idx, int) and 0 <= idx < len(bloques):
-        bloques.insert(idx + 1, bloque_foto)
-        nuevo_texto = "\n\n".join(bloques)
-    else:
-        bloques.append(bloque_foto)
-        nuevo_texto = "\n\n".join(bloques)
-
-    nuevo_html = _formato_metro_a_html(nuevo_texto)
-    st.session_state[key_cuerpo] = nuevo_texto
-    st.session_state[key_respaldo] = nuevo_texto
-    st.session_state[key_puente] = nuevo_html
-    st.session_state[key_version] = st.session_state.get(key_version, 0) + 1
-    st.session_state[key_url] = ""
-    st.session_state[key_pie] = ""
-
-
-def render_lienzo_editor_wordpress(key_cuerpo: str, scope: str, altura: int = 470):
-    """Lienzo visual estilo WordPress con barra de formato fija y preservación de párrafos."""
+def render_lienzo_editor_wordpress(key_cuerpo: str, scope: str, altura: int = 510):
+    """Lienzo visual estilo WordPress donde la inserción de imágenes ocurre en vivo sobre el DOM."""
     key_respaldo = f"wp_respaldo_{scope}"
     key_puente = f"wp_puente_html_{scope}"
     key_version = f"wp_version_editor_{scope}"
@@ -527,8 +480,7 @@ def render_lienzo_editor_wordpress(key_cuerpo: str, scope: str, altura: int = 47
     st.session_state.setdefault(key_version, 0)
     ver = st.session_state[key_version]
 
-    # 1. El puente oculto se declara PRIMERO arriba para que Streamlit actualice su valor
-    #    antes de construir el desplegable de posición de imágenes o el iframe.
+    # Puente oculto en la parte superior para capturar el HTML del editor en cada ciclo
     st.markdown(
         f"""
         <style>
@@ -562,7 +514,6 @@ def render_lienzo_editor_wordpress(key_cuerpo: str, scope: str, altura: int = 47
 
     key_url = f"wp_foto_url_{scope}"
     key_pie = f"wp_foto_pie_{scope}"
-    key_pos = f"wp_foto_pos_{scope}"
     key_huella = f"wp_foto_huella_{scope}"
 
     st.session_state.setdefault(key_url, "")
@@ -571,69 +522,59 @@ def render_lienzo_editor_wordpress(key_cuerpo: str, scope: str, altura: int = 47
 
     st.markdown("**Cuerpo de la noticia**")
 
-    # 2. Panel de inserción de fotografías intercaladas
-    with st.expander("➕ Añadir bloque de imagen con pie de foto", expanded=bool(st.session_state.get(key_url))):
+    # 1. Subida de foto a Supabase (solo sube el archivo y obtiene la URL; NO borra ni toca el editor)
+    with st.expander("➕ Subir imagen para intercalar en el artículo", expanded=bool(st.session_state.get(key_url))):
         c_up, c_pie = st.columns([1, 1])
         with c_up:
             archivo_foto = st.file_uploader(
-                "Subir fotografía",
+                "Seleccionar fotografía",
                 type=["png", "jpg", "jpeg", "webp"],
                 key=f"wp_up_foto_{scope}",
             )
             if archivo_foto is not None:
                 huella = f"{archivo_foto.name}_{archivo_foto.size}"
                 if st.session_state.get(key_huella) != huella:
-                    with st.spinner("Subiendo imagen a la biblioteca multimedia..."):
+                    with st.spinner("Subiendo imagen a Supabase..."):
                         url_subida = subir_a_storage(archivo_foto)
                     if url_subida:
                         st.session_state[key_url] = url_subida
                         st.session_state[key_huella] = huella
-                        st.success("Imagen subida. Ahora elige la posición e insértala.")
         with c_pie:
             st.text_input(
                 "Pie de foto (leyenda o crédito)",
                 placeholder="Ej. Momento de la coronación. Foto: Cortesía",
                 key=key_pie,
             )
-            bloques = _obtener_bloques_texto(texto_seguro)
-            opciones_pos = [-1, -2] + list(range(len(bloques))) if bloques else [-1]
-            if st.session_state.get(key_pos) not in opciones_pos:
-                st.session_state[key_pos] = opciones_pos[-1]
-
-            def _fmt_pos(idx):
-                if idx == -1:
-                    return "Al final de la entrada"
-                if idx == -2:
-                    return "Al principio (antes del párrafo 1)"
-                resumen = FOTO_MD_RE.sub("[Imagen]", bloques[idx])
-                resumen = MARCADOR_FOTO_RE.sub("[Imagen]", resumen)
-                resumen = re.sub(r"[*_#>`]", "", resumen).strip()[:44]
-                return f"Después del párrafo {idx + 1}: “{resumen}”"
-
-            st.selectbox(
-                "Posición en el artículo",
-                options=opciones_pos,
-                format_func=_fmt_pos,
-                key=key_pos,
-            )
 
         url_actual = (st.session_state.get(key_url) or "").strip()
         pie_actual = (st.session_state.get(key_pie) or "").strip()
         if url_actual:
-            st.image(url_actual, caption=pie_actual or "Sin pie de foto", use_container_width=True)
+            st.info(
+                "📸 **Imagen lista.** Usa la barra azul que apareció justo encima del editor "
+                "para elegir el párrafo exacto e insertarla sin perder tu texto."
+            )
 
-        st.button(
-            "Insertar bloque de imagen",
-            key=f"wp_btn_ins_foto_{scope}",
-            disabled=not bool(url_actual),
-            on_click=_cb_insertar_foto_en_estado,
-            args=(key_cuerpo, key_respaldo, key_puente, key_version, key_url, key_pie, key_pos),
-        )
-
-    # 3. Lienzo visual con barra de formato y respaldo local en navegador
+    # 2. Editor visual estilo WordPress con barra de inserción de imagen integrada en vivo
     html_vivo = (_formato_metro_a_html(texto_seguro) if texto_seguro else "<p><br></p>").replace("</script>", "<\\/script>")
-    alto_cuerpo = altura - 64
     storage_key = f"metro_draft_html_{scope}"
+    url_json = json.dumps(url_actual)
+    pie_json = json.dumps(pie_actual)
+    tiene_foto_lista = bool(url_actual)
+    alto_total = altura + (54 if tiene_foto_lista else 0)
+    alto_cuerpo = altura - 64
+
+    barra_foto_html = ""
+    if tiene_foto_lista:
+        barra_foto_html = """
+        <div class="wp-img-bar">
+          <span style="font-weight:700;color:#1E3A8A;font-size:12px;">🖼️ Insertar foto subida:</span>
+          <select id="wp-pos-select" class="wp-select"></select>
+          <button type="button" class="wp-btn-insert-img"
+            onmousedown="event.preventDefault(); insertarFotoEnDom()">
+            Insertar aquí
+          </button>
+        </div>
+        """
 
     componente_html = f"""
     <!DOCTYPE html>
@@ -658,7 +599,7 @@ def render_lienzo_editor_wordpress(key_cuerpo: str, scope: str, altura: int = 47
           overflow: hidden;
           display: flex;
           flex-direction: column;
-          height: {altura - 4}px;
+          height: {alto_total - 4}px;
         }}
         .wp-toolbar {{
           position: sticky;
@@ -672,6 +613,39 @@ def render_lienzo_editor_wordpress(key_cuerpo: str, scope: str, altura: int = 47
           background: #F1F5F9;
           border-bottom: 1px solid #CBD5E1;
           flex-shrink: 0;
+        }}
+        .wp-img-bar {{
+          display: flex;
+          flex-wrap: wrap;
+          align-items: center;
+          gap: 8px;
+          padding: 8px 12px;
+          background: #EFF6FF;
+          border-bottom: 1px solid #BFDBFE;
+          flex-shrink: 0;
+        }}
+        .wp-select {{
+          flex: 1;
+          min-width: 220px;
+          padding: 5px 8px;
+          border: 1px solid #93C5FD;
+          border-radius: 4px;
+          background: #FFFFFF;
+          color: #0F172A;
+          font-size: 12.5px;
+        }}
+        .wp-btn-insert-img {{
+          padding: 6px 13px;
+          background: #1D4ED8;
+          color: #FFFFFF;
+          border: none;
+          border-radius: 4px;
+          font-size: 12.5px;
+          font-weight: 700;
+          cursor: pointer;
+        }}
+        .wp-btn-insert-img:hover {{
+          background: #1E40AF;
         }}
         .wp-btn {{
           padding: 5px 11px;
@@ -756,8 +730,9 @@ def render_lienzo_editor_wordpress(key_cuerpo: str, scope: str, altura: int = 47
             🔗 Enlace
           </button>
         </div>
+        {barra_foto_html}
         <div id="wp-editor-{scope}-{ver}" class="wp-content" contenteditable="true"
-             oninput="sincronizar()" onblur="sincronizar()">
+             oninput="onCambioEditor()" onblur="sincronizar()">
           {html_vivo}
         </div>
       </div>
@@ -766,23 +741,71 @@ def render_lienzo_editor_wordpress(key_cuerpo: str, scope: str, altura: int = 47
         (function() {{
           const editor = document.getElementById("wp-editor-{scope}-{ver}");
           const storageKey = "{storage_key}";
-          const versionActual = {ver};
+          const fotoUrl = {url_json};
+          const fotoPie = {pie_json};
           let rangoGuardado = null;
 
-          // Si Python envió un contenido vacío pero hay borrador local de esta sesión (p. ej. al subir foto), restaurarlo
-          const textoInicial = (editor.innerText || "").trim();
-          const tieneImagenInicial = editor.innerHTML.includes("<img");
-          if (!textoInicial && !tieneImagenInicial) {{
-            try {{
-              const guardado = window.localStorage.getItem(storageKey);
-              if (guardado && guardado.trim() !== "" && guardado !== "<p><br></p>") {{
+          // Restaurar siempre el texto escrito en el navegador si Streamlit re-renderizó el iframe
+          try {{
+            const guardado = window.localStorage.getItem(storageKey);
+            const textoActual = (editor.innerText || "").trim();
+            const tieneImgActual = editor.innerHTML.includes("<img");
+            if (guardado && guardado.trim() !== "" && guardado !== "<p><br></p>") {{
+              if (!textoActual && !tieneImgActual) {{
+                editor.innerHTML = guardado;
+              }} else if (guardado.length > editor.innerHTML.length) {{
                 editor.innerHTML = guardado;
               }}
-            }} catch (e) {{}}
-          }} else {{
-            try {{
-              window.localStorage.setItem(storageKey, editor.innerHTML);
-            }} catch (e) {{}}
+            }}
+          }} catch (e) {{}}
+
+          function obtenerBloquesDom() {{
+            const nodos = Array.from(editor.childNodes).filter(n => {{
+              if (n.nodeType === Node.TEXT_NODE) return n.textContent.trim().length > 0;
+              if (n.nodeType === Node.ELEMENT_NODE) {{
+                const txt = (n.innerText || "").trim();
+                return txt.length > 0 || n.tagName === "FIGURE" || n.querySelector("img");
+              }}
+              return false;
+            }});
+            return nodos;
+          }}
+
+          function actualizarSelectorParrafos() {{
+            const sel = document.getElementById("wp-pos-select");
+            if (!sel) return;
+            const prevVal = sel.value;
+            const bloques = obtenerBloquesDom();
+            sel.innerHTML = "";
+
+            const optTop = document.createElement("option");
+            optTop.value = "top";
+            optTop.textContent = "Al principio (antes del párrafo 1)";
+            sel.appendChild(optTop);
+
+            bloques.forEach((nodo, idx) => {{
+              const opt = document.createElement("option");
+              opt.value = String(idx);
+              let resumen = "";
+              if (nodo.nodeType === Node.ELEMENT_NODE && (nodo.tagName === "FIGURE" || nodo.querySelector("img"))) {{
+                resumen = "[Imagen intercalada]";
+              }} else {{
+                resumen = (nodo.textContent || "").trim().replace(/\\s+/g, " ").slice(0, 42);
+              }}
+              opt.textContent = "Después del párrafo " + (idx + 1) + ": “" + resumen + "”";
+              sel.appendChild(opt);
+            }});
+
+            const optEnd = document.createElement("option");
+            optEnd.value = "end";
+            optEnd.textContent = "Al final de la entrada";
+            sel.appendChild(optEnd);
+
+            if (prevVal && Array.from(sel.options).some(o => o.value === prevVal)) {{
+              sel.value = prevVal;
+            }} else {{
+              sel.value = bloques.length > 0 ? "0" : "end";
+            }}
           }}
 
           function guardarRango() {{
@@ -798,6 +821,11 @@ def render_lienzo_editor_wordpress(key_cuerpo: str, scope: str, altura: int = 47
           editor.addEventListener("mouseup", guardarRango);
           editor.addEventListener("keyup", guardarRango);
           editor.addEventListener("mouseleave", function() {{ sincronizar(); }});
+
+          window.onCambioEditor = function() {{
+            actualizarSelectorParrafos();
+            sincronizar();
+          }};
 
           window.sincronizar = function() {{
             const htmlVal = editor.innerHTML;
@@ -815,6 +843,53 @@ def render_lienzo_editor_wordpress(key_cuerpo: str, scope: str, altura: int = 47
               inputs[0].dispatchEvent(new Event("input", {{ bubbles: true }}));
               inputs[0].dispatchEvent(new Event("change", {{ bubbles: true }}));
             }}
+          }};
+
+          window.insertarFotoEnDom = function() {{
+            if (!fotoUrl) return;
+            const sel = document.getElementById("wp-pos-select");
+            const pos = sel ? sel.value : "end";
+
+            const fig = document.createElement("figure");
+            fig.setAttribute("contenteditable", "false");
+            fig.setAttribute("data-foto-url", fotoUrl);
+            fig.setAttribute("data-foto-pie", fotoPie || "");
+            fig.style.cssText = "margin:14px 0;padding:10px;border:1px solid #cbd5e1;border-radius:6px;background:#f8fafc;";
+
+            const img = document.createElement("img");
+            img.src = fotoUrl;
+            img.style.cssText = "max-width:100%;border-radius:4px;display:block;";
+            fig.appendChild(img);
+
+            if (fotoPie) {{
+              const cap = document.createElement("figcaption");
+              cap.style.cssText = "font-size:12px;color:#475569;margin-top:6px;font-style:italic;";
+              cap.textContent = fotoPie;
+              fig.appendChild(cap);
+            }}
+
+            const pDespues = document.createElement("p");
+            pDespues.innerHTML = "<br>";
+
+            const bloques = obtenerBloquesDom();
+            if (pos === "top") {{
+              editor.insertBefore(fig, editor.firstChild);
+            }} else if (pos === "end" || bloques.length === 0) {{
+              editor.appendChild(fig);
+              editor.appendChild(pDespues);
+            }} else {{
+              const idx = parseInt(pos, 10);
+              const refNode = bloques[idx];
+              if (refNode && refNode.nextSibling) {{
+                editor.insertBefore(fig, refNode.nextSibling);
+              }} else {{
+                editor.appendChild(fig);
+                editor.appendChild(pDespues);
+              }}
+            }}
+
+            actualizarSelectorParrafos();
+            sincronizar();
           }};
 
           window.aplicarFormato = function(accion) {{
@@ -844,9 +919,10 @@ def render_lienzo_editor_wordpress(key_cuerpo: str, scope: str, altura: int = 47
             }}
 
             guardarRango();
-            sincronizar();
+            onCambioEditor();
           }};
 
+          actualizarSelectorParrafos();
           setTimeout(sincronizar, 100);
         }})();
       </script>
@@ -854,30 +930,7 @@ def render_lienzo_editor_wordpress(key_cuerpo: str, scope: str, altura: int = 47
     </html>
     """
 
-    components.html(componente_html, height=altura, scrolling=False)
-
-    with st.expander("👀 Vista previa de lectura", expanded=False):
-        bloques_prev = _obtener_bloques_texto(
-            st.session_state.get(key_cuerpo) or st.session_state.get(key_respaldo) or ""
-        )
-        if not bloques_prev:
-            st.caption("La vista previa aparecerá aquí a medida que escribas la entrada.")
-        else:
-            for bloque in bloques_prev:
-                m_md = FOTO_MD_RE.fullmatch(bloque)
-                m_int = MARCADOR_FOTO_RE.fullmatch(bloque)
-                if m_md:
-                    pie_f, url_f = m_md.groups()
-                    st.image(url_f, caption=pie_f or None, use_container_width=True)
-                elif m_int:
-                    url_f, pie_f = m_int.groups()
-                    st.image(url_f, caption=pie_f or None, use_container_width=True)
-                elif bloque.startswith("## "):
-                    st.markdown(f"### {bloque[3:]}")
-                elif bloque.startswith("> "):
-                    st.info(bloque[2:])
-                else:
-                    st.markdown(bloque, unsafe_allow_html=True)
+    components.html(componente_html, height=alto_total, scrolling=False)
 
 
 # ==============================================================================
@@ -901,6 +954,10 @@ def render_formulario_wordpress(articulo_existente: dict | None = None):
             st.session_state[key_puente] = html_ini
             st.session_state[f"wp_version_editor_{scope}"] = (
                 st.session_state.get(f"wp_version_editor_{scope}", 0) + 1
+            )
+            components.html(
+                f"<script>try {{ window.localStorage.setItem('metro_draft_html_{scope}', {json.dumps(html_ini)}); }} catch(e) {{}}</script>",
+                height=0,
             )
     else:
         st.session_state.setdefault(key_cuerpo, "")
@@ -1110,6 +1167,8 @@ def render_formulario_wordpress(articulo_existente: dict | None = None):
                     st.session_state[key_cuerpo] = ""
                     st.session_state[key_respaldo] = ""
                     st.session_state[key_puente] = "<p><br></p>"
+                    st.session_state[f"wp_foto_url_{scope}"] = ""
+                    st.session_state[f"wp_foto_pie_{scope}"] = ""
                     st.session_state[f"wp_version_editor_{scope}"] = (
                         st.session_state.get(f"wp_version_editor_{scope}", 0) + 1
                     )
