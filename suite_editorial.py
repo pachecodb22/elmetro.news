@@ -20,18 +20,23 @@ st.markdown(
     """
     <style>
     .block-container {
-        padding-top: 1.5rem;
+        padding-top: 3.4rem;
         padding-bottom: 2.5rem;
         max-width: 1380px;
     }
     .wp-topbar {
         background: #0F172A;
         color: #FFFFFF;
-        padding: 10px 18px;
+        width: 100%;
+        box-sizing: border-box;
+        padding: 12px 18px;
         border-radius: 6px;
         display: flex;
+        flex-wrap: wrap;
         align-items: center;
         justify-content: space-between;
+        gap: 8px;
+        margin-top: 0.25rem;
         margin-bottom: 1rem;
         border-left: 5px solid #1D4ED8;
     }
@@ -798,7 +803,7 @@ def render_formulario_wordpress(articulo_existente: dict | None = None):
             st.session_state.get(key_cuerpo, "")
         ).strip()
         if not titulo.strip():
-            st.warning("Añade un titular antes de guardar.")
+            st.warning("Añade un título antes de guardar.")
         elif not autor.strip():
             st.warning("Selecciona o escribe un autor para la entrada.")
         elif not cuerpo_limpio:
