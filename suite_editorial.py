@@ -70,7 +70,14 @@ def subir_a_storage(archivo) -> str:
         extension = os.path.splitext(nombre_original)[1].lower()
         if not extension:
             mime = (archivo.type or "").lower()
-            extension = ".jpg" if "jpeg" in mime else (".png" in mime else ".bin")
+            if "jpeg" in mime or "jpg" in mime:
+                extension = ".jpg"
+            elif "png" in mime:
+                extension = ".png"
+            elif "webp" in mime:
+                extension = ".webp"
+            else:
+                extension = ".bin"
 
         ruta_storage = (
             f"el-metropolitano/{datetime.now(timezone.utc).strftime('%Y/%m')}/"
