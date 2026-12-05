@@ -457,13 +457,17 @@ def preparar_cuerpo_para_supabase(texto_cuerpo: str) -> str:
 
 
 def render_lienzo_editor_wordpress(key_cuerpo: str, scope: str, altura: int = 510):
-    """Lienzo visual estilo WordPress con interruptores reversibles en todos los botones y ayuda '?'."""
+    """Lienzo visual estilo WordPress con interruptores reversibles, limpieza segura y ayuda '?'."""
     key_puente = f"wp_puente_html_{scope}"
     key_version = f"wp_version_editor_{scope}"
 
     st.session_state.setdefault(key_cuerpo, "")
     st.session_state.setdefault(key_version, 0)
-    ver = st.session_state[key_version]
+
+    def _limpiar_editor_callback():
+        st.session_state[key_cuerpo] = ""
+        st.session_state[key_puente] = ""
+        st.session_state[key_version] = st.session_state.get(key_version, 0) + 1
 
     # Campo sincronizador (oculto fuera de pantalla sin zero-size para que Streamlit acepte su valor)
     st.markdown(
@@ -490,6 +494,7 @@ def render_lienzo_editor_wordpress(key_cuerpo: str, scope: str, altura: int = 51
     if html_recibido and html_recibido.strip():
         st.session_state[key_cuerpo] = _html_a_formato_metro(html_recibido)
 
+    ver = st.session_state[key_version]
     texto_seguro = st.session_state.get(key_cuerpo) or ""
     html_vivo = (_formato_metro_a_html(texto_seguro) if texto_seguro else "<p><br></p>").replace("</script>", "<\\/script>")
     alto_cuerpo = altura - 66
@@ -502,11 +507,12 @@ def render_lienzo_editor_wordpress(key_cuerpo: str, scope: str, altura: int = 51
     with c_lbl:
         st.markdown("**Cuerpo de la noticia**")
     with c_clr:
-        if st.button("🗑️ Limpiar cuerpo", key=f"wp_clear_{scope}", use_container_width=True):
-            st.session_state[key_cuerpo] = ""
-            st.session_state[key_puente] = ""
-            st.session_state[key_version] = ver + 1
-            st.rerun()
+        st.button(
+            "🗑️ Limpiar cuerpo",
+            key=f"wp_clear_{scope}",
+            on_click=_limpiar_editor_callback,
+            use_container_width=True,
+        )
 
     componente_html = f"""
     <!DOCTYPE html>
