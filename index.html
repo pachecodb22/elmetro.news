@@ -450,9 +450,6 @@
   <!-- CONEXIÓN SUPABASE -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script>
-    // ========================================================
-    // PEGA AQUÍ ÚNICAMENTE TU ANON PUBLIC KEY EN UNA SOLA LÍNEA
-    // ========================================================
     const SUPABASE_URL = "https://ozebjrugyqamizxkhxzy.supabase.co";
     const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im96ZWJqcnVneXFhbWl6eGtoeHp5Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYzMDc2MjYsImV4cCI6MjExMTg4MzYyNn0.M-1PKRKW_qAOs0t5AT3bN8uSdNCxLpX7qVNyq6FLnq4";
 
@@ -547,6 +544,13 @@
 
     async function cargarNoticiasDesdeSupabase() {
       try {
+        const paramsUrl = new URLSearchParams(window.location.search);
+        const articuloQuery = paramsUrl.get("articulo");
+        if (articuloQuery) {
+          abrirArticulo(articuloQuery);
+          return;
+        }
+
         const { data, error } = await supabaseClient
           .from("articulos")
           .select("*")
@@ -567,7 +571,6 @@
           }));
           renderizarPortada();
 
-          const paramsUrl = new URLSearchParams(window.location.search);
           const secInicial = paramsUrl.get("sec");
           if (secInicial) {
             filtrarSeccion(secInicial);
