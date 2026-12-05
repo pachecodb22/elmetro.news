@@ -3,6 +3,7 @@ import re
 import uuid
 from datetime import datetime, timezone
 import streamlit as st
+import streamlit.components.v1 as components
 from supabase import create_client, Client
 
 st.set_page_config(
@@ -14,8 +15,14 @@ st.set_page_config(
 # ==============================================================================
 # CONFIGURACIÓN DE SUPABASE
 # ==============================================================================
-SUPABASE_URL = st.secrets.get("SUPABASE_URL", os.getenv("SUPABASE_URL", "https://ozebjrugyqamizxkhxzy.supabase.co"))
-SUPABASE_KEY = st.secrets.get("SUPABASE_KEY", os.getenv("SUPABASE_KEY", "PEGA_AQUI_TU_SUPABASE_KEY"))
+SUPABASE_URL = st.secrets.get(
+    "SUPABASE_URL",
+    os.getenv("SUPABASE_URL", "https://ozebjrugyqamizxkhxzy.supabase.co"),
+)
+SUPABASE_KEY = st.secrets.get(
+    "SUPABASE_KEY",
+    os.getenv("SUPABASE_KEY", "PEGA_AQUI_TU_SUPABASE_KEY"),
+)
 BUCKET_MULTIMEDIA = "multimedia"
 
 AUTORES_PREDETERMINADOS = [
@@ -42,6 +49,7 @@ TIPOS_ARTICULO = [
 ]
 
 MARCADOR_FOTO_RE = re.compile(r"\[\[FOTO_METRO\|(.*?)\|(.*?)\]\]")
+FOTO_MD_RE = re.compile(r"!\[(.*?)\]\((https?://[^\s)]+)\)")
 
 
 @st.cache_resource
@@ -53,7 +61,7 @@ def obtener_cliente_supabase() -> Client:
 # STORAGE Y BASE DE DATOS (SUPABASE)
 # ==============================================================================
 def subir_a_storage(archivo) -> str:
-    """Sube un archivo (imagen o audio) al bucket público 'multimedia' y devuelve su URL pública."""
+    """Sube un archivo (imagen o audio) al bucket 'multimedia' y retorna su URL pública."""
     if archivo is None:
         return ""
     try:
@@ -62,9 +70,12 @@ def subir_a_storage(archivo) -> str:
         extension = os.path.splitext(nombre_original)[1].lower()
         if not extension:
             mime = (archivo.type or "").lower()
-            extension = ".jpg" if "jpeg" in mime else (".png" if "png" in mime else ".bin")
+            extension = ".jpg" if "jpeg" in mime else (".png" in mime else ".bin")
 
-        ruta_storage = f"el-metropolitano/{datetime.now(timezone.utc).strftime('%Y/%m')}/{uuid.uuid4().hex}{extension}"
+        ruta_storage = (
+            f"el-metropolitano/{datetime.now(timezone.utc).strftime('%Y/%m')}/"
+            f"{uuid.uuid4().hex}{extension}"
+        )
         contenido = archivo.getvalue()
         opciones = {"content-type": archivo.type or "application/octet-stream"}
 
@@ -187,76 +198,130 @@ def selector_autor_con_nuevo(etiqueta: str, autor_actual: str = "", scope: str =
 
 
 # ==============================================================================
-# FORMATO E IMÁGENES INTERCALADAS SIN CÓDIGO PARA EL EDITOR
+# CONVERSIÓN DE FORMATO E IMÁGENES INTERCALADAS
 # ==============================================================================
-def _cb_formato_texto(key_cuerpo: str, estilo: str):
-    actual = (st.session_state.get(key_cuerpo) or "").rstrip()
-    if estilo == "negrita":
-        agregado = "**texto destacado**"
-        st.session_state[key_cuerpo] = f"{actual} {agregado}".strip() if actual else agregado
-    elif estilo == "cursiva":
-        agregado = "*texto en cursiva*"
-        st.session_state[key_cuerpo] = f"{actual} {agregado}".strip() if actual else agregado
-    elif estilo == "subrayado":
-        agregado = "<u>texto subrayado</u>"
-        st.session_state[key_cuerpo] = f"{actual} {agregado}".strip() if actual else agregado
-    elif estilo == "subtitulo":
-        agregado = "## Subtítulo"
-        st.session_state[key_cuerpo] = f"{actual}\n\n{agregado}\n\n" if actual else f"{agregado}\n\n"
-    elif estilo == "cita":
-        agregado = "> Cita textual"
-        st.session_state[key_cuerpo] = f"{actual}\n\n{agregado}\n\n" if actual else f"{agregado}\n\n"
+def _html_a_formato_metro(html_raw: str) -> str:
+    """Convierte el HTML generado por el editor visual al formato de El Metropolitano."""
+    if not html_raw:
+        return ""
+    txt = html_raw
+
+    # Figuras de fotos insertadas desde el editor
+    txt = re.sub(
+        r'<figure[^>]*data-foto-url="(.*?)"[^>]*data-foto-pie="(.*?)"[^>]*>.*?</figure>',
+        r"\n\n![\2](\1)\n\n",
+        txt,
+        flags=re.S | re.I,
+    )
+
+    txt = re.sub(r"<strong[^>]*>(.*?)</strong>", r"**\1**", txt, flags=re.S | re.I)
+    txt = re.sub(r"<b[^>]*>(.*?)</b>", r"**\1**", txt, flags=re.S | re.I)
+    txt = re.sub(r"<em[^>]*>(.*?)</em>", r"*\1*", txt, flags=re.S | re.I)
+    txt = re.sub(r"<i[^>]*>(.*?)</i>", r"*\1*", txt, flags=re.S | re.I)
+    txt = re.sub(r"<u[^>]*>(.*?)</u>", r"<u>\1</u>", txt, flags=re.S | re.I)
+    txt = re.sub(r"<h2[^>]*>(.*?)</h2>", r"\n\n## \1\n\n", txt, flags=re.S | re.I)
+    txt = re.sub(r"<blockquote[^>]*>(.*?)</blockquote>", r"\n\n> \1\n\n", txt, flags=re.S | re.I)
+
+    txt = re.sub(r"<br\s*/?>", "\n", txt, flags=re.I)
+    txt = re.sub(r"</p>\s*<p[^>]*>", "\n\n", txt, flags=re.S | re.I)
+    txt = re.sub(r"<p[^>]*>", "", txt, flags=re.I)
+    txt = re.sub(r"</p>", "\n\n", txt, flags=re.I)
+    txt = re.sub(r"<div[^>]*>", "\n", txt, flags=re.I)
+    txt = re.sub(r"</div>", "\n", txt, flags=re.I)
+    txt = re.sub(r"\n{3,}", "\n\n", txt)
+    return txt.strip()
 
 
-def _cb_insertar_foto_intercalada(key_cuerpo: str, key_url: str, key_pie: str, key_pos: str):
+def _formato_metro_a_html(texto_metro: str) -> str:
+    """Convierte el contenido del artículo a HTML visual para que el redactor seleccione texto."""
+    if not texto_metro:
+        return "<p><br></p>"
+    bloques = [b.strip() for b in texto_metro.split("\n\n") if b.strip()]
+    partes_html = []
+
+    for b in bloques:
+        m_md = FOTO_MD_RE.fullmatch(b)
+        m_int = MARCADOR_FOTO_RE.fullmatch(b)
+        if m_md:
+            pie, url = m_md.groups()
+            pie_esc = pie.replace('"', "&quot;")
+            url_esc = url.replace('"', "&quot;")
+            partes_html.append(
+                f'<figure contenteditable="false" data-foto-url="{url_esc}" data-foto-pie="{pie_esc}" '
+                f'style="margin:14px 0;padding:8px;border:1px solid #e2e8f0;border-radius:6px;background:#f8fafc;">'
+                f'<img src="{url_esc}" style="max-width:100%;border-radius:4px;display:block;" />'
+                f'<figcaption style="font-size:12px;color:#475569;margin-top:6px;">{pie}</figcaption>'
+                f"</figure>"
+            )
+        elif m_int:
+            url, pie = m_int.groups()
+            pie_esc = pie.replace('"', "&quot;")
+            url_esc = url.replace('"', "&quot;")
+            partes_html.append(
+                f'<figure contenteditable="false" data-foto-url="{url_esc}" data-foto-pie="{pie_esc}" '
+                f'style="margin:14px 0;padding:8px;border:1px solid #e2e8f0;border-radius:6px;background:#f8fafc;">'
+                f'<img src="{url_esc}" style="max-width:100%;border-radius:4px;display:block;" />'
+                f'<figcaption style="font-size:12px;color:#475569;margin-top:6px;">{pie}</figcaption>'
+                f"</figure>"
+            )
+        elif b.startswith("## "):
+            partes_html.append(f"<h2>{b[3:].strip()}</h2>")
+        elif b.startswith("> "):
+            partes_html.append(f"<blockquote>{b[2:].strip()}</blockquote>")
+        else:
+            linea = re.sub(r"\*\*(.+?)\*\*", r"<strong>\1</strong>", b)
+            linea = re.sub(r"\*(.+?)\*", r"<em>\1</em>", linea)
+            partes_html.append(f"<p>{linea}</p>")
+
+    return "".join(partes_html) or "<p><br></p>"
+
+
+def preparar_cuerpo_para_supabase(texto_cuerpo: str) -> str:
+    """Asegura que toda foto quede como ![pie de foto](url) en la base de datos."""
+    return MARCADOR_FOTO_RE.sub(r"![\2](\1)", texto_cuerpo or "")
+
+
+def _cb_insertar_foto_intercalada(key_cuerpo: str, key_url: str, key_pie: str, key_pos: str, key_puente: str):
     url = (st.session_state.get(key_url) or "").strip()
     pie = (st.session_state.get(key_pie) or "").strip()
     if not url:
         return
 
-    marcador = f"[[FOTO_METRO|{url}|{pie}]]"
+    bloque_foto = f"![{pie}]({url})"
     actual = st.session_state.get(key_cuerpo) or ""
     bloques = [b.strip() for b in actual.split("\n\n") if b.strip()]
     idx = st.session_state.get(key_pos, -1)
 
     if not bloques:
-        st.session_state[key_cuerpo] = f"{marcador}\n\n"
+        nuevo_texto = f"{bloque_foto}\n\n"
     elif isinstance(idx, int) and 0 <= idx < len(bloques):
-        bloques.insert(idx + 1, marcador)
-        st.session_state[key_cuerpo] = "\n\n".join(bloques) + "\n\n"
+        bloques.insert(idx + 1, bloque_foto)
+        nuevo_texto = "\n\n".join(bloques) + "\n\n"
     else:
-        st.session_state[key_cuerpo] = f"{actual.rstrip()}\n\n{marcador}\n\n"
+        nuevo_texto = f"{actual.rstrip()}\n\n{bloque_foto}\n\n"
 
+    st.session_state[key_cuerpo] = nuevo_texto
+    st.session_state[key_puente] = _formato_metro_a_html(nuevo_texto)
     st.session_state[key_url] = ""
     st.session_state[key_pie] = ""
-
-
-def preparar_cuerpo_para_supabase(texto_cuerpo: str) -> str:
-    """Convierte los marcadores internos al formato estándar ![pie](url)."""
-    return MARCADOR_FOTO_RE.sub(r"![\2](\1)", texto_cuerpo or "")
-
-
-def normalizar_cuerpo_para_editor(texto_cuerpo: str) -> str:
-    """Convierte ![pie](url) en marcador interno para no exponer sintaxis técnica al editor."""
-    return re.sub(r"!\[(.*?)\]\((https?://[^\s)]+)\)", r"[[FOTO_METRO|\2|\1]]", texto_cuerpo or "")
 
 
 def mostrar_vista_previa_nota(texto_cuerpo: str):
     st.markdown("#### 👀 Vista previa de lectura")
     bloques = [b.strip() for b in (texto_cuerpo or "").split("\n\n") if b.strip()]
     if not bloques:
-        st.caption("Aquí verás cómo quedará la nota con sus subtítulos, citas y fotografías.")
+        st.caption("La vista previa aparecerá aquí a medida que escribas y des formato a la nota.")
         return
 
     with st.container(border=True):
         for bloque in bloques:
-            m_interna = MARCADOR_FOTO_RE.fullmatch(bloque)
-            m_md = re.fullmatch(r"!\[(.*?)\]\((https?://[^\s)]+)\)", bloque)
-            if m_interna:
-                url_f, pie_f = m_interna.groups()
-                st.image(url_f, caption=pie_f or None, use_container_width=True)
-            elif m_md:
+            m_md = FOTO_MD_RE.fullmatch(bloque)
+            m_int = MARCADOR_FOTO_RE.fullmatch(bloque)
+            if m_md:
                 pie_f, url_f = m_md.groups()
+                st.image(url_f, caption=pie_f or None, use_container_width=True)
+            elif m_int:
+                url_f, pie_f = m_int.groups()
                 st.image(url_f, caption=pie_f or None, use_container_width=True)
             elif bloque.startswith("## "):
                 st.markdown(f"### {bloque[3:]}")
@@ -266,57 +331,21 @@ def mostrar_vista_previa_nota(texto_cuerpo: str):
                 st.markdown(bloque, unsafe_allow_html=True)
 
 
-def render_editor_con_formato_y_fotos(key_cuerpo: str, scope: str):
+def render_editor_completo_nota(key_cuerpo: str, scope: str, altura: int = 410):
+    """
+    Editor visual con selección de texto en tiempo real (negrita, cursiva, subrayar,
+    subtítulo y cita) + asistente de imagen intercalada con pie de foto + vista previa.
+    """
     st.session_state.setdefault(key_cuerpo, "")
-
-    st.caption("Formato del texto")
-    c1, c2, c3, c4, c5 = st.columns(5)
-    with c1:
-        st.button(
-            "Negrita",
-            key=f"fmt_b_{scope}",
-            use_container_width=True,
-            on_click=_cb_formato_texto,
-            args=(key_cuerpo, "negrita"),
-        )
-    with c2:
-        st.button(
-            "Cursiva",
-            key=f"fmt_i_{scope}",
-            use_container_width=True,
-            on_click=_cb_formato_texto,
-            args=(key_cuerpo, "cursiva"),
-        )
-    with c3:
-        st.button(
-            "Subrayar",
-            key=f"fmt_u_{scope}",
-            use_container_width=True,
-            on_click=_cb_formato_texto,
-            args=(key_cuerpo, "subrayado"),
-        )
-    with c4:
-        st.button(
-            "Subtítulo",
-            key=f"fmt_h_{scope}",
-            use_container_width=True,
-            on_click=_cb_formato_texto,
-            args=(key_cuerpo, "subtitulo"),
-        )
-    with c5:
-        st.button(
-            "Cita",
-            key=f"fmt_q_{scope}",
-            use_container_width=True,
-            on_click=_cb_formato_texto,
-            args=(key_cuerpo, "cita"),
-        )
+    key_puente = f"puente_html_{scope}"
+    key_version = f"version_editor_{scope}"
+    st.session_state.setdefault(key_version, 0)
+    st.session_state.setdefault(key_puente, _formato_metro_a_html(st.session_state.get(key_cuerpo, "")))
 
     key_url = f"url_foto_int_{scope}"
     key_pie = f"pie_foto_int_{scope}"
     key_pos = f"pos_foto_int_{scope}"
     key_huella = f"huella_foto_int_{scope}"
-
     st.session_state.setdefault(key_url, "")
     st.session_state.setdefault(key_pie, "")
     st.session_state.setdefault(key_huella, "")
@@ -330,16 +359,16 @@ def render_editor_con_formato_y_fotos(key_cuerpo: str, scope: str):
         if archivo_foto is not None:
             huella = f"{archivo_foto.name}_{archivo_foto.size}"
             if st.session_state.get(key_huella) != huella:
-                with st.spinner("Subiendo fotografía al almacenamiento..."):
+                with st.spinner("Subiendo fotografía..."):
                     url_subida = subir_a_storage(archivo_foto)
                 if url_subida:
                     st.session_state[key_url] = url_subida
                     st.session_state[key_huella] = huella
-                    st.success("Fotografía cargada.")
+                    st.success("Fotografía lista para insertar.")
 
         st.text_input(
             "2. Pie de foto",
-            placeholder="Escribe aquí la descripción de la foto o el crédito",
+            placeholder="Escribe aquí qué muestra la foto o quién la tomó",
             key=key_pie,
         )
 
@@ -351,12 +380,13 @@ def render_editor_con_formato_y_fotos(key_cuerpo: str, scope: str):
         def _fmt_pos(idx):
             if idx == -1:
                 return "Al final de la nota"
-            resumen = MARCADOR_FOTO_RE.sub("[Fotografía]", bloques[idx])
+            resumen = FOTO_MD_RE.sub("[Fotografía]", bloques[idx])
+            resumen = MARCADOR_FOTO_RE.sub("[Fotografía]", resumen)
             resumen = re.sub(r"[*_#>`]", "", resumen).strip()[:45]
             return f"Después del párrafo {idx + 1}: “{resumen}”"
 
         st.selectbox(
-            "3. ¿Dónde deseas insertarla?",
+            "3. ¿Dónde deseas colocarla?",
             options=opciones_pos,
             format_func=_fmt_pos,
             key=key_pos,
@@ -364,19 +394,124 @@ def render_editor_con_formato_y_fotos(key_cuerpo: str, scope: str):
 
         url_actual = (st.session_state.get(key_url) or "").strip()
         pie_actual = (st.session_state.get(key_pie) or "").strip()
-
         if url_actual:
             st.image(url_actual, caption=pie_actual or "Vista previa", use_container_width=True)
+
+        def _on_insertar_foto():
+            _cb_insertar_foto_intercalada(key_cuerpo, key_url, key_pie, key_pos, key_puente)
+            st.session_state[key_version] = st.session_state.get(key_version, 0) + 1
 
         st.button(
             "Insertar fotografía en la nota",
             key=f"btn_ins_foto_{scope}",
             disabled=not bool(url_actual),
-            on_click=_cb_insertar_foto_intercalada,
-            args=(key_cuerpo, key_url, key_pie, key_pos),
+            on_click=_on_insertar_foto,
         )
 
-    st.text_area("Cuerpo de la noticia", height=320, key=key_cuerpo)
+    st.caption("Selecciona cualquier letra, palabra o frase en el texto y pulsa el formato deseado:")
+    html_inicial = (
+        _formato_metro_a_html(st.session_state.get(key_cuerpo, ""))
+        .replace("</script>", "<\\/script>")
+    )
+    ver = st.session_state[key_version]
+
+    componente_html = f"""
+    <div id="wrap-{scope}-{ver}" style="font-family: Inter, system-ui, sans-serif;">
+      <div style="display:flex;flex-wrap:wrap;gap:6px;padding:8px 10px;background:#f8fafc;border:1px solid #cbd5e1;border-bottom:none;border-radius:6px 6px 0 0;">
+        <button type="button" onmousedown="event.preventDefault(); aplicarFormato('bold')"
+          style="padding:5px 11px;border:1px solid #cbd5e1;background:#ffffff;color:#0f172a;border-radius:4px;cursor:pointer;font-weight:700;font-size:12px;">
+          Negrita
+        </button>
+        <button type="button" onmousedown="event.preventDefault(); aplicarFormato('italic')"
+          style="padding:5px 11px;border:1px solid #cbd5e1;background:#ffffff;color:#0f172a;border-radius:4px;cursor:pointer;font-style:italic;font-size:12px;">
+          Cursiva
+        </button>
+        <button type="button" onmousedown="event.preventDefault(); aplicarFormato('underline')"
+          style="padding:5px 11px;border:1px solid #cbd5e1;background:#ffffff;color:#0f172a;border-radius:4px;cursor:pointer;text-decoration:underline;font-size:12px;">
+          Subrayar
+        </button>
+        <button type="button" onmousedown="event.preventDefault(); aplicarFormato('h2')"
+          style="padding:5px 11px;border:1px solid #cbd5e1;background:#ffffff;color:#0f172a;border-radius:4px;cursor:pointer;font-weight:600;font-size:12px;">
+          Subtítulo
+        </button>
+        <button type="button" onmousedown="event.preventDefault(); aplicarFormato('quote')"
+          style="padding:5px 11px;border:1px solid #cbd5e1;background:#ffffff;color:#0f172a;border-radius:4px;cursor:pointer;font-size:12px;">
+          Cita
+        </button>
+      </div>
+      <div id="editor-{scope}-{ver}" contenteditable="true"
+           oninput="sincronizar()" onblur="sincronizar()"
+           style="min-height:{altura - 72}px;max-height:{altura - 42}px;overflow-y:auto;padding:14px 16px;border:1px solid #cbd5e1;border-radius:0 0 6px 6px;background:#ffffff;color:#111827;line-height:1.7;font-size:15px;outline:none;">
+        {html_inicial}
+      </div>
+    </div>
+    <script>
+      (function() {{
+        const editor = document.getElementById("editor-{scope}-{ver}");
+        let rangoGuardado = null;
+
+        function guardarRango() {{
+          const sel = window.getSelection();
+          if (sel && sel.rangeCount > 0) {{
+            const range = sel.getRangeAt(0);
+            if (editor.contains(range.commonAncestorContainer)) {{
+              rangoGuardado = range.cloneRange();
+            }}
+          }}
+        }}
+
+        editor.addEventListener("mouseup", guardarRango);
+        editor.addEventListener("keyup", guardarRango);
+
+        window.aplicarFormato = function(accion) {{
+          editor.focus();
+          const sel = window.getSelection();
+          if (rangoGuardado && sel) {{
+            sel.removeAllRanges();
+            sel.addRange(rangoGuardado);
+          }}
+          if (!sel || sel.rangeCount === 0) return;
+
+          if (accion === "bold") {{
+            document.execCommand("bold", false, null);
+          }} else if (accion === "italic") {{
+            document.execCommand("italic", false, null);
+          }} else if (accion === "underline") {{
+            document.execCommand("underline", false, null);
+          }} else if (accion === "h2") {{
+            document.execCommand("formatBlock", false, "H2");
+          }} else if (accion === "quote") {{
+            document.execCommand("formatBlock", false, "BLOCKQUOTE");
+          }}
+
+          guardarRango();
+          sincronizar();
+        }};
+
+        window.sincronizar = function() {{
+          const htmlVal = editor.innerHTML;
+          const inputs = window.parent.document.querySelectorAll('input[aria-label="{key_puente}"]');
+          if (inputs.length > 0) {{
+            const setter = Object.getOwnPropertyDescriptor(window.parent.HTMLInputElement.prototype, "value").set;
+            setter.call(inputs[0], htmlVal);
+            inputs[0].dispatchEvent(new Event("input", {{ bubbles: true }}));
+          }}
+        }};
+      }})();
+    </script>
+    """
+
+    components.html(componente_html, height=altura, scrolling=False)
+
+    html_recibido = st.text_input(
+        key_puente,
+        value=st.session_state.get(key_puente, ""),
+        key=key_puente,
+        label_visibility="collapsed",
+    )
+    if html_recibido:
+        st.session_state[key_cuerpo] = _html_a_formato_metro(html_recibido)
+
     mostrar_vista_previa_nota(st.session_state.get(key_cuerpo, ""))
 
 
@@ -384,7 +519,7 @@ def render_editor_con_formato_y_fotos(key_cuerpo: str, scope: str):
 # INTERFAZ PRINCIPAL
 # ==============================================================================
 st.title("📰 Suite Editorial — El Metropolitano")
-st.caption("Redacción, gestión de publicaciones y contenido multimedia")
+st.caption("Redacción, edición de entradas y contenido multimedia")
 
 articulos_disponibles = cargar_articulos()
 tab_redactar, tab_gestion = st.tabs(["✍️ Redactar noticia", "🗂️ Gestión y edición"])
@@ -411,22 +546,35 @@ with tab_redactar:
     with col_aut:
         autor = selector_autor_con_nuevo("Autor", autor_actual="", scope="redactar")
     with col_rol:
-        rol_autor = st.text_input("Cargo o rol del autor (opcional)", placeholder="Ej. Redacción / Columnista", key="red_rol")
+        rol_autor = st.text_input(
+            "Cargo o rol del autor (opcional)",
+            placeholder="Ej. Redacción / Columnista",
+            key="red_rol",
+        )
 
-    st.session_state.setdefault("cuerpo_redactar", "")
-    render_editor_con_formato_y_fotos("cuerpo_redactar", "redactar")
+    render_editor_completo_nota("cuerpo_redactar", "redactar")
 
     st.markdown("#### Multimedia principal (opcional)")
     col_img, col_aud = st.columns(2)
     with col_img:
-        archivo_portada = st.file_uploader("Imagen principal", type=["png", "jpg", "jpeg", "webp"], key="red_img_portada")
+        archivo_portada = st.file_uploader(
+            "Imagen principal",
+            type=["png", "jpg", "jpeg", "webp"],
+            key="red_img_portada",
+        )
         url_portada_manual = st.text_input("O URL de imagen principal", key="red_url_portada")
     with col_aud:
-        archivo_audio = st.file_uploader("Audio / Episodio de podcast", type=["mp3", "wav", "ogg", "m4a"], key="red_audio")
+        archivo_audio = st.file_uploader(
+            "Audio / Episodio de podcast",
+            type=["mp3", "wav", "ogg", "m4a"],
+            key="red_audio",
+        )
         url_audio_manual = st.text_input("O URL de audio", key="red_url_audio")
 
     if st.button("Publicar / Guardar noticia", type="primary", key="btn_publicar_noticia"):
-        cuerpo_limpio = preparar_cuerpo_para_supabase(st.session_state.get("cuerpo_redactar", "")).strip()
+        cuerpo_limpio = preparar_cuerpo_para_supabase(
+            st.session_state.get("cuerpo_redactar", "")
+        ).strip()
         if not titulo.strip():
             st.warning("El titular es obligatorio.")
         elif not autor.strip():
@@ -434,8 +582,16 @@ with tab_redactar:
         elif not cuerpo_limpio:
             st.warning("Escribe el cuerpo de la noticia antes de guardar.")
         else:
-            imagen_url = subir_a_storage(archivo_portada) if archivo_portada else url_portada_manual.strip()
-            audio_url = subir_a_storage(archivo_audio) if archivo_audio else url_audio_manual.strip()
+            imagen_url = (
+                subir_a_storage(archivo_portada)
+                if archivo_portada
+                else url_portada_manual.strip()
+            )
+            audio_url = (
+                subir_a_storage(archivo_audio)
+                if archivo_audio
+                else url_audio_manual.strip()
+            )
 
             payload = {
                 "titulo": titulo.strip(),
@@ -453,6 +609,10 @@ with tab_redactar:
             if guardar_articulo(payload):
                 st.success("Noticia guardada en Supabase.")
                 st.session_state["cuerpo_redactar"] = ""
+                st.session_state["puente_html_redactar"] = ""
+                st.session_state["version_editor_redactar"] = (
+                    st.session_state.get("version_editor_redactar", 0) + 1
+                )
                 cargar_articulos()
                 st.rerun()
 
@@ -467,12 +627,20 @@ with tab_gestion:
     else:
         f_col1, f_col2, f_col3 = st.columns(3)
         with f_col1:
-            filtro_sec = st.selectbox("Filtrar por sección", ["Todas"] + SECCIONES_DISPONIBLES, key="flt_sec")
+            filtro_sec = st.selectbox(
+                "Filtrar por sección",
+                ["Todas"] + SECCIONES_DISPONIBLES,
+                key="flt_sec",
+            )
         with f_col2:
             autores_filtro = ["Todos"] + obtener_lista_autores(articulos_disponibles)
             filtro_aut = st.selectbox("Filtrar por autor", autores_filtro, key="flt_aut")
         with f_col3:
-            filtro_txt = st.text_input("Buscar por palabra clave", placeholder="Titular o texto...", key="flt_txt").strip().lower()
+            filtro_txt = st.text_input(
+                "Buscar por palabra clave",
+                placeholder="Titular o texto...",
+                key="flt_txt",
+            ).strip().lower()
 
         filtrados = []
         for art in articulos_disponibles:
@@ -493,57 +661,137 @@ with tab_gestion:
                 f"[{a.get('seccion', 'Sin sección')}] {a.get('titulo', 'Sin título')} — {a.get('autor', 'Sin autor')}": a
                 for a in filtrados
             }
-            seleccion_etiqueta = st.selectbox("Selecciona una entrada para editar", list(etiquetas_map.keys()), key="sel_art_editar")
+            seleccion_etiqueta = st.selectbox(
+                "Selecciona una entrada para editar",
+                list(etiquetas_map.keys()),
+                key="sel_art_editar",
+            )
             art_ed = etiquetas_map[seleccion_etiqueta]
             art_id = art_ed["id"]
 
-            key_cuerpo_ed = f"cuerpo_editar_{art_id}"
+            scope_ed = f"editar_{art_id}"
+            key_cuerpo_ed = f"cuerpo_{scope_ed}"
+            key_puente_ed = f"puente_html_{scope_ed}"
+            key_ver_ed = f"version_editor_{scope_ed}"
+
             if st.session_state.get("id_articulo_en_edicion") != art_id:
                 st.session_state["id_articulo_en_edicion"] = art_id
-                st.session_state[key_cuerpo_ed] = normalizar_cuerpo_para_editor(art_ed.get("cuerpo") or "")
+                cuerpo_inicial_ed = art_ed.get("cuerpo") or ""
+                st.session_state[key_cuerpo_ed] = cuerpo_inicial_ed
+                st.session_state[key_puente_ed] = _formato_metro_a_html(cuerpo_inicial_ed)
+                st.session_state[key_ver_ed] = st.session_state.get(key_ver_ed, 0) + 1
 
             st.divider()
             e_col1, e_col2, e_col3 = st.columns(3)
             with e_col1:
-                sec_actual = art_ed.get("seccion") if art_ed.get("seccion") in SECCIONES_DISPONIBLES else SECCIONES_DISPONIBLES[0]
-                ed_seccion = st.selectbox("Sección", SECCIONES_DISPONIBLES, index=SECCIONES_DISPONIBLES.index(sec_actual), key=f"ed_sec_{art_id}")
+                sec_actual = (
+                    art_ed.get("seccion")
+                    if art_ed.get("seccion") in SECCIONES_DISPONIBLES
+                    else SECCIONES_DISPONIBLES[0]
+                )
+                ed_seccion = st.selectbox(
+                    "Sección",
+                    SECCIONES_DISPONIBLES,
+                    index=SECCIONES_DISPONIBLES.index(sec_actual),
+                    key=f"ed_sec_{art_id}",
+                )
             with e_col2:
-                tipo_actual = art_ed.get("tipo") if art_ed.get("tipo") in TIPOS_ARTICULO else "diarismo"
-                ed_tipo = st.selectbox("Tipo", TIPOS_ARTICULO, index=TIPOS_ARTICULO.index(tipo_actual), key=f"ed_tipo_{art_id}")
+                tipo_actual = (
+                    art_ed.get("tipo")
+                    if art_ed.get("tipo") in TIPOS_ARTICULO
+                    else "diarismo"
+                )
+                ed_tipo = st.selectbox(
+                    "Tipo",
+                    TIPOS_ARTICULO,
+                    index=TIPOS_ARTICULO.index(tipo_actual),
+                    key=f"ed_tipo_{art_id}",
+                )
             with e_col3:
-                ed_publicado = st.checkbox("Publicado", value=bool(art_ed.get("publicado", True)), key=f"ed_pub_{art_id}")
+                ed_publicado = st.checkbox(
+                    "Publicado",
+                    value=bool(art_ed.get("publicado", True)),
+                    key=f"ed_pub_{art_id}",
+                )
 
-            ed_antetitulo = st.text_input("Antetitulo", value=art_ed.get("antetitulo") or "", key=f"ed_ant_{art_id}")
-            ed_titulo = st.text_input("Titular", value=art_ed.get("titulo") or "", key=f"ed_tit_{art_id}")
-            ed_bajada = st.text_area("Bajada", value=art_ed.get("bajada") or "", height=85, key=f"ed_baj_{art_id}")
+            ed_antetitulo = st.text_input(
+                "Antetitulo",
+                value=art_ed.get("antetitulo") or "",
+                key=f"ed_ant_{art_id}",
+            )
+            ed_titulo = st.text_input(
+                "Titular",
+                value=art_ed.get("titulo") or "",
+                key=f"ed_tit_{art_id}",
+            )
+            ed_bajada = st.text_area(
+                "Bajada",
+                value=art_ed.get("bajada") or "",
+                height=85,
+                key=f"ed_baj_{art_id}",
+            )
 
             ea_col1, ea_col2 = st.columns(2)
             with ea_col1:
-                ed_autor = selector_autor_con_nuevo("Autor", autor_actual=art_ed.get("autor") or "", scope=f"editar_{art_id}")
+                ed_autor = selector_autor_con_nuevo(
+                    "Autor",
+                    autor_actual=art_ed.get("autor") or "",
+                    scope=scope_ed,
+                )
             with ea_col2:
-                ed_rol = st.text_input("Cargo o rol del autor", value=art_ed.get("rol_autor") or "", key=f"ed_rol_{art_id}")
+                ed_rol = st.text_input(
+                    "Cargo o rol del autor",
+                    value=art_ed.get("rol_autor") or "",
+                    key=f"ed_rol_{art_id}",
+                )
 
-            render_editor_con_formato_y_fotos(key_cuerpo_ed, f"editar_{art_id}")
+            render_editor_completo_nota(key_cuerpo_ed, scope_ed)
 
             em_col1, em_col2 = st.columns(2)
             with em_col1:
-                ed_img_url = st.text_input("URL imagen principal", value=art_ed.get("imagen_url") or "", key=f"ed_img_url_{art_id}")
-                ed_img_file = st.file_uploader("Reemplazar imagen principal", type=["png", "jpg", "jpeg", "webp"], key=f"ed_img_up_{art_id}")
+                ed_img_url = st.text_input(
+                    "URL imagen principal",
+                    value=art_ed.get("imagen_url") or "",
+                    key=f"ed_img_url_{art_id}",
+                )
+                ed_img_file = st.file_uploader(
+                    "Reemplazar imagen principal",
+                    type=["png", "jpg", "jpeg", "webp"],
+                    key=f"ed_img_up_{art_id}",
+                )
             with em_col2:
-                ed_aud_url = st.text_input("URL audio / podcast", value=art_ed.get("audio_url") or "", key=f"ed_aud_url_{art_id}")
-                ed_aud_file = st.file_uploader("Reemplazar audio", type=["mp3", "wav", "ogg", "m4a"], key=f"ed_aud_up_{art_id}")
+                ed_aud_url = st.text_input(
+                    "URL audio / podcast",
+                    value=art_ed.get("audio_url") or "",
+                    key=f"ed_aud_url_{art_id}",
+                )
+                ed_aud_file = st.file_uploader(
+                    "Reemplazar audio",
+                    type=["mp3", "wav", "ogg", "m4a"],
+                    key=f"ed_aud_up_{art_id}",
+                )
 
             btn_g, btn_del = st.columns([3, 1])
             with btn_g:
                 if st.button("Guardar cambios", type="primary", key=f"btn_guardar_ed_{art_id}"):
-                    cuerpo_final = preparar_cuerpo_para_supabase(st.session_state.get(key_cuerpo_ed, "")).strip()
+                    cuerpo_final = preparar_cuerpo_para_supabase(
+                        st.session_state.get(key_cuerpo_ed, "")
+                    ).strip()
                     if not ed_titulo.strip():
                         st.warning("El titular no puede quedar vacío.")
                     elif not ed_autor.strip():
                         st.warning("Debes indicar un autor.")
                     else:
-                        img_final = subir_a_storage(ed_img_file) if ed_img_file else ed_img_url.strip()
-                        aud_final = subir_a_storage(ed_aud_file) if ed_aud_file else ed_aud_url.strip()
+                        img_final = (
+                            subir_a_storage(ed_img_file)
+                            if ed_img_file
+                            else ed_img_url.strip()
+                        )
+                        aud_final = (
+                            subir_a_storage(ed_aud_file)
+                            if ed_aud_file
+                            else ed_aud_url.strip()
+                        )
                         payload_ed = {
                             "titulo": ed_titulo.strip(),
                             "antetitulo": ed_antetitulo.strip() or None,
