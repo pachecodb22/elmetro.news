@@ -347,7 +347,14 @@ def preparar_cuerpo_para_supabase(texto_cuerpo: str) -> str:
     return MARCADOR_FOTO_RE.sub(r"![\2](\1)", texto_cuerpo or "")
 
 
-def _cb_insertar_foto_bloque(key_cuerpo: str, key_url: str, key_pie: str, key_pos: str, key_puente: str):
+def _cb_insertar_foto_bloque(
+    key_cuerpo: str,
+    key_url: str,
+    key_pie: str,
+    key_pos: str,
+    key_puente: str,
+    key_version: str,
+):
     url = (st.session_state.get(key_url) or "").strip()
     pie = (st.session_state.get(key_pie) or "").strip()
     if not url:
@@ -366,19 +373,29 @@ def _cb_insertar_foto_bloque(key_cuerpo: str, key_url: str, key_pie: str, key_po
     else:
         nuevo_texto = f"{actual.rstrip()}\n\n{bloque_foto}\n\n"
 
+    nueva_ver = st.session_state.get(key_version, 0) + 1
+    html_nuevo = _formato_metro_a_html(nuevo_texto)
+
     st.session_state[key_cuerpo] = nuevo_texto
-    st.session_state[key_puente] = _formato_metro_a_html(nuevo_texto)
+    st.session_state[key_puente] = html_nuevo
+    st.session_state[key_version] = nueva_ver
+    st.session_state[f"wp_html_seed_{key_cuerpo}_{nueva_ver}"] = html_nuevo
     st.session_state[key_url] = ""
     st.session_state[key_pie] = ""
 
 
-def render_lienzo_editor_wordpress(key_cuerpo: str, scope: str, altura: int = 430):
-    """Lienzo central estilo WordPress: barra de formato, bloque de foto y vista previa desplegable."""
+def render_lienzo_editor_wordpress(key_cuerpo: str, scope: str, altura: int = 460):
+    """Lienzo central estilo WordPress con barra de formato fija siempre visible."""
     st.session_state.setdefault(key_cuerpo, "")
     key_puente = f"wp_puente_html_{scope}"
     key_version = f"wp_version_editor_{scope}"
     st.session_state.setdefault(key_version, 0)
-    st.session_state.setdefault(key_puente, _formato_metro_a_html(st.session_state.get(key_cuerpo, "")))
+    ver = st.session_state[key_version]
+
+    key_seed = f"wp_html_seed_{key_cuerpo}_{ver}"
+    if key_seed not in st.session_state:
+        st.session_state[key_seed] = _formato_metro_a_html(st.session_state.get(key_cuerpo, ""))
+    st.session_state.setdefault(key_puente, st.session_state[key_seed])
 
     key_url = f"wp_foto_url_{scope}"
     key_pie = f"wp_foto_pie_{scope}"
@@ -439,138 +456,205 @@ def render_lienzo_editor_wordpress(key_cuerpo: str, scope: str, altura: int = 43
         if url_actual:
             st.image(url_actual, caption=pie_actual or "Sin pie de foto", use_container_width=True)
 
-        def _on_insertar_foto():
-            _cb_insertar_foto_bloque(key_cuerpo, key_url, key_pie, key_pos, key_puente)
-            st.session_state[key_version] = st.session_state.get(key_version, 0) + 1
-
         st.button(
             "Insertar bloque de imagen",
             key=f"wp_btn_ins_foto_{scope}",
             disabled=not bool(url_actual),
-            on_click=_on_insertar_foto,
+            on_click=_cb_insertar_foto_bloque,
+            args=(key_cuerpo, key_url, key_pie, key_pos, key_puente, key_version),
         )
 
-    html_inicial = (
-        _formato_metro_a_html(st.session_state.get(key_cuerpo, ""))
-        .replace("</script>", "<\\/script>")
-    )
-    ver = st.session_state[key_version]
+    html_inicial = st.session_state[key_seed].replace("</script>", "<\\/script>")
+    alto_cuerpo = altura - 64
 
     componente_html = f"""
-    <div id="wp-wrap-{scope}-{ver}" style="font-family: Inter, system-ui, sans-serif;">
-      <div style="display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:9px 12px;background:#f8fafc;border:1px solid #cbd5e1;border-bottom:none;border-radius:8px 8px 0 0;">
-        <button type="button" onmousedown="event.preventDefault(); aplicarFormato('bold')"
-          style="padding:5px 11px;border:1px solid #cbd5e1;background:#ffffff;color:#0f172a;border-radius:4px;cursor:pointer;font-weight:700;font-size:12px;">
-          Negrita
-        </button>
-        <button type="button" onmousedown="event.preventDefault(); aplicarFormato('italic')"
-          style="padding:5px 11px;border:1px solid #cbd5e1;background:#ffffff;color:#0f172a;border-radius:4px;cursor:pointer;font-style:italic;font-size:12px;">
-          Cursiva
-        </button>
-        <button type="button" onmousedown="event.preventDefault(); aplicarFormato('underline')"
-          style="padding:5px 11px;border:1px solid #cbd5e1;background:#ffffff;color:#0f172a;border-radius:4px;cursor:pointer;text-decoration:underline;font-size:12px;">
-          Subrayar
-        </button>
-        <span style="width:1px;height:18px;background:#cbd5e1;margin:0 2px;"></span>
-        <button type="button" onmousedown="event.preventDefault(); aplicarFormato('h2')"
-          style="padding:5px 11px;border:1px solid #cbd5e1;background:#ffffff;color:#0f172a;border-radius:4px;cursor:pointer;font-weight:600;font-size:12px;">
-          Subtítulo
-        </button>
-        <button type="button" onmousedown="event.preventDefault(); aplicarFormato('quote')"
-          style="padding:5px 11px;border:1px solid #cbd5e1;background:#ffffff;color:#0f172a;border-radius:4px;cursor:pointer;font-size:12px;">
-          Cita destacada
-        </button>
-        <button type="button" onmousedown="event.preventDefault(); aplicarFormato('link')"
-          style="padding:5px 11px;border:1px solid #cbd5e1;background:#ffffff;color:#0f172a;border-radius:4px;cursor:pointer;font-size:12px;">
-          Enlace
-        </button>
-      </div>
-      <div id="wp-editor-{scope}-{ver}" contenteditable="true"
-           oninput="sincronizar()" onblur="sincronizar()"
-           style="min-height:{altura - 70}px;max-height:{altura - 38}px;overflow-y:auto;padding:18px 20px;border:1px solid #cbd5e1;border-radius:0 0 8px 8px;background:#ffffff;color:#111827;line-height:1.75;font-size:15.5px;outline:none;font-family:Georgia, 'Merriweather', serif;">
-        {html_inicial}
-      </div>
-    </div>
-    <style>
-      #wp-editor-{scope}-{ver} h2 {{
-        font-size: 1.35rem;
-        font-weight: 800;
-        color: #0F172A;
-        margin: 1.1em 0 0.45em 0;
-        font-family: Inter, system-ui, sans-serif;
-      }}
-      #wp-editor-{scope}-{ver} blockquote {{
-        border-left: 4px solid #1D4ED8;
-        background: #F8FAFC;
-        padding: 10px 14px;
-        margin: 1em 0;
-        font-style: italic;
-        color: #1E293B;
-      }}
-      #wp-editor-{scope}-{ver} a {{
-        color: #1D4ED8;
-        text-decoration: underline;
-      }}
-    </style>
-    <script>
-      (function() {{
-        const editor = document.getElementById("wp-editor-{scope}-{ver}");
-        let rangoGuardado = null;
-
-        function guardarRango() {{
-          const sel = window.getSelection();
-          if (sel && sel.rangeCount > 0) {{
-            const range = sel.getRangeAt(0);
-            if (editor.contains(range.commonAncestorContainer)) {{
-              rangoGuardado = range.cloneRange();
-            }}
-          }}
+    <!DOCTYPE html>
+    <html>
+    <head>
+      <meta charset="utf-8" />
+      <style>
+        * {{
+          box-sizing: border-box;
         }}
+        html, body {{
+          margin: 0;
+          padding: 0;
+          background: transparent;
+          font-family: Inter, system-ui, -apple-system, sans-serif;
+          overflow: hidden;
+        }}
+        .wp-box {{
+          border: 1px solid #CBD5E1;
+          border-radius: 8px;
+          background: #FFFFFF;
+          overflow: hidden;
+          display: flex;
+          flex-direction: column;
+          height: {altura - 4}px;
+        }}
+        .wp-toolbar {{
+          position: sticky;
+          top: 0;
+          z-index: 20;
+          display: flex;
+          flex-wrap: wrap;
+          align-items: center;
+          gap: 6px;
+          padding: 9px 12px;
+          background: #F1F5F9;
+          border-bottom: 1px solid #CBD5E1;
+          flex-shrink: 0;
+        }}
+        .wp-btn {{
+          padding: 5px 11px;
+          border: 1px solid #CBD5E1;
+          background: #FFFFFF;
+          color: #0F172A;
+          border-radius: 4px;
+          cursor: pointer;
+          font-size: 12.5px;
+          line-height: 1.2;
+          transition: background 0.15s, border-color 0.15s;
+        }}
+        .wp-btn:hover {{
+          background: #E2E8F0;
+          border-color: #94A3B8;
+        }}
+        .wp-sep {{
+          width: 1px;
+          height: 18px;
+          background: #CBD5E1;
+          margin: 0 2px;
+        }}
+        .wp-content {{
+          flex: 1;
+          min-height: {alto_cuerpo}px;
+          overflow-y: auto;
+          padding: 18px 20px;
+          background: #FFFFFF;
+          color: #111827;
+          line-height: 1.75;
+          font-size: 15.5px;
+          outline: none;
+          font-family: Georgia, 'Merriweather', serif;
+        }}
+        .wp-content h2 {{
+          font-size: 1.35rem;
+          font-weight: 800;
+          color: #0F172A;
+          margin: 1.1em 0 0.45em 0;
+          font-family: Inter, system-ui, sans-serif;
+        }}
+        .wp-content blockquote {{
+          border-left: 4px solid #1D4ED8;
+          background: #F8FAFC;
+          padding: 10px 14px;
+          margin: 1em 0;
+          font-style: italic;
+          color: #1E293B;
+        }}
+        .wp-content a {{
+          color: #1D4ED8;
+          text-decoration: underline;
+        }}
+      </style>
+    </head>
+    <body>
+      <div class="wp-box">
+        <div class="wp-toolbar">
+          <button type="button" class="wp-btn" style="font-weight:700;"
+            onmousedown="event.preventDefault(); aplicarFormato('bold')">
+            B · Negrita
+          </button>
+          <button type="button" class="wp-btn" style="font-style:italic;"
+            onmousedown="event.preventDefault(); aplicarFormato('italic')">
+            I · Cursiva
+          </button>
+          <button type="button" class="wp-btn" style="text-decoration:underline;"
+            onmousedown="event.preventDefault(); aplicarFormato('underline')">
+            U · Subrayar
+          </button>
+          <span class="wp-sep"></span>
+          <button type="button" class="wp-btn" style="font-weight:600;"
+            onmousedown="event.preventDefault(); aplicarFormato('h2')">
+            H2 · Subtítulo
+          </button>
+          <button type="button" class="wp-btn"
+            onmousedown="event.preventDefault(); aplicarFormato('quote')">
+            “ ” Cita destacada
+          </button>
+          <button type="button" class="wp-btn"
+            onmousedown="event.preventDefault(); aplicarFormato('link')">
+            🔗 Enlace
+          </button>
+        </div>
+        <div id="wp-editor-{scope}-{ver}" class="wp-content" contenteditable="true"
+             oninput="sincronizar()" onblur="sincronizar()">
+          {html_inicial}
+        </div>
+      </div>
 
-        editor.addEventListener("mouseup", guardarRango);
-        editor.addEventListener("keyup", guardarRango);
+      <script>
+        (function() {{
+          const editor = document.getElementById("wp-editor-{scope}-{ver}");
+          let rangoGuardado = null;
 
-        window.aplicarFormato = function(accion) {{
-          editor.focus();
-          const sel = window.getSelection();
-          if (rangoGuardado && sel) {{
-            sel.removeAllRanges();
-            sel.addRange(rangoGuardado);
-          }}
-          if (!sel || sel.rangeCount === 0) return;
-
-          if (accion === "bold") {{
-            document.execCommand("bold", false, null);
-          }} else if (accion === "italic") {{
-            document.execCommand("italic", false, null);
-          }} else if (accion === "underline") {{
-            document.execCommand("underline", false, null);
-          }} else if (accion === "h2") {{
-            document.execCommand("formatBlock", false, "H2");
-          }} else if (accion === "quote") {{
-            document.execCommand("formatBlock", false, "BLOCKQUOTE");
-          }} else if (accion === "link") {{
-            const url = window.prompt("Pega la URL del enlace (https://...):", "https://");
-            if (url && url.trim() !== "" && url.trim() !== "https://") {{
-              document.execCommand("createLink", false, url.trim());
+          function guardarRango() {{
+            const sel = window.getSelection();
+            if (sel && sel.rangeCount > 0) {{
+              const range = sel.getRangeAt(0);
+              if (editor.contains(range.commonAncestorContainer)) {{
+                rangoGuardado = range.cloneRange();
+              }}
             }}
           }}
 
-          guardarRango();
-          sincronizar();
-        }};
+          editor.addEventListener("mouseup", guardarRango);
+          editor.addEventListener("keyup", guardarRango);
 
-        window.sincronizar = function() {{
-          const htmlVal = editor.innerHTML;
-          const inputs = window.parent.document.querySelectorAll('input[aria-label="{key_puente}"]');
-          if (inputs.length > 0) {{
-            const setter = Object.getOwnPropertyDescriptor(window.parent.HTMLInputElement.prototype, "value").set;
-            setter.call(inputs[0], htmlVal);
-            inputs[0].dispatchEvent(new Event("input", {{ bubbles: true }}));
-          }}
-        }};
-      }})();
-    </script>
+          window.aplicarFormato = function(accion) {{
+            editor.focus();
+            const sel = window.getSelection();
+            if (rangoGuardado && sel) {{
+              sel.removeAllRanges();
+              sel.addRange(rangoGuardado);
+            }}
+            if (!sel || sel.rangeCount === 0) return;
+
+            if (accion === "bold") {{
+              document.execCommand("bold", false, null);
+            }} else if (accion === "italic") {{
+              document.execCommand("italic", false, null);
+            }} else if (accion === "underline") {{
+              document.execCommand("underline", false, null);
+            }} else if (accion === "h2") {{
+              document.execCommand("formatBlock", false, "H2");
+            }} else if (accion === "quote") {{
+              document.execCommand("formatBlock", false, "BLOCKQUOTE");
+            }} else if (accion === "link") {{
+              const url = window.prompt("Pega la URL del enlace (https://...):", "https://");
+              if (url && url.trim() !== "" && url.trim() !== "https://") {{
+                document.execCommand("createLink", false, url.trim());
+              }}
+            }}
+
+            guardarRango();
+            sincronizar();
+          }};
+
+          window.sincronizar = function() {{
+            const htmlVal = editor.innerHTML;
+            const inputs = window.parent.document.querySelectorAll('input[aria-label="{key_puente}"]');
+            if (inputs.length > 0) {{
+              const setter = Object.getOwnPropertyDescriptor(window.parent.HTMLInputElement.prototype, "value").set;
+              setter.call(inputs[0], htmlVal);
+              inputs[0].dispatchEvent(new Event("input", {{ bubbles: true }}));
+            }}
+          }};
+        }})();
+      </script>
+    </body>
+    </html>
     """
 
     components.html(componente_html, height=altura, scrolling=False)
@@ -640,11 +724,12 @@ def render_formulario_wordpress(articulo_existente: dict | None = None):
         if st.session_state.get("wp_id_cargado") != art_id:
             st.session_state["wp_id_cargado"] = art_id
             cuerpo_ini = articulo_existente.get("cuerpo") or ""
+            nueva_v = st.session_state.get(f"wp_version_editor_{scope}", 0) + 1
+            html_ini = _formato_metro_a_html(cuerpo_ini)
             st.session_state[key_cuerpo] = cuerpo_ini
-            st.session_state[f"wp_puente_html_{scope}"] = _formato_metro_a_html(cuerpo_ini)
-            st.session_state[f"wp_version_editor_{scope}"] = (
-                st.session_state.get(f"wp_version_editor_{scope}", 0) + 1
-            )
+            st.session_state[f"wp_puente_html_{scope}"] = html_ini
+            st.session_state[f"wp_version_editor_{scope}"] = nueva_v
+            st.session_state[f"wp_html_seed_{key_cuerpo}_{nueva_v}"] = html_ini
     else:
         st.session_state.setdefault(key_cuerpo, "")
 
@@ -803,7 +888,7 @@ def render_formulario_wordpress(articulo_existente: dict | None = None):
             st.session_state.get(key_cuerpo, "")
         ).strip()
         if not titulo.strip():
-            st.warning("Añade un título antes de guardar.")
+            st.warning("Añade un titular antes de guardar.")
         elif not autor.strip():
             st.warning("Selecciona o escribe un autor para la entrada.")
         elif not cuerpo_limpio:
@@ -842,11 +927,11 @@ def render_formulario_wordpress(articulo_existente: dict | None = None):
             else:
                 if guardar_articulo(payload):
                     st.success("Entrada guardada correctamente.")
+                    nueva_v = st.session_state.get(f"wp_version_editor_{scope}", 0) + 1
                     st.session_state[key_cuerpo] = ""
                     st.session_state[f"wp_puente_html_{scope}"] = ""
-                    st.session_state[f"wp_version_editor_{scope}"] = (
-                        st.session_state.get(f"wp_version_editor_{scope}", 0) + 1
-                    )
+                    st.session_state[f"wp_version_editor_{scope}"] = nueva_v
+                    st.session_state[f"wp_html_seed_{key_cuerpo}_{nueva_v}"] = "<p><br></p>"
                     cargar_articulos()
                     st.rerun()
 
