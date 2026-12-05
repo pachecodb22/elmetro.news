@@ -265,32 +265,6 @@ def cargar_articulos() -> list[dict]:
         return st.session_state.get("articulos_cache", [])
 
 
-def guardar_articulo(payload: dict) -> dict | None:
-    try:
-        supabase = obtener_cliente_supabase()
-        res = supabase.table("articulos").insert(payload).execute()
-        if res.data and len(res.data) > 0:
-            return res.data[0]
-        return payload
-    except Exception as exc:
-        st.error(f"Error al guardar la entrada en Supabase: {exc}")
-        return None
-
-
-def actualizar_articulo(articulo_id, payload: dict) -> dict | None:
-    try:
-        supabase = obtener_cliente_supabase()
-        res = supabase.table("articulos").update(payload).eq("id", articulo_id).execute()
-        if res.data and len(res.data) > 0:
-            return res.data[0]
-        combinado = dict(payload)
-        combinado["id"] = articulo_id
-        return combinado
-    except Exception as exc:
-        st.error(f"Error al actualizar la entrada en Supabase: {exc}")
-        return None
-
-
 def eliminar_articulo(articulo_id) -> bool:
     try:
         supabase = obtener_cliente_supabase()
@@ -359,58 +333,8 @@ def selector_autor_wordpress(autor_actual: str = "", scope: str = "nuevo") -> st
 
 
 # ==============================================================================
-# CONVERSIÓN DE FORMATO Y EDITOR VISUAL ESTILO WORDPRESS
+# CONVERSIÓN DE FORMATO SUPABASE <-> HTML VISUAL
 # ==============================================================================
-def _reemplazar_figure_a_markdown(match: re.Match) -> str:
-    bloque = match.group(0)
-    m_url = re.search(r'data-foto-url="([^"]+)"', bloque, flags=re.I)
-    if not m_url:
-        m_src = re.search(r'<img[^>]+src="([^"]+)"', bloque, flags=re.I)
-        url = m_src.group(1).strip() if m_src else ""
-    else:
-        url = m_url.group(1).strip()
-
-    m_pie = re.search(r'data-foto-pie="([^"]*)"', bloque, flags=re.I)
-    if m_pie:
-        pie = m_pie.group(1).strip()
-    else:
-        m_cap = re.search(r"<figcaption[^>]*>(.*?)</figcaption>", bloque, flags=re.S | re.I)
-        pie = re.sub(r"<[^>]+>", "", m_cap.group(1)).strip() if m_cap else ""
-
-    if not url:
-        return ""
-    return f"\n\n![{pie}]({url})\n\n"
-
-
-def _html_a_formato_metro(html_raw: str) -> str:
-    """Convierte el HTML visual del editor al formato limpio ![pie](url) de El Metropolitano."""
-    if not html_raw:
-        return ""
-    txt = html_raw
-
-    txt = re.sub(r"<figure\b[^>]*>.*?</figure>", _reemplazar_figure_a_markdown, txt, flags=re.S | re.I)
-    txt = re.sub(r'<a[^>]*href="(.*?)"[^>]*>(.*?)</a>', r"[\2](\1)", txt, flags=re.S | re.I)
-    txt = re.sub(r"<strong[^>]*>(.*?)</strong>", r"**\1**", txt, flags=re.S | re.I)
-    txt = re.sub(r"<b[^>]*>(.*?)</b>", r"**\1**", txt, flags=re.S | re.I)
-    txt = re.sub(r"<em[^>]*>(.*?)</em>", r"*\1*", txt, flags=re.S | re.I)
-    txt = re.sub(r"<i[^>]*>(.*?)</i>", r"*\1*", txt, flags=re.S | re.I)
-    txt = re.sub(r"<u[^>]*>(.*?)</u>", r"<u>\1</u>", txt, flags=re.S | re.I)
-    txt = re.sub(r"<h2[^>]*>(.*?)</h2>", r"\n\n## \1\n\n", txt, flags=re.S | re.I)
-    txt = re.sub(r"<blockquote[^>]*>(.*?)</blockquote>", r"\n\n> \1\n\n", txt, flags=re.S | re.I)
-
-    txt = re.sub(r"<br\s*/?>\s*<br\s*/?>", "\n\n", txt, flags=re.I)
-    txt = re.sub(r"<br\s*/?>", "\n\n", txt, flags=re.I)
-    txt = re.sub(r"</p>\s*<p[^>]*>", "\n\n", txt, flags=re.S | re.I)
-    txt = re.sub(r"</div>\s*<div[^>]*>", "\n\n", txt, flags=re.S | re.I)
-    txt = re.sub(r"<p[^>]*>", "", txt, flags=re.I)
-    txt = re.sub(r"</p>", "\n\n", txt, flags=re.I)
-    txt = re.sub(r"<div[^>]*>", "\n\n", txt, flags=re.I)
-    txt = re.sub(r"</div>", "\n\n", txt, flags=re.I)
-    txt = re.sub(r"&nbsp;", " ", txt, flags=re.I)
-    txt = re.sub(r"\n{3,}", "\n\n", txt)
-    return txt.strip()
-
-
 def _formato_metro_a_html(texto_metro: str) -> str:
     """Convierte el texto de Supabase a HTML visual editable."""
     if not texto_metro or not texto_metro.strip():
@@ -452,60 +376,52 @@ def _formato_metro_a_html(texto_metro: str) -> str:
     return "".join(partes_html)
 
 
-def preparar_cuerpo_para_supabase(texto_cuerpo: str) -> str:
-    return MARCADOR_FOTO_RE.sub(r"![\2](\1)", texto_cuerpo or "")
-
-
-def render_lienzo_editor_wordpress(key_cuerpo: str, scope: str, altura: int = 510):
-    """Lienzo visual estilo WordPress con sincronización continua y respaldo de texto plano."""
-    key_puente = f"wp_puente_html_{scope}"
+# ==============================================================================
+# EDITOR VISUAL + PUBLICACIÓN DIRECTA A SUPABASE (SIN BLOQUEO DE IFRAME)
+# ==============================================================================
+def render_editor_y_publicador_directo(
+    scope: str,
+    cuerpo_inicial: str,
+    metadatos_payload: dict,
+    es_edicion: bool,
+    articulo_id=None,
+    altura: int = 580,
+):
+    """
+    Renderiza el editor visual estilo WordPress junto con el botón de Publicar/Actualizar
+    directamente conectado a Supabase, evitando el aislamiento de iframe de Streamlit Cloud.
+    """
     key_version = f"wp_version_editor_{scope}"
-
-    st.session_state.setdefault(key_cuerpo, "")
     st.session_state.setdefault(key_version, 0)
 
     def _limpiar_editor_callback():
-        st.session_state[key_cuerpo] = ""
-        st.session_state[key_puente] = ""
         st.session_state[key_version] = st.session_state.get(key_version, 0) + 1
 
-    # Campo sincronizador (dentro del viewport en tamaño 1px para que el navegador nunca suspenda sus eventos)
-    st.markdown(
-        f"""
-        <style>
-        div[data-testid="stTextInput"]:has(input[aria-label="{key_puente}"]) {{
-            position: fixed !important;
-            bottom: 0px !important;
-            right: 0px !important;
-            width: 2px !important;
-            height: 2px !important;
-            opacity: 0.01 !important;
-            pointer-events: none !important;
-            overflow: hidden !important;
-        }}
-        </style>
-        """,
-        unsafe_allow_html=True,
-    )
-    html_recibido = st.text_input(
-        key_puente,
-        key=key_puente,
-        label_visibility="collapsed",
-    )
-
-    if html_recibido and html_recibido.strip():
-        convertido = _html_a_formato_metro(html_recibido)
-        if convertido:
-            st.session_state[key_cuerpo] = convertido
-
     ver = st.session_state[key_version]
-    texto_seguro = st.session_state.get(key_cuerpo) or ""
-    html_vivo = (_formato_metro_a_html(texto_seguro) if texto_seguro else "<p><br></p>").replace("</script>", "<\\/script>")
-    alto_cuerpo = altura - 66
+    html_vivo = (
+        _formato_metro_a_html(cuerpo_inicial)
+        if (cuerpo_inicial and ver == 0)
+        else "<p><br></p>"
+    ).replace("</script>", "<\\/script>")
 
+    alto_cuerpo = altura - 132
     supabase_url_js = json.dumps(SUPABASE_URL.rstrip("/"))
     supabase_key_js = json.dumps(SUPABASE_KEY)
     bucket_js = json.dumps(BUCKET_MULTIMEDIA)
+    portal_url_js = json.dumps(PORTAL_BASE_URL)
+    meta_js = json.dumps(metadatos_payload, ensure_ascii=False).replace("</script>", "<\\/script>")
+    es_edicion_js = "true" if es_edicion else "false"
+    art_id_js = json.dumps(articulo_id)
+
+    texto_boton_principal = (
+        "💾 Actualizar entrada en El Metropolitano"
+        if es_edicion
+        else (
+            "🚀 Publicar entrada en El Metropolitano"
+            if metadatos_payload.get("publicado", True)
+            else "📝 Guardar como borrador"
+        )
+    )
 
     c_lbl, c_clr = st.columns([4, 1])
     with c_lbl:
@@ -540,7 +456,7 @@ def render_lienzo_editor_wordpress(key_cuerpo: str, scope: str, altura: int = 51
           background: #FFFFFF;
           display: flex;
           flex-direction: column;
-          height: {altura - 4}px;
+          height: {altura - 8}px;
         }}
         .wp-toolbar {{
           position: relative;
@@ -684,8 +600,6 @@ def render_lienzo_editor_wordpress(key_cuerpo: str, scope: str, altura: int = 51
           outline: none;
           font-family: Georgia, 'Merriweather', serif;
           cursor: text;
-          border-bottom-left-radius: 7px;
-          border-bottom-right-radius: 7px;
         }}
         .wp-content p {{
           min-height: 1.4em;
@@ -709,6 +623,58 @@ def render_lienzo_editor_wordpress(key_cuerpo: str, scope: str, altura: int = 51
         .wp-content a {{
           color: #1D4ED8;
           text-decoration: underline;
+        }}
+        .wp-footer-bar {{
+          padding: 10px 14px;
+          background: #F8FAFC;
+          border-top: 1px solid #CBD5E1;
+          border-bottom-left-radius: 7px;
+          border-bottom-right-radius: 7px;
+          display: flex;
+          flex-wrap: wrap;
+          align-items: center;
+          justify-content: space-between;
+          gap: 10px;
+          flex-shrink: 0;
+        }}
+        .wp-submit-btn {{
+          background: #1D4ED8;
+          color: #FFFFFF;
+          border: none;
+          border-radius: 6px;
+          padding: 9px 18px;
+          font-size: 13.5px;
+          font-weight: 700;
+          cursor: pointer;
+          transition: background 0.15s;
+        }}
+        .wp-submit-btn:hover {{
+          background: #1E40AF;
+        }}
+        .wp-submit-btn:disabled {{
+          background: #94A3B8;
+          cursor: not-allowed;
+        }}
+        .wp-feedback {{
+          font-size: 13px;
+          font-weight: 600;
+          flex: 1;
+        }}
+        .wp-feedback.ok {{
+          color: #166534;
+        }}
+        .wp-feedback.err {{
+          color: #B91C1C;
+        }}
+        .wp-x-link {{
+          display: inline-block;
+          margin-left: 10px;
+          background: #0F172A;
+          color: #FFFFFF !important;
+          text-decoration: none;
+          padding: 5px 10px;
+          border-radius: 5px;
+          font-size: 12px;
         }}
       </style>
     </head>
@@ -756,9 +722,16 @@ def render_lienzo_editor_wordpress(key_cuerpo: str, scope: str, altura: int = 51
           <span id="wp-upload-status" class="wp-status"></span>
           <input type="file" id="wp-file-picker" accept="image/png,image/jpeg,image/webp" style="display:none;" />
         </div>
-        <div id="wp-editor-{scope}-{ver}" class="wp-content" contenteditable="true"
-             oninput="sincronizar()" onblur="sincronizar()">
+
+        <div id="wp-editor-{scope}-{ver}" class="wp-content" contenteditable="true">
           {html_vivo}
+        </div>
+
+        <div class="wp-footer-bar">
+          <button type="button" id="wp-btn-publish" class="wp-submit-btn" onclick="publicarDirecto()">
+            {texto_boton_principal}
+          </button>
+          <div id="wp-publish-feedback" class="wp-feedback"></div>
         </div>
       </div>
 
@@ -781,27 +754,28 @@ def render_lienzo_editor_wordpress(key_cuerpo: str, scope: str, altura: int = 51
           const statusEl = document.getElementById("wp-upload-status");
           const helpTrigger = document.getElementById("wp-help-trigger");
           const tooltipBox = document.getElementById("wp-tooltip-box");
+          const btnPublish = document.getElementById("wp-btn-publish");
+          const feedbackEl = document.getElementById("wp-publish-feedback");
+
           const SUPABASE_URL = {supabase_url_js};
           const SUPABASE_KEY = {supabase_key_js};
           const BUCKET = {bucket_js};
+          const PORTAL_URL = {portal_url_js};
+          const METADATOS = {meta_js};
+          const ES_EDICION = {es_edicion_js};
+          const ART_ID = {art_id_js};
+
           let rangoGuardado = null;
-          let ultimoHtmlEnviado = "";
 
           function mostrarTooltip() {{
             tooltipBox.style.display = "block";
             const btnRect = helpTrigger.getBoundingClientRect();
             const tipRect = tooltipBox.getBoundingClientRect();
             const margen = 12;
-
             let top = btnRect.bottom + 8;
             let left = btnRect.left + (btnRect.width / 2) - (tipRect.width / 2);
-
-            if (left < margen) {{
-              left = margen;
-            }} else if (left + tipRect.width > window.innerWidth - margen) {{
-              left = window.innerWidth - tipRect.width - margen;
-            }}
-
+            if (left < margen) left = margen;
+            else if (left + tipRect.width > window.innerWidth - margen) left = window.innerWidth - tipRect.width - margen;
             tooltipBox.style.top = top + "px";
             tooltipBox.style.left = left + "px";
           }}
@@ -872,32 +846,8 @@ def render_lienzo_editor_wordpress(key_cuerpo: str, scope: str, altura: int = 51
           }}
 
           editor.addEventListener("mouseup", guardarRango);
-          editor.addEventListener("keyup", function() {{ guardarRango(); sincronizar(); }});
+          editor.addEventListener("keyup", guardarRango);
           editor.addEventListener("focus", actualizarEstadoBotones);
-          editor.addEventListener("mouseleave", function() {{ sincronizar(); }});
-
-          window.sincronizar = function(forzar) {{
-            asegurarParrafoEditable();
-            const htmlVal = editor.innerHTML;
-            if (!forzar && htmlVal === ultimoHtmlEnviado) return;
-            ultimoHtmlEnviado = htmlVal;
-
-            try {{
-              const inputs = window.parent.document.querySelectorAll('input[aria-label="{key_puente}"]');
-              if (inputs.length > 0) {{
-                const inp = inputs[0];
-                const setter = Object.getOwnPropertyDescriptor(window.parent.HTMLInputElement.prototype, "value").set;
-                setter.call(inp, htmlVal);
-                inp.dispatchEvent(new Event("input", {{ bubbles: true }}));
-                inp.dispatchEvent(new Event("change", {{ bubbles: true }}));
-              }}
-            }} catch (e) {{}}
-          }};
-
-          // Sincronización periódica continua mientras el usuario edita
-          setInterval(function() {{
-            sincronizar(false);
-          }}, 450);
 
           window.abrirSelectorImagen = function() {{
             guardarRango();
@@ -1000,7 +950,6 @@ def render_lienzo_editor_wordpress(key_cuerpo: str, scope: str, altura: int = 51
               sel.addRange(nuevoRango);
             }}
             guardarRango();
-            sincronizar(true);
           }}
 
           function convertirBloqueAParrafo(bloqueEl) {{
@@ -1036,23 +985,16 @@ def render_lienzo_editor_wordpress(key_cuerpo: str, scope: str, altura: int = 51
               document.execCommand("underline", false, null);
             }} else if (accion === "h2") {{
               const h2Actual = obtenerElementoAncestro(["H2"]);
-              if (h2Actual) {{
-                convertirBloqueAParrafo(h2Actual);
-              }} else {{
-                document.execCommand("formatBlock", false, "H2");
-              }}
+              if (h2Actual) convertirBloqueAParrafo(h2Actual);
+              else document.execCommand("formatBlock", false, "H2");
             }} else if (accion === "quote") {{
               const quoteActual = obtenerElementoAncestro(["BLOCKQUOTE"]);
-              if (quoteActual) {{
-                convertirBloqueAParrafo(quoteActual);
-              }} else {{
-                document.execCommand("formatBlock", false, "BLOCKQUOTE");
-              }}
+              if (quoteActual) convertirBloqueAParrafo(quoteActual);
+              else document.execCommand("formatBlock", false, "BLOCKQUOTE");
             }} else if (accion === "link") {{
               const enlaceActual = obtenerElementoAncestro(["A"]);
-              if (enlaceActual) {{
-                document.execCommand("unlink", false, null);
-              }} else {{
+              if (enlaceActual) document.execCommand("unlink", false, null);
+              else {{
                 const url = window.prompt("Pega la URL del enlace (https://...):", "https://");
                 if (url && url.trim() !== "" && url.trim() !== "https://") {{
                   document.execCommand("createLink", false, url.trim());
@@ -1062,17 +1004,148 @@ def render_lienzo_editor_wordpress(key_cuerpo: str, scope: str, altura: int = 51
               document.execCommand("removeFormat", false, null);
               document.execCommand("unlink", false, null);
               const bloqueEspecial = obtenerElementoAncestro(["H2", "BLOCKQUOTE"]);
-              if (bloqueEspecial) {{
-                convertirBloqueAParrafo(bloqueEspecial);
-              }}
+              if (bloqueEspecial) convertirBloqueAParrafo(bloqueEspecial);
             }}
 
             guardarRango();
-            sincronizar(true);
+          }};
+
+          function htmlAFormatoMetro(htmlRaw) {{
+            if (!htmlRaw) return "";
+            let txt = htmlRaw;
+
+            txt = txt.replace(/<figure\b[^>]*>[\s\S]*?<\/figure>/gi, function(bloque) {{
+              const mUrl = bloque.match(/data-foto-url="([^"]+)"/i) || bloque.match(/<img[^>]+src="([^"]+)"/i);
+              const url = mUrl ? mUrl[1].trim() : "";
+              const mPie = bloque.match(/data-foto-pie="([^"]*)"/i);
+              let pie = "";
+              if (mPie) {{
+                pie = mPie[1].trim();
+              }} else {{
+                const mCap = bloque.match(/<figcaption[^>]*>([\s\S]*?)<\/figcaption>/i);
+                pie = mCap ? mCap[1].replace(/<[^>]+>/g, "").trim() : "";
+              }}
+              if (!url) return "";
+              return "\\n\\n![" + pie + "](" + url + ")\\n\\n";
+            }});
+
+            txt = txt.replace(/<a[^>]*href="(.*?)"[^>]*>([\s\S]*?)<\/a>/gi, "[$2]($1)");
+            txt = txt.replace(/<strong[^>]*>([\s\S]*?)<\/strong>/gi, "**$1**");
+            txt = txt.replace(/<b[^>]*>([\s\S]*?)<\/b>/gi, "**$1**");
+            txt = txt.replace(/<em[^>]*>([\s\S]*?)<\/em>/gi, "*$1*");
+            txt = txt.replace(/<i[^>]*>([\s\S]*?)<\/i>/gi, "*$1*");
+            txt = txt.replace(/<u[^>]*>([\s\S]*?)<\/u>/gi, "<u>$1</u>");
+            txt = txt.replace(/<h2[^>]*>([\s\S]*?)<\/h2>/gi, "\\n\\n## $1\\n\\n");
+            txt = txt.replace(/<blockquote[^>]*>([\s\S]*?)<\/blockquote>/gi, "\\n\\n> $1\\n\\n");
+
+            txt = txt.replace(/<br\s*\/?>\s*<br\s*\/?>/gi, "\\n\\n");
+            txt = txt.replace(/<br\s*\/?>/gi, "\\n\\n");
+            txt = txt.replace(/<\/p>\s*<p[^>]*>/gi, "\\n\\n");
+            txt = txt.replace(/<\/div>\s*<div[^>]*>/gi, "\\n\\n");
+            txt = txt.replace(/<p[^>]*>/gi, "");
+            txt = txt.replace(/<\/p>/gi, "\\n\\n");
+            txt = txt.replace(/<div[^>]*>/gi, "\\n\\n");
+            txt = txt.replace(/<\/div>/gi, "\\n\\n");
+            txt = txt.replace(/&nbsp;/gi, " ");
+            txt = txt.replace(/&amp;/gi, "&");
+            txt = txt.replace(/&lt;/gi, "<");
+            txt = txt.replace(/&gt;/gi, ">");
+            txt = txt.replace(/\n{{3,}}/g, "\\n\\n");
+            return txt.trim();
+          }}
+
+          window.publicarDirecto = async function() {{
+            feedbackEl.className = "wp-feedback";
+            feedbackEl.textContent = "";
+
+            const titulo = (METADATOS.titulo || "").trim();
+            const autor = (METADATOS.autor || "").trim();
+            const cuerpoLimpio = htmlAFormatoMetro(editor.innerHTML);
+
+            if (!titulo) {{
+              feedbackEl.className = "wp-feedback err";
+              feedbackEl.textContent = "⚠️ Escribe primero el Titular arriba antes de publicar.";
+              return;
+            }}
+            if (!autor) {{
+              feedbackEl.className = "wp-feedback err";
+              feedbackEl.textContent = "⚠️ Selecciona o escribe un Autor en la columna derecha.";
+              return;
+            }}
+            if (!cuerpoLimpio) {{
+              feedbackEl.className = "wp-feedback err";
+              feedbackEl.textContent = "⚠️ Escribe contenido en el cuerpo de la noticia antes de publicar.";
+              return;
+            }}
+
+            btnPublish.disabled = true;
+            feedbackEl.style.color = "#1D4ED8";
+            feedbackEl.textContent = "⏳ Guardando en El Metropolitano...";
+
+            const payload = {{
+              titulo: titulo,
+              antetitulo: METADATOS.antetitulo || null,
+              bajada: METADATOS.bajada || "",
+              cuerpo: cuerpoLimpio,
+              seccion: METADATOS.seccion,
+              tipo: METADATOS.tipo,
+              autor: autor,
+              rol_autor: METADATOS.rol_autor || null,
+              imagen_url: METADATOS.imagen_url || null,
+              audio_url: METADATOS.audio_url || null,
+              publicado: Boolean(METADATOS.publicado)
+            }};
+
+            try {{
+              let endpoint = SUPABASE_URL + "/rest/v1/articulos";
+              let method = "POST";
+
+              if (ES_EDICION && ART_ID !== null && ART_ID !== undefined) {{
+                endpoint = SUPABASE_URL + "/rest/v1/articulos?id=eq." + encodeURIComponent(ART_ID);
+                method = "PATCH";
+              }}
+
+              const resp = await fetch(endpoint, {{
+                method: method,
+                headers: {{
+                  "apikey": SUPABASE_KEY,
+                  "Authorization": "Bearer " + SUPABASE_KEY,
+                  "Content-Type": "application/json",
+                  "Prefer": "return=representation"
+                }},
+                body: JSON.stringify(payload)
+              }});
+
+              if (!resp.ok) {{
+                const errTxt = await resp.text();
+                throw new Error(errTxt || ("HTTP " + resp.status));
+              }}
+
+              const data = await resp.json();
+              const registro = Array.isArray(data) && data.length > 0 ? data[0] : payload;
+              const notaId = registro.id || ART_ID || "";
+              const urlNota = notaId ? (PORTAL_URL + "/articulo/" + notaId) : PORTAL_URL;
+              const tuitTxt = encodeURIComponent("📰 " + titulo + "\\n\\nLee la nota completa aquí 👇\\n" + urlNota + "\\n\\n#ElMetropolitano");
+              const urlX = "https://x.com/intent/tweet?text=" + tuitTxt;
+
+              feedbackEl.className = "wp-feedback ok";
+              feedbackEl.innerHTML = "✅ ¡Publicada correctamente!" +
+                (payload.publicado
+                  ? '<a class="wp-x-link" href="' + urlX + '" target="_blank" rel="noopener noreferrer">𝕏 Compartir en X ↗</a>'
+                  : "");
+
+              if (!ES_EDICION) {{
+                editor.innerHTML = "<p><br></p>";
+              }}
+            }} catch (err) {{
+              feedbackEl.className = "wp-feedback err";
+              feedbackEl.textContent = "❌ Error al guardar: " + err.message;
+            }} finally {{
+              btnPublish.disabled = false;
+            }}
           }};
 
           asegurarParrafoEditable();
-          setTimeout(function() {{ sincronizar(true); }}, 120);
         }})();
       </script>
     </body>
@@ -1089,62 +1162,12 @@ def render_formulario_wordpress(articulo_existente: dict | None = None):
     es_edicion = articulo_existente is not None
     art_id = articulo_existente["id"] if es_edicion else "nuevo"
     scope = f"editar_{art_id}" if es_edicion else "nueva_entrada"
-    key_cuerpo = f"wp_cuerpo_{scope}"
-    key_puente = f"wp_puente_html_{scope}"
 
-    if es_edicion:
-        if st.session_state.get("wp_id_cargado") != art_id:
-            st.session_state["wp_id_cargado"] = art_id
-            cuerpo_ini = articulo_existente.get("cuerpo") or ""
-            html_ini = _formato_metro_a_html(cuerpo_ini)
-            st.session_state[key_cuerpo] = cuerpo_ini
-            st.session_state[key_puente] = html_ini
-            st.session_state[f"wp_version_editor_{scope}"] = (
-                st.session_state.get(f"wp_version_editor_{scope}", 0) + 1
-            )
-    else:
-        st.session_state.setdefault(key_cuerpo, "")
-
-    # Contenedor superior para mostrar errores de validación siempre visibles
-    alerta_superior = st.empty()
+    if es_edicion and st.session_state.get("wp_id_cargado") != art_id:
+        st.session_state["wp_id_cargado"] = art_id
+        st.session_state[f"wp_version_editor_{scope}"] = 0
 
     col_lienzo, col_inspector = st.columns([7, 3], gap="large")
-
-    with col_lienzo:
-        if es_edicion:
-            col_top_ed1, col_top_ed2 = st.columns([3, 1])
-            with col_top_ed1:
-                st.markdown(f"### Editando entrada #{art_id}")
-            with col_top_ed2:
-                if st.button("← Volver a entradas", key=f"wp_volver_{scope}", use_container_width=True):
-                    st.session_state["wp_vista_activa"] = "Todas las entradas"
-                    st.session_state.pop("wp_articulo_seleccionado", None)
-                    st.session_state.pop("wp_id_cargado", None)
-                    st.rerun()
-
-        antetitulo = st.text_input(
-            "Antetítulo / Cintillo superior (opcional)",
-            value=(articulo_existente.get("antetitulo") or "") if es_edicion else "",
-            placeholder="Ej. EXCLUSIVA · POLÍTICA · DEPORTES",
-            key=f"wp_antetitulo_{scope}",
-        )
-
-        titulo = st.text_input(
-            "Titular",
-            value=(articulo_existente.get("titulo") or "") if es_edicion else "",
-            placeholder="Escribe aquí el titular de la noticia...",
-            key=f"wp_titulo_{scope}",
-        )
-
-        bajada = st.text_area(
-            "Sumario / Bajada (resumen que aparece debajo del titular y en portada)",
-            value=(articulo_existente.get("bajada") or "") if es_edicion else "",
-            height=90,
-            placeholder="Escribe un resumen breve de 2 o 3 líneas antes de redactar el cuerpo...",
-            key=f"wp_bajada_{scope}",
-        )
-
-        render_lienzo_editor_wordpress(key_cuerpo, scope)
 
     with col_inspector:
         with st.container(border=True):
@@ -1156,14 +1179,7 @@ def render_formulario_wordpress(articulo_existente: dict | None = None):
             )
             estado_txt = "Visible para todos los lectores" if publicado else "Guardada como borrador privado"
             st.caption(f"Estado: **{estado_txt}**")
-
-            texto_boton = "Actualizar entrada" if es_edicion else ("Publicar entrada" if publicado else "Guardar borrador")
-            guardar_click = st.button(
-                texto_boton,
-                type="primary",
-                key=f"wp_btn_submit_{scope}",
-                use_container_width=True,
-            )
+            st.info("Usa el botón azul **Publicar / Actualizar** debajo del cuerpo de la noticia.")
 
             if es_edicion:
                 if st.button("Mover a la papelera", key=f"wp_btn_del_{scope}", use_container_width=True):
@@ -1226,14 +1242,22 @@ def render_formulario_wordpress(articulo_existente: dict | None = None):
                 type=["png", "jpg", "jpeg", "webp"],
                 key=f"wp_img_file_{scope}",
             )
+            key_url_portada = f"wp_img_url_{scope}"
+            if archivo_portada is not None:
+                archivo_id = f"{archivo_portada.name}_{archivo_portada.size}"
+                if st.session_state.get(f"wp_img_uploaded_{scope}") != archivo_id:
+                    with st.spinner("Subiendo imagen destacada..."):
+                        url_subida = subir_a_storage(archivo_portada)
+                        if url_subida:
+                            st.session_state[key_url_portada] = url_subida
+                            st.session_state[f"wp_img_uploaded_{scope}"] = archivo_id
+
             url_portada_manual = st.text_input(
                 "O URL de imagen destacada",
                 value=url_img_actual,
-                key=f"wp_img_url_{scope}",
+                key=key_url_portada,
             )
-            if archivo_portada:
-                st.image(archivo_portada, use_container_width=True)
-            elif url_portada_manual.strip():
+            if url_portada_manual.strip():
                 st.image(url_portada_manual.strip(), use_container_width=True)
 
         with st.container(border=True):
@@ -1244,77 +1268,78 @@ def render_formulario_wordpress(articulo_existente: dict | None = None):
                 type=["mp3", "wav", "ogg", "m4a"],
                 key=f"wp_aud_file_{scope}",
             )
+            key_url_audio = f"wp_aud_url_{scope}"
+            if archivo_audio is not None:
+                audio_id = f"{archivo_audio.name}_{archivo_audio.size}"
+                if st.session_state.get(f"wp_aud_uploaded_{scope}") != audio_id:
+                    with st.spinner("Subiendo episodio de audio..."):
+                        url_aud_subida = subir_a_storage(archivo_audio)
+                        if url_aud_subida:
+                            st.session_state[key_url_audio] = url_aud_subida
+                            st.session_state[f"wp_aud_uploaded_{scope}"] = audio_id
+
             url_audio_manual = st.text_input(
                 "O URL del audio",
                 value=url_aud_actual,
-                key=f"wp_aud_url_{scope}",
+                key=key_url_audio,
             )
             if url_audio_manual.strip():
                 st.audio(url_audio_manual.strip())
 
-    if guardar_click:
-        cuerpo_desde_puente = _html_a_formato_metro(
-            st.session_state.get(key_puente, "")
+    with col_lienzo:
+        if es_edicion:
+            col_top_ed1, col_top_ed2 = st.columns([3, 1])
+            with col_top_ed1:
+                st.markdown(f"### Editando entrada #{art_id}")
+            with col_top_ed2:
+                if st.button("← Volver a entradas", key=f"wp_volver_{scope}", use_container_width=True):
+                    st.session_state["wp_vista_activa"] = "Todas las entradas"
+                    st.session_state.pop("wp_articulo_seleccionado", None)
+                    st.session_state.pop("wp_id_cargado", None)
+                    st.rerun()
+
+        antetitulo = st.text_input(
+            "Antetítulo / Cintillo superior (opcional)",
+            value=(articulo_existente.get("antetitulo") or "") if es_edicion else "",
+            placeholder="Ej. EXCLUSIVA · POLÍTICA · DEPORTES",
+            key=f"wp_antetitulo_{scope}",
         )
-        cuerpo_limpio = preparar_cuerpo_para_supabase(
-            cuerpo_desde_puente or st.session_state.get(key_cuerpo, "")
-        ).strip()
 
-        if not titulo.strip():
-            alerta_superior.warning("⚠️ Añade un **Titular** antes de publicar o guardar la entrada.")
-        elif not autor.strip():
-            alerta_superior.warning("⚠️ Selecciona o escribe un **Autor** para la entrada.")
-        elif not cuerpo_limpio:
-            alerta_superior.warning("⚠️ El **Cuerpo de la noticia** está vacío o aún no se sincronizó. Haz clic fuera del cuadro de texto y pulsa **Publicar entrada** de nuevo.")
-        else:
-            with st.spinner("Publicando entrada en El Metropolitano..."):
-                imagen_final = (
-                    subir_a_storage(archivo_portada)
-                    if archivo_portada
-                    else url_portada_manual.strip()
-                )
-                audio_final = (
-                    subir_a_storage(archivo_audio)
-                    if archivo_audio
-                    else url_audio_manual.strip()
-                )
+        titulo = st.text_input(
+            "Titular",
+            value=(articulo_existente.get("titulo") or "") if es_edicion else "",
+            placeholder="Escribe aquí el titular de la noticia...",
+            key=f"wp_titulo_{scope}",
+        )
 
-                payload = {
-                    "titulo": titulo.strip(),
-                    "antetitulo": antetitulo.strip() or None,
-                    "bajada": bajada.strip(),
-                    "cuerpo": cuerpo_limpio,
-                    "seccion": seccion,
-                    "tipo": tipo,
-                    "autor": autor.strip(),
-                    "rol_autor": rol_autor.strip() or None,
-                    "imagen_url": imagen_final or None,
-                    "audio_url": audio_final or None,
-                    "publicado": publicado,
-                }
+        bajada = st.text_area(
+            "Sumario / Bajada (resumen que aparece debajo del titular y en portada)",
+            value=(articulo_existente.get("bajada") or "") if es_edicion else "",
+            height=90,
+            placeholder="Escribe un resumen breve de 2 o 3 líneas antes de redactar el cuerpo...",
+            key=f"wp_bajada_{scope}",
+        )
 
-                if es_edicion:
-                    art_guardado = actualizar_articulo(art_id, payload)
-                    if art_guardado:
-                        st.session_state["wp_flash_msg"] = "✅ Entrada actualizada correctamente en El Metropolitano."
-                        if publicado:
-                            st.session_state["wp_articulo_difundir"] = art_guardado
-                        st.session_state["wp_id_cargado"] = None
-                        cargar_articulos()
-                        st.rerun()
-                else:
-                    art_creado = guardar_articulo(payload)
-                    if art_creado:
-                        st.session_state["wp_flash_msg"] = "✅ Entrada publicada/guardada correctamente."
-                        if publicado:
-                            st.session_state["wp_articulo_difundir"] = art_creado
-                        st.session_state[key_cuerpo] = ""
-                        st.session_state[key_puente] = ""
-                        st.session_state[f"wp_version_editor_{scope}"] = (
-                            st.session_state.get(f"wp_version_editor_{scope}", 0) + 1
-                        )
-                        cargar_articulos()
-                        st.rerun()
+        metadatos_actuales = {
+            "titulo": titulo.strip(),
+            "antetitulo": antetitulo.strip() or None,
+            "bajada": bajada.strip(),
+            "seccion": seccion,
+            "tipo": tipo,
+            "autor": autor.strip(),
+            "rol_autor": rol_autor.strip() or None,
+            "imagen_url": url_portada_manual.strip() or None,
+            "audio_url": url_audio_manual.strip() or None,
+            "publicado": publicado,
+        }
+
+        render_editor_y_publicador_directo(
+            scope=scope,
+            cuerpo_inicial=(articulo_existente.get("cuerpo") or "") if es_edicion else "",
+            metadatos_payload=metadatos_actuales,
+            es_edicion=es_edicion,
+            articulo_id=art_id if es_edicion else None,
+        )
 
 
 # ==============================================================================
@@ -1340,13 +1365,6 @@ st.markdown(
 
 if st.session_state.get("wp_flash_msg"):
     st.success(st.session_state.pop("wp_flash_msg"))
-
-if st.session_state.get("wp_articulo_difundir"):
-    art_dif = st.session_state.pop("wp_articulo_difundir")
-    render_panel_difusion_redes(
-        art_dif,
-        titulo_caja="🚀 ¡Lista para difundir! Compártela en X o copia el texto de Instagram",
-    )
 
 with st.sidebar:
     st.markdown("### 📰 Entradas")
