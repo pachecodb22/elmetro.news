@@ -457,7 +457,7 @@ def preparar_cuerpo_para_supabase(texto_cuerpo: str) -> str:
 
 
 def render_lienzo_editor_wordpress(key_cuerpo: str, scope: str, altura: int = 510):
-    """Lienzo visual estilo WordPress con subida directa de imágenes en el cursor y botón de ayuda '?'."""
+    """Lienzo visual estilo WordPress con subida directa de imágenes y tooltip '?' autoajustable."""
     key_puente = f"wp_puente_html_{scope}"
     key_version = f"wp_version_editor_{scope}"
 
@@ -522,20 +522,18 @@ def render_lienzo_editor_wordpress(key_cuerpo: str, scope: str, altura: int = 51
           padding: 0;
           background: transparent;
           font-family: Inter, system-ui, -apple-system, sans-serif;
-          overflow: hidden;
+          overflow: visible;
         }}
         .wp-box {{
           border: 1px solid #CBD5E1;
           border-radius: 8px;
           background: #FFFFFF;
-          overflow: hidden;
           display: flex;
           flex-direction: column;
           height: {altura - 4}px;
         }}
         .wp-toolbar {{
-          position: sticky;
-          top: 0;
+          position: relative;
           z-index: 20;
           display: flex;
           flex-wrap: wrap;
@@ -544,6 +542,8 @@ def render_lienzo_editor_wordpress(key_cuerpo: str, scope: str, altura: int = 51
           padding: 9px 12px;
           background: #F1F5F9;
           border-bottom: 1px solid #CBD5E1;
+          border-top-left-radius: 7px;
+          border-top-right-radius: 7px;
           flex-shrink: 0;
         }}
         .wp-btn {{
@@ -562,7 +562,6 @@ def render_lienzo_editor_wordpress(key_cuerpo: str, scope: str, altura: int = 51
           border-color: #94A3B8;
         }}
         .wp-img-group {{
-          position: relative;
           display: inline-flex;
           align-items: center;
           gap: 5px;
@@ -580,11 +579,6 @@ def render_lienzo_editor_wordpress(key_cuerpo: str, scope: str, altura: int = 51
         }}
         .wp-btn-img:hover {{
           background: #DBEAFE;
-        }}
-        .wp-help-wrap {{
-          position: relative;
-          display: inline-flex;
-          align-items: center;
         }}
         .wp-help-btn {{
           width: 22px;
@@ -607,54 +601,34 @@ def render_lienzo_editor_wordpress(key_cuerpo: str, scope: str, altura: int = 51
           color: #FFFFFF;
           border-color: #1D4ED8;
         }}
-        .wp-tooltip {{
-          visibility: hidden;
-          opacity: 0;
-          position: absolute;
-          top: 30px;
-          right: 0;
-          width: 290px;
+        .wp-tooltip-floating {{
+          display: none;
+          position: fixed;
+          width: 300px;
+          max-width: calc(100vw - 24px);
           background: #0F172A;
           color: #F8FAFC;
-          padding: 11px 13px;
-          border-radius: 7px;
-          font-size: 12px;
+          padding: 12px 14px;
+          border-radius: 8px;
+          font-size: 12.5px;
           line-height: 1.5;
-          box-shadow: 0 10px 25px rgba(15, 23, 42, 0.25);
+          box-shadow: 0 12px 28px rgba(15, 23, 42, 0.3);
           border: 1px solid #334155;
-          z-index: 999;
-          transition: opacity 0.16s ease, visibility 0.16s ease;
+          z-index: 9999;
           pointer-events: none;
         }}
-        .wp-tooltip::before {{
-          content: "";
-          position: absolute;
-          top: -6px;
-          right: 6px;
-          width: 10px;
-          height: 10px;
-          background: #0F172A;
-          border-left: 1px solid #334155;
-          border-top: 1px solid #334155;
-          transform: rotate(45deg);
-        }}
-        .wp-tooltip strong {{
+        .wp-tooltip-floating strong {{
           color: #93C5FD;
           display: block;
-          margin-bottom: 4px;
-          font-size: 12.5px;
+          margin-bottom: 5px;
+          font-size: 13px;
         }}
-        .wp-tooltip ol {{
+        .wp-tooltip-floating ol {{
           margin: 4px 0 0 16px;
           padding: 0;
         }}
-        .wp-tooltip li {{
-          margin-bottom: 3px;
-        }}
-        .wp-help-wrap:hover .wp-tooltip,
-        .wp-help-wrap:focus-within .wp-tooltip {{
-          visibility: visible;
-          opacity: 1;
+        .wp-tooltip-floating li {{
+          margin-bottom: 4px;
         }}
         .wp-sep {{
           width: 1px;
@@ -680,6 +654,8 @@ def render_lienzo_editor_wordpress(key_cuerpo: str, scope: str, altura: int = 51
           outline: none;
           font-family: Georgia, 'Merriweather', serif;
           cursor: text;
+          border-bottom-left-radius: 7px;
+          border-bottom-right-radius: 7px;
         }}
         .wp-content p {{
           min-height: 1.4em;
@@ -740,20 +716,8 @@ def render_lienzo_editor_wordpress(key_cuerpo: str, scope: str, altura: int = 51
               onmousedown="event.preventDefault(); abrirSelectorImagen()">
               🖼️ Insertar imagen
             </button>
-            <div class="wp-help-wrap">
-              <button type="button" class="wp-help-btn" aria-label="Cómo insertar imágenes intercaladas">?</button>
-              <div class="wp-tooltip" role="tooltip">
-                <strong>¿Cómo intercalar una foto en el texto?</strong>
-                <ol>
-                  <li>Haz clic en el párrafo exacto donde quieres colocar la imagen.</li>
-                  <li>Pulsa <b>🖼️ Insertar imagen</b> y elige el archivo (JPG, PNG o WebP).</li>
-                  <li>Escribe el pie de foto o crédito en la ventana emergente.</li>
-                </ol>
-                <div style="margin-top:6px;color:#CBD5E1;font-size:11px;">
-                  La imagen se insertará justo debajo de ese párrafo sin borrar tu redacción.
-                </div>
-              </div>
-            </div>
+            <button type="button" id="wp-help-trigger" class="wp-help-btn"
+              aria-label="Cómo insertar imágenes intercaladas">?</button>
           </div>
           <span id="wp-upload-status" class="wp-status"></span>
           <input type="file" id="wp-file-picker" accept="image/png,image/jpeg,image/webp" style="display:none;" />
@@ -764,15 +728,57 @@ def render_lienzo_editor_wordpress(key_cuerpo: str, scope: str, altura: int = 51
         </div>
       </div>
 
+      <div id="wp-tooltip-box" class="wp-tooltip-floating" role="tooltip">
+        <strong>¿Cómo intercalar una foto en el texto?</strong>
+        <ol>
+          <li>Haz clic en el párrafo exacto donde quieres colocar la imagen.</li>
+          <li>Pulsa <b>🖼️ Insertar imagen</b> y elige el archivo (JPG, PNG o WebP).</li>
+          <li>Escribe el pie de foto o crédito en la ventana emergente.</li>
+        </ol>
+        <div style="margin-top:6px;color:#CBD5E1;font-size:11.5px;">
+          La imagen se insertará justo debajo de ese párrafo sin borrar tu redacción.
+        </div>
+      </div>
+
       <script>
         (function() {{
           const editor = document.getElementById("wp-editor-{scope}-{ver}");
           const filePicker = document.getElementById("wp-file-picker");
           const statusEl = document.getElementById("wp-upload-status");
+          const helpTrigger = document.getElementById("wp-help-trigger");
+          const tooltipBox = document.getElementById("wp-tooltip-box");
           const SUPABASE_URL = {supabase_url_js};
           const SUPABASE_KEY = {supabase_key_js};
           const BUCKET = {bucket_js};
           let rangoGuardado = null;
+
+          function mostrarTooltip() {{
+            tooltipBox.style.display = "block";
+            const btnRect = helpTrigger.getBoundingClientRect();
+            const tipRect = tooltipBox.getBoundingClientRect();
+            const margen = 12;
+
+            let top = btnRect.bottom + 8;
+            let left = btnRect.left + (btnRect.width / 2) - (tipRect.width / 2);
+
+            if (left < margen) {{
+              left = margen;
+            }} else if (left + tipRect.width > window.innerWidth - margen) {{
+              left = window.innerWidth - tipRect.width - margen;
+            }}
+
+            tooltipBox.style.top = top + "px";
+            tooltipBox.style.left = left + "px";
+          }}
+
+          function ocultarTooltip() {{
+            tooltipBox.style.display = "none";
+          }}
+
+          helpTrigger.addEventListener("mouseenter", mostrarTooltip);
+          helpTrigger.addEventListener("mouseleave", ocultarTooltip);
+          helpTrigger.addEventListener("focus", mostrarTooltip);
+          helpTrigger.addEventListener("blur", ocultarTooltip);
 
           function asegurarParrafoEditable() {{
             if (!editor.innerHTML || editor.innerHTML.trim() === "") {{
