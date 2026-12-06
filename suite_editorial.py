@@ -1,5 +1,6 @@
 import os
 import re
+import hmac
 import uuid
 import urllib.parse
 from datetime import datetime, timezone
@@ -13,6 +14,48 @@ st.set_page_config(
     layout="wide",
     initial_sidebar_state="expanded",
 )
+
+
+# ==============================================================================
+# CONTROL DE ACCESO EDITORIAL
+# ==============================================================================
+def verificar_acceso() -> bool:
+    if st.session_state.get("autenticado"):
+        return True
+
+    st.markdown(
+        """
+        <div style="max-width: 420px; margin: 3.5rem auto 1rem auto; text-align: center;">
+            <h2 style="margin-bottom: 0.2rem; letter-spacing: 0.03em; color: #0F172A;">EL METROPOLITANO</h2>
+            <p style="color: #64748B; font-size: 0.95rem;">Acceso exclusivo para redacción</p>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+
+    _, col_centro, _ = st.columns([1.2, 1.6, 1.2])
+    with col_centro:
+        with st.form("form_login_editorial"):
+            usuario = st.text_input("Usuario", placeholder="elmetro").strip().lower()
+            clave = st.text_input("Contraseña", type="password")
+            ingresar = st.form_submit_button("Entrar al escritorio", type="primary", use_container_width=True)
+
+            if ingresar:
+                usuarios = st.secrets.get("usuarios", {})
+                datos_usuario = usuarios.get(usuario)
+                if datos_usuario and hmac.compare_digest(clave, str(datos_usuario.get("clave", ""))):
+                    st.session_state["autenticado"] = True
+                    st.session_state["usuario_actual"] = usuario
+                    st.session_state["nombre_redactor"] = datos_usuario.get("nombre", usuario)
+                    st.rerun()
+                else:
+                    st.error("Usuario o contraseña incorrectos.")
+    return False
+
+
+if not verificar_acceso():
+    st.stop()
+
 
 # ==============================================================================
 # ESTILOS GLOBALES ESTILO WORDPRESS
@@ -772,6 +815,14 @@ if st.session_state.get("wp_articulo_difundir"):
     )
 
 with st.sidebar:
+    st.caption(f"👤 **{st.session_state.get('nombre_redactor', 'elmetro')}**")
+    if st.button("Cerrar sesión", use_container_width=True):
+        st.session_state["autenticado"] = False
+        st.session_state.pop("usuario_actual", None)
+        st.session_state.pop("nombre_redactor", None)
+        st.rerun()
+    st.divider()
+
     st.markdown("### 📰 Entradas")
     st.session_state.setdefault("wp_vista_activa", "Todas las entradas")
 
