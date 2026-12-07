@@ -3,12 +3,25 @@ const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBh
 const SITE_URL = "https://elmetro-news-9rkg.vercel.app";
 
 // =========================================================================
-// MONETIZACIÓN AUTOMÁTICA (OPCIONAL):
-// Cuando te aprueben en Monetag, Adsterra o AdSense, pega aquí el código
-// <script>...</script> de tu banner (Native Banner o Display 728x90).
-// Mientras esté vacío (""), se mostrará el banner de pauta directa a WhatsApp.
+// MONETIZACIÓN AUTOMÁTICA (HILLTOPADS · ZONA: CIERRE ARTÍCULO 300x250)
+// Si algún día vacías esta constante (""), volverá el banner directo de WhatsApp.
 // =========================================================================
-const SCRIPT_RED_PUBLICITARIA = ``;
+const SCRIPT_RED_PUBLICITARIA = `
+<div class="w-[300px] min-h-[250px] flex items-center justify-center overflow-hidden mx-auto">
+  <script>
+  (function(cxcjt){
+  var d = document,
+      s = d.createElement('script'),
+      l = d.currentScript || d.scripts[d.scripts.length - 1];
+  s.settings = cxcjt || {};
+  s.src = "\\/\\/untimely-hello.com\\/b.XKVzsTdcGjlx0WYIWjcW\\/We\\/mu9dujZZUylZkjPUT-cc3\\/MoD\\/ERzNOtT-MwtYN\\/zdcQwkMzTqMJ5JN\\/wm";
+  s.async = true;
+  s.referrerPolicy = 'no-referrer-when-downgrade';
+  l.parentNode.insertBefore(s, l);
+  })({})
+  </script>
+</div>
+`;
 
 function escapeHtml(str) {
   return String(str || "")
@@ -323,9 +336,9 @@ export default async function handler(req, res) {
       ${formatearParrafos(art.cuerpo)}
     </article>
 
-    <!-- ESPACIO PUBLICITARIO ÚNICO (NO INVASIVO · MODO HÍBRIDO) -->
-    <aside aria-label="Publicidad" class="my-10 p-4 border border-dashed border-slate-300 bg-slate-50/90 rounded text-center min-h-[100px] flex flex-col items-center justify-center">
-      <span class="text-[10px] uppercase tracking-[0.2em] text-slate-400 font-bold mb-1">Espacio Patrocinado</span>
+    <!-- ESPACIO PUBLICITARIO ÚNICO (HILLTOPADS 300x250 · CIERRE DE ARTÍCULO) -->
+    <aside aria-label="Publicidad" class="my-10 p-4 border border-slate-200 bg-slate-50/90 rounded text-center flex flex-col items-center justify-center">
+      <span class="text-[9px] uppercase tracking-[0.22em] text-slate-400 font-bold mb-2">Publicidad</span>
       ${bloquePublicitarioHtml}
     </aside>
 
