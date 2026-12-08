@@ -870,7 +870,7 @@
     }
 
     // =========================================================================
-    // PRIMERA PLANA ESTILO PERIÓDICO CLÁSICO (CON ENLACES INTERACTIVOS Y REDES)
+    // PRIMERA PLANA ESTILO PERIÓDICO CLÁSICO (AFICHE PODCAST AMARILLO + REDES)
     // =========================================================================
     async function generarEdicionPDF() {
       if (!ARTICULOS_GLOBALES.length) {
@@ -894,7 +894,7 @@
 
         const usadosIds = new Set();
 
-        // 1. Noticia Principal (preferiblemente con imagen)
+        // 1. Noticia Principal
         const principal =
           ARTICULOS_GLOBALES.find(a => a.tipo === "principal" && a.imagen) ||
           ARTICULOS_GLOBALES.find(a => a.tipo === "principal") ||
@@ -902,7 +902,7 @@
           ARTICULOS_GLOBALES[0];
         if (principal) usadosIds.add(principal.id);
 
-        // 2. Oreja superior derecha (Cultura, Podcast o nota breve destacada)
+        // 2. Oreja superior derecha
         const notaOreja =
           ARTICULOS_GLOBALES.find(a => !usadosIds.has(a.id) && (a.seccion === "Cultura" || a.seccion === "Podcast" || a.seccion === "Deportes")) ||
           ARTICULOS_GLOBALES.find(a => !usadosIds.has(a.id));
@@ -958,6 +958,37 @@
           weekday: "long", day: "numeric", month: "long", year: "numeric"
         }).toUpperCase();
 
+        // Función auxiliar para dibujar las insignias de X e Instagram + @elmetro_ve
+        const dibujarRedesSociales = (xIni, yCentro, conEnlace = true) => {
+          // Badge X (Negro)
+          doc.setFillColor(15, 23, 42);
+          doc.roundedRect(xIni, yCentro - 2.3, 3.8, 3.8, 0.7, 0.7, "F");
+          doc.setFont("helvetica", "bold");
+          doc.setFontSize(5.5);
+          doc.setTextColor(255, 255, 255);
+          doc.text("X", xIni + 1.9, yCentro + 0.55, { align: "center" });
+
+          // Badge Instagram (Azul Rey con cámara vectorial)
+          const xIg = xIni + 4.5;
+          doc.setFillColor(29, 78, 216);
+          doc.roundedRect(xIg, yCentro - 2.3, 3.8, 3.8, 0.9, 0.9, "F");
+          doc.setDrawColor(255, 255, 255);
+          doc.setLineWidth(0.28);
+          doc.roundedRect(xIg + 0.75, yCentro - 1.55, 2.3, 2.3, 0.5, 0.5, "S");
+          doc.circle(xIg + 1.9, yCentro - 0.4, 0.55, "S");
+
+          // Handle @elmetro_ve
+          doc.setFont("helvetica", "bold");
+          doc.setFontSize(6.3);
+          doc.setTextColor(15, 23, 42);
+          doc.text("@elmetro_ve", xIg + 4.8, yCentro + 0.65);
+
+          if (conEnlace) {
+            doc.link(xIni, yCentro - 2.5, 4.2, 4.2, { url: URL_X });
+            doc.link(xIg, yCentro - 2.5, 22, 4.2, { url: URL_IG });
+          }
+        };
+
         // Fondo papel periódico clásico
         doc.setFillColor(250, 248, 243);
         doc.rect(0, 0, pageW, pageH, "F");
@@ -977,7 +1008,7 @@
         const xOreja = margin + wMancheta + gapOreja;
         const wOreja = contentW - wMancheta - gapOreja; // 62 mm
 
-        // Mancheta Izquierda (con enlace a portada)
+        // Mancheta Izquierda
         doc.setFont("helvetica", "bold");
         doc.setFontSize(6.2);
         doc.setTextColor(71, 85, 105);
@@ -998,28 +1029,23 @@
         doc.setLineWidth(0.4);
         doc.line(margin, yTop + 19.6, margin + wMancheta, yTop + 19.6);
 
-        // Fecha + Redes (@elmetro_ve) + URL web clicable
+        // Fila inferior del cabezote: Fecha a la izquierda y Redes Sociales con insignias a la derecha
         doc.setFont("helvetica", "bold");
-        doc.setFontSize(6.1);
+        doc.setFontSize(6.2);
         doc.setTextColor(15, 23, 42);
-        doc.text(fechaLarga, margin, yTop + 23.4);
+        doc.text(fechaLarga, margin, yTop + 24.4);
 
-        doc.setTextColor(29, 78, 216);
-        doc.text("X / IG: @elmetro_ve", margin, yTop + 26.8);
-        doc.link(margin, yTop + 24.4, 34, 3.2, { url: URL_IG });
-
-        doc.text("elmetro-news-9rkg.vercel.app", margin + wMancheta, yTop + 26.8, { align: "right" });
-        doc.link(margin + wMancheta - 46, yTop + 24.4, 46, 3.2, { url: URL_WEB });
+        dibujarRedesSociales(margin + wMancheta - 25.5, yTop + 23.7, true);
 
         doc.setLineWidth(0.9);
-        doc.line(margin, yTop + 28.6, margin + wMancheta, yTop + 28.6);
+        doc.line(margin, yTop + 27.6, margin + wMancheta, yTop + 27.6);
 
-        // Oreja Derecha (Caja superior clicable)
+        // Oreja Derecha
         doc.setFillColor(241, 245, 249);
         doc.setDrawColor(15, 23, 42);
         doc.setLineWidth(0.35);
-        doc.rect(xOreja, yTop, wOreja, hHeader - 1.9, "FD");
-        doc.link(xOreja, yTop, wOreja, hHeader - 1.9, {
+        doc.rect(xOreja, yTop, wOreja, hHeader - 2.9, "FD");
+        doc.link(xOreja, yTop, wOreja, hHeader - 2.9, {
           url: notaOreja ? `${URL_WEB}articulo/${notaOreja.id}` : URL_WEB
         });
 
@@ -1040,9 +1066,9 @@
           doc.setFontSize(9.5);
           doc.setTextColor(17, 24, 39);
           const lTitOr = doc.splitTextToSize(notaOreja.titulo, wOreja - 4).slice(0, 2);
-          doc.text(lTitOr, xOreja + 2, yTop + 8.8);
+          doc.text(lTitOr, xOreja + 2, yTop + 8.6);
 
-          const yBajOr = yTop + 8.8 + lTitOr.length * 3.7 + 0.6;
+          const yBajOr = yTop + 8.6 + lTitOr.length * 3.7 + 0.5;
           doc.setFont("times", "normal");
           doc.setFontSize(7.3);
           doc.setTextColor(51, 65, 85);
@@ -1053,8 +1079,8 @@
         // =====================================================================
         // BLOQUE 2: APERTURA PRINCIPAL (COLUMNA TEXTO IZQ + GRAN FOTO DER)
         // =====================================================================
-        const yApInicio = yTop + hHeader + 2.5; // 43 mm
-        const yApFin = 123.5;
+        const yApInicio = yTop + hHeader + 1.5; // 42 mm
+        const yApFin = 123;
         const wColPrincTxt = 74;
         const gapAp = 4;
         const xFotoPrinc = margin + wColPrincTxt + gapAp;
@@ -1114,7 +1140,6 @@
             doc.text("EDICIÓN DE PRIMERA PLANA", xFotoPrinc + wFotoPrinc / 2, yApInicio + hCajaFotoP / 2 + 4, { align: "center" });
           }
 
-          // Enlace en toda la apertura hacia la nota principal
           doc.link(margin, yApInicio, contentW, yApFin - yApInicio, {
             url: `${URL_WEB}articulo/${principal.id}`
           });
@@ -1132,8 +1157,8 @@
         // =====================================================================
         // BLOQUE 3: TIRA HORIZONTAL DE 3 TITULARES BREVES
         // =====================================================================
-        const yTiraTop = 126;
-        const yTiraBot = 145;
+        const yTiraTop = 125.5;
+        const yTiraBot = 144.5;
         doc.setDrawColor(15, 23, 42);
         doc.setLineWidth(0.6);
         doc.line(margin, yTiraTop, pageW - margin, yTiraTop);
@@ -1168,9 +1193,9 @@
         }
 
         // =====================================================================
-        // BLOQUE 4: CUERPO INFERIOR A 3 COLUMNAS (2 NOTAS CON FOTO ARRIBA + PODCAST)
+        // BLOQUE 4: CUERPO INFERIOR A 3 COLUMNAS (2 NOTAS CON FOTO + AFICHE PODCAST)
         // =====================================================================
-        const yInfTop = 148;
+        const yInfTop = 147.5;
         const yInfBot = 254.5;
         const gapInf = 4;
         const wColInf1 = 64;
@@ -1233,7 +1258,7 @@
         renderColumnaConFotoArriba(infCol1, xCol1, wColInf1, yInfTop, yInfBot);
         renderColumnaConFotoArriba(infCol2, xCol2, wColInf2, yInfTop, yInfBot);
 
-        // Columna 3: Mitad superior (Nota rápida) + Mitad inferior (Anuncio gráfico Podcast)
+        // Columna 3: Mitad superior (Nota rápida) + Mitad inferior (Afiche Podcast)
         let yC3 = yInfTop + 2.5;
         const yCortePodcast = 197;
 
@@ -1266,79 +1291,83 @@
         }
 
         // =====================================================================
-        // ANUNCIO EDITORIAL DEL PODCAST (ESTILO PUBLICITARIO EN AZUL REY Y AMARILLO)
+        // AFICHE PUBLICITARIO DEL PODCAST (AMARILLO OPINIÓN + ESTILO POSTER)
         // =====================================================================
         const hBoxPod = yInfBot - yCortePodcast; // 57.5 mm
         const cxPod = xCol3 + wColInf3 / 2;
 
-        // Fondo Azul Rey con doble marco institucional
-        doc.setFillColor(29, 78, 216);
-        doc.rect(xCol3, yCortePodcast, wColInf3, hBoxPod, "F");
-
-        doc.setDrawColor(254, 249, 195);
-        doc.setLineWidth(0.4);
-        doc.rect(xCol3 + 1.4, yCortePodcast + 1.4, wColInf3 - 2.8, hBoxPod - 2.8);
-
-        // Cintillo superior amarillo suave
+        // Fondo Amarillo Opinión (#FEF9C3) con marco doble editorial
         doc.setFillColor(254, 249, 195);
-        doc.rect(xCol3 + 1.4, yCortePodcast + 1.4, wColInf3 - 2.8, 5.6, "F");
-        doc.setFont("helvetica", "bold");
-        doc.setFontSize(6.6);
-        doc.setTextColor(15, 23, 42);
-        doc.text("PODCAST · FORMATO SONORO", cxPod, yCortePodcast + 5.1, { align: "center" });
+        doc.setDrawColor(15, 23, 42);
+        doc.setLineWidth(0.45);
+        doc.rect(xCol3, yCortePodcast, wColInf3, hBoxPod, "FD");
 
-        // Icono vectorial de ondas de audio / micrófono
-        const yWave = yCortePodcast + 13;
-        const alturasOndas = [2.2, 4.4, 6.4, 3.6, 7.2, 4.8, 2.6, 5.4, 3.2];
-        const anchoBarra = 1.1;
-        const gapBarra = 1.3;
+        doc.setDrawColor(29, 78, 216);
+        doc.setLineWidth(0.25);
+        doc.rect(xCol3 + 1.5, yCortePodcast + 1.5, wColInf3 - 3, hBoxPod - 3);
+
+        // Banda superior Azul Marino tipo cartel
+        doc.setFillColor(15, 23, 42);
+        doc.rect(xCol3 + 1.5, yCortePodcast + 1.5, wColInf3 - 3, 6.2, "F");
+        doc.setFont("helvetica", "bold");
+        doc.setFontSize(6.5);
+        doc.setTextColor(254, 249, 195);
+        doc.text("PODCAST · EL METROPOLITANO", cxPod, yCortePodcast + 5.6, { align: "center" });
+
+        // Ondas sonoras vectoriales en Azul Rey
+        const yWave = yCortePodcast + 13.8;
+        const alturasOndas = [2.2, 4.5, 6.8, 3.8, 7.6, 4.8, 2.5, 5.8, 3.0];
+        const anchoBarra = 1.15;
+        const gapBarra = 1.35;
         const anchoTotalOndas = alturasOndas.length * (anchoBarra + gapBarra) - gapBarra;
         const xStartOndas = cxPod - anchoTotalOndas / 2;
 
-        doc.setFillColor(254, 249, 195);
+        doc.setFillColor(29, 78, 216);
         alturasOndas.forEach((hBar, i) => {
           const xB = xStartOndas + i * (anchoBarra + gapBarra);
           doc.rect(xB, yWave - hBar / 2, anchoBarra, hBar, "F");
         });
 
-        // Titular principal del aviso
+        // Titular estilo afiche con líneas limpias y equilibradas
         doc.setFont("times", "bold");
-        doc.setFontSize(11.3);
-        doc.setTextColor(255, 255, 255);
-        const lAvisoPod = doc.splitTextToSize(
-          "Escucha el podcast de El Metropolitano en nuestra web",
-          wColInf3 - 6
-        );
-        doc.text(lAvisoPod, cxPod, yCortePodcast + 21.8, { align: "center" });
+        doc.setFontSize(12);
+        doc.setTextColor(15, 23, 42);
+        doc.text("Escucha el podcast", cxPod, yCortePodcast + 23.2, { align: "center" });
+        doc.text("de El Metropolitano", cxPod, yCortePodcast + 28.4, { align: "center" });
+        doc.setTextColor(29, 78, 216);
+        doc.text("en nuestra web", cxPod, yCortePodcast + 33.6, { align: "center" });
 
-        // Bajada breve
-        doc.setFont("helvetica", "normal");
-        doc.setFontSize(6.4);
-        doc.setTextColor(219, 234, 254);
-        doc.text("Análisis, entrevistas y crónica sonora", cxPod, yCortePodcast + 38.2, { align: "center" });
+        // Filete separador sutil
+        doc.setDrawColor(15, 23, 42);
+        doc.setLineWidth(0.25);
+        doc.line(xCol3 + 10, yCortePodcast + 37.2, xCol3 + wColInf3 - 10, yCortePodcast + 37.2);
 
-        // Botón CTA estilo banner publicitario
-        const wBtnPod = wColInf3 - 10;
-        const hBtnPod = 6.6;
-        const xBtnPod = xCol3 + 5;
-        const yBtnPod = yCortePodcast + 41.2;
-        doc.setFillColor(15, 23, 42);
-        doc.setDrawColor(254, 249, 195);
-        doc.setLineWidth(0.35);
-        doc.rect(xBtnPod, yBtnPod, wBtnPod, hBtnPod, "FD");
+        // Subtítulo descriptivo limpio
+        doc.setFont("helvetica", "bold");
+        doc.setFontSize(6.1);
+        doc.setTextColor(71, 85, 105);
+        doc.text("ANÁLISIS Y CRÓNICA SONORA", cxPod, yCortePodcast + 41.3, { align: "center" });
+
+        // Botón estilo afiche con triángulo Play vectorial (sin Unicode corrupto)
+        const wBtnPod = wColInf3 - 11;
+        const hBtnPod = 7.4;
+        const xBtnPod = xCol3 + 5.5;
+        const yBtnPod = yCortePodcast + 44.5;
+        doc.setFillColor(29, 78, 216);
+        doc.roundedRect(xBtnPod, yBtnPod, wBtnPod, hBtnPod, 1, 1, "F");
+
+        // Triángulo Play blanco dibujado con líneas vectoriales
+        const xPlay = xBtnPod + 7.5;
+        const yPlay = yBtnPod + hBtnPod / 2;
+        doc.setFillColor(254, 249, 195);
+        doc.triangle(xPlay, yPlay - 1.5, xPlay, yPlay + 1.5, xPlay + 2.5, yPlay, "F");
 
         doc.setFont("helvetica", "bold");
         doc.setFontSize(6.8);
-        doc.setTextColor(254, 249, 195);
-        doc.text("▶  ESCUCHAR EN LA WEB", cxPod, yBtnPod + 4.4, { align: "center" });
-
-        // Pie con dominio y redes
-        doc.setFont("helvetica", "bold");
-        doc.setFontSize(5.9);
         doc.setTextColor(255, 255, 255);
-        doc.text("elmetro-news-9rkg.vercel.app  ·  @elmetro_ve", cxPod, yCortePodcast + 52.8, { align: "center" });
+        doc.text("ESCUCHAR EPISODIOS", xBtnPod + wBtnPod / 2 + 1.8, yBtnPod + 4.8, { align: "center" });
 
-        // Todo el aviso del podcast es clicable hacia la sección Podcast
+        // Área clicable completa hacia la sección Podcast (sin URL escrita)
         doc.link(xCol3, yCortePodcast, wColInf3, hBoxPod, { url: URL_PODCAST });
 
         // =====================================================================
@@ -1347,7 +1376,7 @@
         const yAd = 257;
         const hAd = 25.5;
 
-        doc.setFillColor(15, 23, 42); // Azul Marino institucional
+        doc.setFillColor(15, 23, 42);
         doc.rect(margin, yAd, contentW, hAd, "F");
 
         doc.setDrawColor(254, 249, 195);
@@ -1371,22 +1400,21 @@
         doc.setTextColor(147, 197, 253);
         doc.text("Clic aquí para ver nuestro Media Kit: elmetro-news-9rkg.vercel.app/mediakit.html  ·  WhatsApp: +58 412 906 40 70", pageW / 2, yAd + 19.8, { align: "center" });
 
-        // Enlace clicable en todo el faldón publicitario hacia el Media Kit
         doc.link(margin, yAd, contentW, hAd, { url: URL_MEDIAKIT });
 
         // =====================================================================
-        // PIE DE PÁGINA (CON REDES SOCIALES CLICABLES)
+        // PIE DE PÁGINA CON REDES SOCIALES GRÁFICAS
         // =====================================================================
         doc.setFont("helvetica", "bold");
-        doc.setFontSize(6.3);
+        doc.setFontSize(6.2);
         doc.setTextColor(100, 116, 139);
         doc.text(
-          `EL METROPOLITANO  ·  ${fechaLarga}  ·  X E INSTAGRAM: @ELMETRO_VE`,
-          pageW / 2,
+          `EL METROPOLITANO  ·  ${fechaLarga}  ·  SÍGUENOS EN X E INSTAGRAM:`,
+          pageW / 2 - 14,
           pageH - 8.5,
           { align: "center" }
         );
-        doc.link(pageW / 2 + 24, pageH - 11.2, 34, 3.6, { url: URL_X });
+        dibujarRedesSociales(pageW / 2 + 37, pageH - 9.2, true);
 
         const anio = fechaObj.getFullYear();
         const mes = String(fechaObj.getMonth() + 1).padStart(2, "0");
