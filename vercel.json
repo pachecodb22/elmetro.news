@@ -1,6 +1,7 @@
 {
   "rewrites": [
     { "source": "/articulo/:id", "destination": "/api/articulo?id=:id" },
-    { "source": "/sitemap.xml", "destination": "/api/sitemap" }
+    { "source": "/sitemap.xml", "destination": "/api/sitemap" },
+    { "source": "/favicon.ico", "destination": "/favicon.svg" }
   ]
 }
