@@ -315,7 +315,7 @@
           <div class="bg-marino text-white p-5 border-t-4 border-rey">
             <span class="text-[11px] font-bold uppercase tracking-widest text-amber-200">Edición Impresa Digital</span>
             <h4 class="font-serif font-bold text-lg mt-1 leading-snug">Primera Plana de la jornada en PDF</h4>
-            <p class="text-xs text-slate-300 mt-2 leading-relaxed">Descarga nuestra primera plana diagramada estilo periódico impreso con fotografía principal, titulares destacados y columnas de opinión.</p>
+            <p class="text-xs text-slate-300 mt-2 leading-relaxed">Descarga nuestra primera plana diagramada estilo periódico impreso con fotografía principal, titulares destacados y llamada a nuestro podcast.</p>
             <button onclick="generarEdicionPDF()" class="mt-4 inline-block text-xs font-bold uppercase tracking-wider text-white border-b border-rey pb-0.5 hover:text-amber-200 transition">
               Descarga El Periódico aquí →
             </button>
@@ -929,14 +929,10 @@
           usadosIds.add(fallback.id);
         }
 
-        // 5. Nota breve superior de columna 3 + Bloque de Opinión (hasta 3 columnas)
+        // 5. Nota breve superior de columna 3
         const infCol3Top = ARTICULOS_GLOBALES.find(a => !usadosIds.has(a.id) && a.seccion !== "Opinión") ||
                            ARTICULOS_GLOBALES.find(a => !usadosIds.has(a.id));
         if (infCol3Top) usadosIds.add(infCol3Top.id);
-
-        const opiniones = ARTICULOS_GLOBALES
-          .filter(a => a.tipo === "opinion" || a.seccion === "Opinión")
-          .slice(0, 3);
 
         // Precargar imágenes de Principal, InfCol1 e InfCol2
         const aCargar = [principal, infCol1, infCol2].filter(Boolean);
@@ -1098,7 +1094,6 @@
           if (fotoP) {
             doc.addImage(fotoP.dataUrl, "JPEG", xFotoPrinc + 0.4, yApInicio + 0.4, wFotoPrinc - 0.8, hCajaFotoP - 0.8);
           } else {
-            // Respaldo gráfico institucional si la nota principal no tuviera imagen
             doc.setFillColor(15, 23, 42);
             doc.rect(xFotoPrinc + 0.4, yApInicio + 0.4, wFotoPrinc - 0.8, hCajaFotoP - 0.8, "F");
             doc.setFont("times", "bold");
@@ -1123,7 +1118,7 @@
         }
 
         // =====================================================================
-        // BLOQUE 3: TIRA HORIZONTAL DE 3 TITULARES BREVES (ESTILO EL NACIONAL)
+        // BLOQUE 3: TIRA HORIZONTAL DE 3 TITULARES BREVES
         // =====================================================================
         const yTiraTop = 125.5;
         const yTiraBot = 144.5;
@@ -1157,10 +1152,10 @@
         }
 
         // =====================================================================
-        // BLOQUE 4: CUERPO INFERIOR A 3 COLUMNAS (2 NOTAS CON FOTO ARRIBA + OPINIÓN)
+        // BLOQUE 4: CUERPO INFERIOR A 3 COLUMNAS (2 NOTAS CON FOTO ARRIBA + PODCAST)
         // =====================================================================
         const yInfTop = 147.5;
-        const yInfBot = 254.5; // 107 mm de altura para las 3 columnas
+        const yInfBot = 254.5;
         const gapInf = 4;
         const wColInf1 = 64;
         const wColInf2 = 64;
@@ -1176,7 +1171,7 @@
         doc.line(xCol2 - gapInf / 2, yInfTop, xCol2 - gapInf / 2, yInfBot);
         doc.line(xCol3 - gapInf / 2, yInfTop, xCol3 - gapInf / 2, yInfBot);
 
-        // Función auxiliar: renderiza columna con foto ARRIBA a todo el ancho y texto DEBAJO (cero choques)
+        // Función auxiliar: renderiza columna con foto ARRIBA a todo el ancho y texto DEBAJO
         const renderColumnaConFotoArriba = (nota, xCol, wCol, yIni, yFin) => {
           if (!nota) return;
           let yCur = yIni;
@@ -1221,9 +1216,9 @@
         renderColumnaConFotoArriba(infCol1, xCol1, wColInf1, yInfTop, yInfBot);
         renderColumnaConFotoArriba(infCol2, xCol2, wColInf2, yInfTop, yInfBot);
 
-        // Columna 3: Mitad superior (Nota rápida) + Mitad inferior (Recuadro OPINIÓN)
+        // Columna 3: Mitad superior (Nota rápida) + Mitad inferior (Aviso Podcast)
         let yC3 = yInfTop + 2.5;
-        const yCorteOpinion = 197;
+        const yCortePodcast = 200;
 
         if (infCol3Top) {
           doc.setFont("helvetica", "bold");
@@ -1240,7 +1235,7 @@
           yC3 += lTit3.length * 4 + 1;
 
           const txt3 = limpiarEtiquetasTexto(`${infCol3Top.bajada || ""} ${(infCol3Top.cuerpo || []).join(" ")}`);
-          const lin3 = Math.floor((yCorteOpinion - yC3 - 2) / 3.4);
+          const lin3 = Math.floor((yCortePodcast - yC3 - 2) / 3.4);
           if (lin3 > 0) {
             doc.setFont("times", "normal");
             doc.setFontSize(7.9);
@@ -1249,44 +1244,42 @@
           }
         }
 
-        // Recuadro de Opinión (abajo a la derecha, igual que El Nacional)
-        const hBoxOp = yInfBot - yCorteOpinion;
+        // Recuadro de aviso Podcast (sustituye al bloque de Opinión)
+        const hBoxPod = yInfBot - yCortePodcast;
         doc.setFillColor(254, 249, 195); // Amarillo suave institucional
         doc.setDrawColor(15, 23, 42);
         doc.setLineWidth(0.35);
-        doc.rect(xCol3, yCorteOpinion, wColInf3, hBoxOp, "FD");
+        doc.rect(xCol3, yCortePodcast, wColInf3, hBoxPod, "FD");
 
         doc.setFillColor(15, 23, 42);
-        doc.rect(xCol3, yCorteOpinion, wColInf3, 5.5, "F");
-        doc.setFont("times", "bold");
-        doc.setFontSize(8.5);
+        doc.rect(xCol3, yCortePodcast, wColInf3, 5.8, "F");
+        doc.setFont("helvetica", "bold");
+        doc.setFontSize(6.8);
         doc.setTextColor(254, 249, 195);
-        doc.text("Opinión", xCol3 + 2.5, yCorteOpinion + 3.9);
+        doc.text("PODCAST · EDICIÓN SONORA", xCol3 + wColInf3 / 2, yCortePodcast + 4, { align: "center" });
 
-        let yOp = yCorteOpinion + 9.2;
-        const listaOp = opiniones.length > 0 ? opiniones : cintillo3.slice(0, 2);
-        listaOp.forEach((op, idx) => {
-          if (yOp > yInfBot - 8) return;
-          doc.setFont("times", "bolditalic");
-          doc.setFontSize(8.5);
-          doc.setTextColor(17, 24, 39);
-          const lOpTit = doc.splitTextToSize(`“${op.titulo}”`, wColInf3 - 4.5).slice(0, 2);
-          doc.text(lOpTit, xCol3 + 2.2, yOp);
-          yOp += lOpTit.length * 3.5 + 0.5;
+        doc.setFont("times", "bold");
+        doc.setFontSize(11.5);
+        doc.setTextColor(15, 23, 42);
+        const lAvisoPod = doc.splitTextToSize(
+          "Escucha el podcast de El Metropolitano en nuestra web",
+          wColInf3 - 6
+        );
+        doc.text(lAvisoPod, xCol3 + wColInf3 / 2, yCortePodcast + 14.5, { align: "center" });
 
-          doc.setFont("helvetica", "bold");
-          doc.setFontSize(6.5);
-          doc.setTextColor(29, 78, 216);
-          doc.text(op.autor, xCol3 + 2.2, yOp);
-          yOp += 3.2;
+        doc.setDrawColor(29, 78, 216);
+        doc.setLineWidth(0.4);
+        doc.line(xCol3 + 8, yCortePodcast + 33.5, xCol3 + wColInf3 - 8, yCortePodcast + 33.5);
 
-          if (idx < listaOp.length - 1 && yOp < yInfBot - 8) {
-            doc.setDrawColor(203, 213, 225);
-            doc.setLineWidth(0.25);
-            doc.line(xCol3 + 2, yOp - 1, xCol3 + wColInf3 - 2, yOp - 1);
-            yOp += 2.2;
-          }
-        });
+        doc.setFont("helvetica", "bold");
+        doc.setFontSize(6.6);
+        doc.setTextColor(29, 78, 216);
+        doc.text("elmetro-news-9rkg.vercel.app", xCol3 + wColInf3 / 2, yCortePodcast + 39.5, { align: "center" });
+
+        doc.setFont("helvetica", "normal");
+        doc.setFontSize(6.2);
+        doc.setTextColor(71, 85, 105);
+        doc.text("Análisis, entrevistas y crónica sonora", xCol3 + wColInf3 / 2, yCortePodcast + 44.5, { align: "center" });
 
         // =====================================================================
         // BLOQUE 5: FALDÓN PUBLICITARIO INFERIOR (ESPACIO DISPONIBLE)
