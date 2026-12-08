@@ -778,8 +778,17 @@
       track.innerHTML = bloqueItems + '<span class="text-rey font-black select-none">///</span>' + bloqueItems;
       track.style.animationDuration = `${Math.max(24, titularesTicker.length * 7)}s`;
 
+      // Control de notas ya ubicadas en la cabecera para evitar duplicados en la cascada
+      const usadosCabecera = new Set();
+      const esFormatoEspecial = (a) =>
+        a.tipo === "opinion" || a.seccion === "Opinión" ||
+        a.tipo === "especial" || a.seccion === "Especiales" ||
+        a.seccion === "Podcast";
+
+      // 1. APERTURA PRINCIPAL: la más reciente marcada como "principal" (o la última publicada)
       const principal = lista.find(a => a.tipo === "principal") || lista[0];
       if (principal) {
+        usadosCabecera.add(principal.id);
         document.getElementById("noticia-principal").innerHTML = `
           <a href="/articulo/${principal.id}" class="block">
             ${principal.imagen ? `<div class="overflow-hidden mb-4 bg-slate-100"><img src="${principal.imagen}" alt="${principal.titulo}" class="w-full h-72 sm:h-96 object-cover group-hover:scale-[1.01] transition duration-500" /></div>` : ''}
@@ -790,7 +799,20 @@
           </a>`;
       }
 
-      const secundarias = lista.filter(a => a.tipo === "secundaria").slice(0, 2);
+      // 2. SECUNDARIAS (2 cupos): prioriza principales desplazadas y secundarias por orden cronológico
+      let secundarias = lista
+        .filter(a => !usadosCabecera.has(a.id) && (a.tipo === "principal" || a.tipo === "secundaria"))
+        .slice(0, 2);
+
+      // Si faltan cupos, rellena con las notas informativas más recientes
+      if (secundarias.length < 2) {
+        const extraSec = lista
+          .filter(a => !usadosCabecera.has(a.id) && !secundarias.some(s => s.id === a.id) && !esFormatoEspecial(a))
+          .slice(0, 2 - secundarias.length);
+        secundarias = [...secundarias, ...extraSec];
+      }
+      secundarias.forEach(a => usadosCabecera.add(a.id));
+
       document.getElementById("noticias-secundarias").innerHTML = secundarias.map(art => `
         <article class="group cursor-pointer flex flex-col justify-between">
           <a href="/articulo/${art.id}" class="block">
@@ -802,7 +824,19 @@
           <span class="text-[11px] text-slate-400 mt-3 block">${art.autor}</span>
         </article>`).join("");
 
-      const diarismo = lista.filter(a => a.tipo === "diarismo").slice(0, 5);
+      // 3. NOTICIAS · AL MINUTO (5 cupos): toma las más recientes no usadas arriba (incluye principales/secundarias desplazadas)
+      let diarismo = lista
+        .filter(a => !usadosCabecera.has(a.id) && !esFormatoEspecial(a))
+        .slice(0, 5);
+
+      // Si aún hay menos de 5 notas informativas en total, completa con cualquier publicación disponible
+      if (diarismo.length < 5) {
+        const extraDia = lista
+          .filter(a => !usadosCabecera.has(a.id) && !diarismo.some(d => d.id === a.id))
+          .slice(0, 5 - diarismo.length);
+        diarismo = [...diarismo, ...extraDia];
+      }
+
       document.getElementById("lista-diarismo").innerHTML = diarismo.map(art => `
         <article class="pt-3 first:pt-0 cursor-pointer group">
           <a href="/articulo/${art.id}" class="block">
