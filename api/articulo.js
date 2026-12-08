@@ -32,6 +32,20 @@ function escapeHtml(str) {
     .replace(/'/g, "&#39;");
 }
 
+function formatearFechaOrtografica(fechaObj, timeZone) {
+  const optsDia = timeZone ? { weekday: "long", timeZone } : { weekday: "long" };
+  const optsMes = timeZone ? { month: "long", timeZone } : { month: "long" };
+  const optsNumDia = timeZone ? { day: "numeric", timeZone } : { day: "numeric" };
+  const optsAnio = timeZone ? { year: "numeric", timeZone } : { year: "numeric" };
+
+  const diaSemana = fechaObj.toLocaleDateString("es-ES", optsDia);
+  const diaSemanaCapitalizado = diaSemana.charAt(0).toUpperCase() + diaSemana.slice(1).toLowerCase();
+  const diaMes = fechaObj.toLocaleDateString("es-ES", optsNumDia);
+  const mesMinuscula = fechaObj.toLocaleDateString("es-ES", optsMes).toLowerCase();
+  const anio = fechaObj.toLocaleDateString("es-ES", optsAnio);
+  return `${diaSemanaCapitalizado}, ${diaMes} de ${mesMinuscula} de ${anio}`;
+}
+
 function formatearParrafos(cuerpo) {
   const bloques = String(cuerpo || "").split(/\n\s*\n/).filter(p => p.trim() !== "");
   return bloques.map(bloque => {
@@ -120,8 +134,13 @@ export default async function handler(req, res) {
     const autorEsc = escapeHtml(art.autor || "Redacción El Metropolitano");
     const fuenteEsc = escapeHtml(art.fuente || "El Metropolitano");
     const imagenMeta = art.imagen_url ? escapeHtml(art.imagen_url) : `${SITE_URL}/og-default.png`;
-    const fechaFormateada = new Date(art.created_at).toLocaleDateString("es-ES", {
-      weekday: "long", day: "numeric", month: "long", year: "numeric"
+
+    // Fecha actual para el cintillo institucional superior
+    const fechaActualCabecera = formatearFechaOrtografica(new Date(), "America/Caracas");
+
+    // Fecha de publicación original para la firma del artículo
+    const fechaPublicacion = new Date(art.created_at).toLocaleDateString("es-ES", {
+      weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "America/Caracas"
     });
 
     const listaTicker = Array.isArray(ultimas) && ultimas.length > 0 ? ultimas : [art];
@@ -232,12 +251,12 @@ export default async function handler(req, res) {
   <div class="bg-marino text-white text-xs py-2 px-4">
     <div class="max-w-7xl mx-auto flex flex-wrap justify-between items-center gap-2">
       <div class="flex items-center space-x-3">
-        <span class="capitalize text-slate-300 font-medium">${fechaFormateada}</span>
+        <span id="fecha-actual" class="text-slate-300 font-medium">${fechaActualCabecera}</span>
         <span class="text-slate-600 hidden sm:inline">|</span>
         <span class="uppercase tracking-wider font-semibold text-amber-200 hidden sm:inline">Edición Digital</span>
       </div>
       <div class="flex items-center space-x-4">
-        <a href="/" class="hover:text-amber-200 transition font-semibold">🏠 Portada (Home)</a>
+        <a href="/" class="hover:text-amber-200 transition font-semibold">🏠 Inicio</a>
         <a href="/?sec=Podcast" class="hover:text-amber-200 transition flex items-center gap-1.5 font-medium">
           <span class="w-2 h-2 rounded-full bg-rey inline-block animate-pulse"></span>
           <span>Podcast</span>
@@ -261,11 +280,10 @@ export default async function handler(req, res) {
       </a>
     </div>
 
-    <!-- BARRA DE SECCIONES CON HOME -->
+    <!-- BARRA DE SECCIONES -->
     <nav class="border-y-2 border-marino bg-white sticky top-0 z-30">
       <div class="max-w-7xl mx-auto flex items-center justify-between py-2 px-2">
         <ul class="flex items-center space-x-1 sm:space-x-2 md:space-x-4 overflow-x-auto w-full text-sm font-bold tracking-tight whitespace-nowrap pb-1 md:pb-0">
-          <li><a href="/" class="px-2.5 py-1 rounded text-tinta hover:text-rey transition">🏠 Portada</a></li>
           ${navItemsHtml}
         </ul>
       </div>
@@ -305,7 +323,7 @@ export default async function handler(req, res) {
       <div>
         <span class="block text-sm text-marino font-bold">Por ${autorEsc}</span>
         ${art.rol_autor ? `<span class="block text-slate-500">${escapeHtml(art.rol_autor)}</span>` : ""}
-        <span class="block text-slate-400 mt-0.5 capitalize">${fechaFormateada} · Fuente: ${fuenteEsc}</span>
+        <span class="block text-slate-400 mt-0.5 capitalize">${fechaPublicacion} · Fuente: ${fuenteEsc}</span>
       </div>
       <div class="flex items-center gap-2">
         <button onclick="copiarEnlace()" id="btn-copiar" class="bg-slate-100 hover:bg-rey hover:text-white text-marino font-bold px-3 py-1.5 rounded transition">
@@ -357,9 +375,10 @@ export default async function handler(req, res) {
         <span class="block text-slate-400 mt-1">© 2026 El Metropolitano · Periodismo en Profundidad</span>
       </div>
       <div class="flex flex-wrap gap-4 font-semibold">
-        <a href="/" class="hover:text-amber-200">Portada</a>
         <a href="/?sec=Venezuela" class="hover:text-amber-200">Venezuela</a>
         <a href="/?sec=Internacional" class="hover:text-amber-200">Internacional</a>
+        <a href="/?sec=Deportes" class="hover:text-amber-200">Deportes</a>
+        <a href="/?sec=Cultura" class="hover:text-amber-200">Cultura</a>
         <a href="/?sec=Opinión" class="hover:text-amber-200">Opinión</a>
         <a href="https://wa.me/584129064070?text=Hola%2C%20me%20interesa%20publicidad%20en%20El%20Metropolitano" target="_blank" rel="noopener noreferrer" class="text-amber-200 hover:underline">Publicidad: +58 412 906 40 70</a>
       </div>
@@ -367,6 +386,16 @@ export default async function handler(req, res) {
   </footer>
 
   <script>
+    (function actualizarFechaCabecera() {
+      const el = document.getElementById("fecha-actual");
+      if (!el) return;
+      const ahora = new Date();
+      const diaSemana = ahora.toLocaleDateString("es-ES", { weekday: "long" });
+      const diaCap = diaSemana.charAt(0).toUpperCase() + diaSemana.slice(1).toLowerCase();
+      const mesMin = ahora.toLocaleDateString("es-ES", { month: "long" }).toLowerCase();
+      el.textContent = diaCap + ", " + ahora.getDate() + " de " + mesMin + " de " + ahora.getFullYear();
+    })();
+
     function copiarEnlace() {
       navigator.clipboard.writeText(window.location.href).then(() => {
         const btn = document.getElementById("btn-copiar");
