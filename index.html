@@ -102,7 +102,7 @@
             <span class="text-[10px]">▾</span>
           </button>
           <div id="menu-descarga-desktop" class="hidden absolute right-0 mt-1.5 w-64 bg-white border-2 border-marino rounded shadow-xl z-50 py-1.5 text-tinta">
-            <div class="px-3 py-1 text-[9px] font-extrabold uppercase tracking-wider text-slate-400">Primera Plana de Hoy</div>
+            <div class="px-3 py-1 text-[9px] font-extrabold uppercase tracking-wider text-slate-400">Primera Plana</div>
             <button onclick="cerrarMenusDescarga(); generarEdicion('pdf');" class="w-full text-left px-3 py-2 hover:bg-slate-100 transition flex items-start gap-2">
               <span class="text-sm leading-none">📄</span>
               <div>
@@ -236,7 +236,7 @@
             <button onclick="seleccionarDesdeMenu('Podcast')" class="w-full text-left px-3 py-1.5 hover:bg-slate-100 font-semibold">Podcast</button>
 
             <div class="my-1.5 border-t border-slate-200"></div>
-            <div class="px-3 py-1 text-[10px] font-extrabold uppercase tracking-wider text-slate-400">Primera Plana de Hoy</div>
+            <div class="px-3 py-1 text-[10px] font-extrabold uppercase tracking-wider text-slate-400">Primera Plana</div>
             <div class="px-2.5 pt-1 space-y-1.5">
               <div class="grid grid-cols-2 gap-1.5">
                 <button onclick="cerrarMenuDesplegable(); generarEdicion('pdf');" class="bg-rey hover:bg-blue-600 text-white font-bold px-2 py-1.5 rounded text-[11px] text-center transition">
@@ -521,6 +521,10 @@
     const SUPABASE_URL = "https://ozebjrugyqamizxkhxzy.supabase.co";
     const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im96ZWJqcnVneXFhbWl6eGtoeHp5Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYzMDc2MjYsImV4cCI6MjExMTg4MzYyNn0.M-1PKRKW_qAOs0t5AT3bN8uSdNCxLpX7qVNyq6FLnq4";
 
+    // La Primera Plana diagramada ocupa exactamente 8 notas:
+    // 1 apertura principal + 1 nota de oreja + 2 columnas inferiores con foto + 3 titulares en cintillo + 1 nota columna derecha
+    const CUPO_NOTAS_PRIMERA_PLANA = 8;
+
     if (window.pdfjsLib) {
       window.pdfjsLib.GlobalWorkerOptions.workerSrc =
         "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
@@ -529,12 +533,17 @@
     const supabaseClient = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
     let ARTICULOS_GLOBALES = [];
 
-    function formatearFechaOrtografica(fechaObj) {
-      const diaSemana = fechaObj.toLocaleDateString('es-ES', { weekday: 'long' });
+    function formatearFechaOrtografica(fechaObj, timeZone) {
+      const optsDia = timeZone ? { weekday: 'long', timeZone } : { weekday: 'long' };
+      const optsMes = timeZone ? { month: 'long', timeZone } : { month: 'long' };
+      const optsNum = timeZone ? { day: 'numeric', timeZone } : { day: 'numeric' };
+      const optsAnio = timeZone ? { year: 'numeric', timeZone } : { year: 'numeric' };
+
+      const diaSemana = fechaObj.toLocaleDateString('es-ES', optsDia);
       const diaSemanaCapitalizado = diaSemana.charAt(0).toUpperCase() + diaSemana.slice(1).toLowerCase();
-      const diaMes = fechaObj.getDate();
-      const mesMinuscula = fechaObj.toLocaleDateString('es-ES', { month: 'long' }).toLowerCase();
-      const anio = fechaObj.getFullYear();
+      const diaMes = fechaObj.toLocaleDateString('es-ES', optsNum);
+      const mesMinuscula = fechaObj.toLocaleDateString('es-ES', optsMes).toLowerCase();
+      const anio = fechaObj.toLocaleDateString('es-ES', optsAnio);
       return `${diaSemanaCapitalizado}, ${diaMes} de ${mesMinuscula} de ${anio}`;
     }
 
@@ -881,6 +890,89 @@
       window.scrollTo({ top: 0, behavior: "smooth" });
     }
 
+    // =========================================================================
+    // REGLAS DE ACTUALIZACIÓN ESCALONADA DE LA PRIMERA PLANA PDF (HORA CARACAS)
+    // 1. Antes de las 10:00 a. m.: edición del día anterior.
+    // 2. Desde las 10:00 a. m.:
+    //    - Si hay >= 8 notas de hoy: 100% noticias del día en curso.
+    //    - Si hay entre 1 y 7 notas de hoy: notas de hoy + relleno con las más recientes de ayer.
+    //    - Si hay 0 notas de hoy: edición completa del día anterior.
+    // 3. En la noche (>= 8:00 p. m.): incorpora automáticamente las notas nuevas de la tarde/noche.
+    // =========================================================================
+    function seleccionarEdicionPortadaPDF(articulos) {
+      const MIN_NOTAS = CUPO_NOTAS_PRIMERA_PLANA; // 8 notas
+      const ahora = new Date();
+
+      const partesCcs = new Intl.DateTimeFormat("en-CA", {
+        timeZone: "America/Caracas",
+        year: "numeric",
+        month: "2-digit",
+        day: "2-digit",
+        hour: "2-digit",
+        hour12: false
+      }).formatToParts(ahora);
+
+      const mapa = Object.fromEntries(partesCcs.map(p => [p.type, p.value]));
+      const fechaHoyStr = `${mapa.year}-${mapa.month}-${mapa.day}`;
+      const horaCcs = parseInt(mapa.hour, 10);
+
+      const baseHoy = new Date(`${fechaHoyStr}T12:00:00-04:00`);
+      const baseAyer = new Date(baseHoy.getTime() - 24 * 60 * 60 * 1000);
+      const fechaAyerStr = new Intl.DateTimeFormat("en-CA", {
+        timeZone: "America/Caracas",
+        year: "numeric",
+        month: "2-digit",
+        day: "2-digit"
+      }).format(baseAyer);
+
+      const diaCcsDe = (iso) => new Intl.DateTimeFormat("en-CA", {
+        timeZone: "America/Caracas",
+        year: "numeric",
+        month: "2-digit",
+        day: "2-digit"
+      }).format(new Date(iso));
+
+      const notasHoy = articulos.filter(a => diaCcsDe(a.created_at) === fechaHoyStr);
+      const notasAyer = articulos.filter(a => diaCcsDe(a.created_at) === fechaAyerStr);
+
+      const construirLoteAyer = () => ({
+        fechaObj: baseAyer,
+        fechaISO: fechaAyerStr,
+        articulos: notasAyer.length >= MIN_NOTAS ? notasAyer : articulos.slice(0, Math.max(MIN_NOTAS, 12))
+      });
+
+      // 1. Mañana temprano (antes de las 10:00 a. m.): edición del día anterior
+      if (horaCcs < 10) {
+        return construirLoteAyer();
+      }
+
+      // 2. Desde las 10:00 a. m. (incluye actualización nocturna automática):
+      // Caso A: Hay suficientes notas del día en curso (>= 8)
+      if (notasHoy.length >= MIN_NOTAS) {
+        return {
+          fechaObj: baseHoy,
+          fechaISO: fechaHoyStr,
+          articulos: notasHoy
+        };
+      }
+
+      // Caso B: Hay notas de hoy (1 a 7), se combinan con las más recientes de ayer para completar la plana
+      if (notasHoy.length > 0) {
+        const idsHoy = new Set(notasHoy.map(a => a.id));
+        const complemento = (notasAyer.length > 0 ? notasAyer : articulos)
+          .filter(a => !idsHoy.has(a.id));
+
+        return {
+          fechaObj: baseHoy,
+          fechaISO: fechaHoyStr,
+          articulos: [...notasHoy, ...complemento]
+        };
+      }
+
+      // Caso C: Aún no se ha publicado ninguna nota hoy -> edición del día anterior
+      return construirLoteAyer();
+    }
+
     // Carga robusta de imágenes (evita bloqueo CORS de Supabase en jsPDF)
     async function cargarImagenParaPDF(url) {
       if (!url) return null;
@@ -944,29 +1036,34 @@
       const URL_X = "https://x.com/elmetro_ve";
       const URL_IG = "https://instagram.com/elmetro_ve";
 
+      const edicionSeleccionada = seleccionarEdicionPortadaPDF(ARTICULOS_GLOBALES);
+      const listaEdicion = edicionSeleccionada.articulos;
+      const fechaObj = edicionSeleccionada.fechaObj;
+      const fechaISO = edicionSeleccionada.fechaISO;
+
       const usadosIds = new Set();
 
       const principal =
-        ARTICULOS_GLOBALES.find(a => a.tipo === "principal" && a.imagen) ||
-        ARTICULOS_GLOBALES.find(a => a.tipo === "principal") ||
-        ARTICULOS_GLOBALES.find(a => a.imagen) ||
-        ARTICULOS_GLOBALES[0];
+        listaEdicion.find(a => a.tipo === "principal" && a.imagen) ||
+        listaEdicion.find(a => a.tipo === "principal") ||
+        listaEdicion.find(a => a.imagen) ||
+        listaEdicion[0];
       if (principal) usadosIds.add(principal.id);
 
       const notaOreja =
-        ARTICULOS_GLOBALES.find(a => !usadosIds.has(a.id) && (a.seccion === "Cultura" || a.seccion === "Podcast" || a.seccion === "Deportes")) ||
-        ARTICULOS_GLOBALES.find(a => !usadosIds.has(a.id));
+        listaEdicion.find(a => !usadosIds.has(a.id) && (a.seccion === "Cultura" || a.seccion === "Podcast" || a.seccion === "Deportes")) ||
+        listaEdicion.find(a => !usadosIds.has(a.id));
       if (notaOreja) usadosIds.add(notaOreja.id);
 
-      const notasConFoto = ARTICULOS_GLOBALES.filter(a => !usadosIds.has(a.id) && a.imagen && a.seccion !== "Opinión");
-      const infCol1 = notasConFoto[0] || ARTICULOS_GLOBALES.find(a => !usadosIds.has(a.id) && a.seccion !== "Opinión");
+      const notasConFoto = listaEdicion.filter(a => !usadosIds.has(a.id) && a.imagen && a.seccion !== "Opinión");
+      const infCol1 = notasConFoto[0] || listaEdicion.find(a => !usadosIds.has(a.id) && a.seccion !== "Opinión");
       if (infCol1) usadosIds.add(infCol1.id);
 
-      const infCol2 = notasConFoto[1] || ARTICULOS_GLOBALES.find(a => !usadosIds.has(a.id) && a.seccion !== "Opinión");
+      const infCol2 = notasConFoto[1] || listaEdicion.find(a => !usadosIds.has(a.id) && a.seccion !== "Opinión");
       if (infCol2) usadosIds.add(infCol2.id);
 
       const cintillo3 = [];
-      for (const art of ARTICULOS_GLOBALES) {
+      for (const art of listaEdicion) {
         if (cintillo3.length >= 3) break;
         if (!usadosIds.has(art.id) && art.seccion !== "Opinión") {
           cintillo3.push(art);
@@ -974,14 +1071,14 @@
         }
       }
       while (cintillo3.length < 3) {
-        const fallback = ARTICULOS_GLOBALES.find(a => !usadosIds.has(a.id));
+        const fallback = listaEdicion.find(a => !usadosIds.has(a.id));
         if (!fallback) break;
         cintillo3.push(fallback);
         usadosIds.add(fallback.id);
       }
 
-      const infCol3Top = ARTICULOS_GLOBALES.find(a => !usadosIds.has(a.id) && a.seccion !== "Opinión") ||
-                         ARTICULOS_GLOBALES.find(a => !usadosIds.has(a.id));
+      const infCol3Top = listaEdicion.find(a => !usadosIds.has(a.id) && a.seccion !== "Opinión") ||
+                         listaEdicion.find(a => !usadosIds.has(a.id));
       if (infCol3Top) usadosIds.add(infCol3Top.id);
 
       const aCargar = [principal, infCol1, infCol2].filter(Boolean);
@@ -999,9 +1096,8 @@
       const margin = 9;
       const contentW = pageW - margin * 2;
 
-      const fechaObj = new Date();
       const fechaLarga = fechaObj.toLocaleDateString("es-ES", {
-        weekday: "long", day: "numeric", month: "long", year: "numeric"
+        weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "America/Caracas"
       }).toUpperCase();
 
       const dibujarRedesSociales = (xIni, yCentro, conEnlace = true) => {
@@ -1429,18 +1525,15 @@
       );
       dibujarRedesSociales(pageW / 2 + 37, pageH - 9.2, true);
 
-      return { doc, fechaObj };
+      return { doc, fechaISO };
     }
 
     // =========================================================================
     // RASTERIZA LA PRIMERA PLANA A BLOB PNG EN ALTA NITIDEZ
     // =========================================================================
     async function renderizarPrimeraPlanaBlobPNG() {
-      const { doc, fechaObj } = await construirDocumentoPDF();
-      const anio = fechaObj.getFullYear();
-      const mes = String(fechaObj.getMonth() + 1).padStart(2, "0");
-      const dia = String(fechaObj.getDate()).padStart(2, "0");
-      const nombreBase = `El_Metropolitano_Primera_Plana_${anio}-${mes}-${dia}`;
+      const { doc, fechaISO } = await construirDocumentoPDF();
+      const nombreBase = `El_Metropolitano_Primera_Plana_${fechaISO}`;
 
       const pdfBytes = doc.output("arraybuffer");
       const pdfDoc = await window.pdfjsLib.getDocument({ data: pdfBytes }).promise;
@@ -1493,11 +1586,8 @@
           const { blob, nombreBase } = await renderizarPrimeraPlanaBlobPNG();
           descargarBlobComoArchivo(blob, `${nombreBase}.png`);
         } else {
-          const { doc, fechaObj } = await construirDocumentoPDF();
-          const anio = fechaObj.getFullYear();
-          const mes = String(fechaObj.getMonth() + 1).padStart(2, "0");
-          const dia = String(fechaObj.getDate()).padStart(2, "0");
-          doc.save(`El_Metropolitano_Primera_Plana_${anio}-${mes}-${dia}.pdf`);
+          const { doc, fechaISO } = await construirDocumentoPDF();
+          doc.save(`El_Metropolitano_Primera_Plana_${fechaISO}.pdf`);
         }
       } catch (error) {
         console.error("Error generando la edición:", error);
@@ -1531,7 +1621,7 @@
         if (!blob) throw new Error("No se pudo generar la imagen");
 
         const archivoImagen = new File([blob], `${nombreBase}.png`, { type: "image/png" });
-        const textoCompartir = "Primera Plana de hoy en El Metropolitano 📰 Lee la edición completa en: https://elmetro-news-9rkg.vercel.app/ · @elmetro_ve";
+        const textoCompartir = "Primera Plana de El Metropolitano 📰 Lee la edición completa en: https://elmetro-news-9rkg.vercel.app/ · @elmetro_ve";
 
         if (navigator.canShare && navigator.canShare({ files: [archivoImagen] })) {
           await navigator.share({
