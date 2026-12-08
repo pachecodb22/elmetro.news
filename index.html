@@ -180,7 +180,6 @@
     <nav class="hidden lg:block border-y-2 border-marino bg-white sticky top-0 z-30">
       <div class="max-w-7xl mx-auto flex items-center justify-between gap-4 py-2.5 px-1">
         <div class="flex items-center flex-wrap gap-1 xl:gap-2 text-xs font-extrabold uppercase tracking-wider text-marino">
-          <button onclick="filtrarSeccion('Todas')" class="px-2.5 py-1 rounded hover:bg-slate-100 hover:text-rey transition">Portada</button>
           <button onclick="filtrarSeccion('Venezuela')" class="px-2.5 py-1 rounded hover:bg-slate-100 hover:text-rey transition">Venezuela</button>
           <button onclick="filtrarSeccion('Internacional')" class="px-2.5 py-1 rounded hover:bg-slate-100 hover:text-rey transition">Internacional</button>
           <button onclick="filtrarSeccion('Deportes')" class="px-2.5 py-1 rounded hover:bg-slate-100 hover:text-rey transition">Deportes</button>
@@ -228,10 +227,6 @@
             class="hidden absolute left-0 mt-2 w-64 bg-white border-2 border-marino rounded shadow-xl z-40 py-2 text-xs text-tinta"
           >
             <div class="px-3 py-1 text-[10px] font-extrabold uppercase tracking-wider text-slate-400">Secciones</div>
-            <button onclick="seleccionarDesdeMenu('Todas')" class="w-full text-left px-3 py-1.5 hover:bg-slate-100 font-semibold flex items-center justify-between">
-              <span>🏠 Portada</span>
-              <span class="text-[10px] text-slate-400">Inicio</span>
-            </button>
             <button onclick="seleccionarDesdeMenu('Venezuela')" class="w-full text-left px-3 py-1.5 hover:bg-slate-100 font-semibold">Venezuela</button>
             <button onclick="seleccionarDesdeMenu('Internacional')" class="w-full text-left px-3 py-1.5 hover:bg-slate-100 font-semibold">Internacional</button>
             <button onclick="seleccionarDesdeMenu('Deportes')" class="w-full text-left px-3 py-1.5 hover:bg-slate-100 font-semibold">Deportes</button>
@@ -318,12 +313,12 @@
         </div>
 
         <aside class="lg:col-span-4 flex flex-col justify-between gap-6">
-          <!-- BLOQUE 1: DIARISMO AL MINUTO (MÁXIMO 5 NOTAS) -->
+          <!-- BLOQUE 1: NOTICIAS AL MINUTO (MÁXIMO 5 NOTAS) -->
           <div>
             <div class="flex items-center justify-between border-b-2 border-marino pb-1.5 mb-4">
               <h3 class="font-sans font-extrabold uppercase tracking-wider text-sm text-marino flex items-center gap-2">
                 <span class="w-2.5 h-2.5 bg-rey inline-block"></span>
-                Diarismo · Al Minuto
+                Noticias · Al Minuto
               </h3>
               <span class="text-[11px] font-semibold text-rey uppercase">Hoy</span>
             </div>
@@ -1545,7 +1540,6 @@
             files: [archivoImagen]
           });
         } else {
-          // Respaldo para navegadores de escritorio: descarga el PNG y abre WhatsApp con el mensaje
           descargarBlobComoArchivo(blob, `${nombreBase}.png`);
           const urlWa = `https://wa.me/?text=${encodeURIComponent(textoCompartir)}`;
           window.open(urlWa, "_blank", "noopener,noreferrer");
