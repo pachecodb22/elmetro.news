@@ -513,6 +513,65 @@ def eliminar_articulo(articulo_id) -> bool:
         return False
 
 
+def aplicar_cascada_portada(articulo_id, tipo_nuevo: str, publicado: bool) -> list[str]:
+    """
+    Reorganiza automáticamente la jerarquía en Supabase al publicar o actualizar:
+    - Si entra una 'principal' publicada: las anteriores 'principal' pasan a 'secundaria'
+      y el excedente de 'secundaria' (más de 2) baja a 'diarismo'.
+    - Si entra una 'secundaria' publicada: conserva máximo 2 'secundaria' y el excedente
+      baja a 'diarismo'.
+    """
+    if not publicado or tipo_nuevo not in ("principal", "secundaria"):
+        return []
+
+    avisos = []
+    try:
+        supabase = obtener_cliente_supabase()
+
+        # 1. Si la nota nueva es Principal, degradar las Principales anteriores a Secundaria
+        if tipo_nuevo == "principal":
+            res_prin = (
+                supabase.table("articulos")
+                .select("id, titulo")
+                .eq("publicado", True)
+                .eq("tipo", "principal")
+                .neq("id", articulo_id)
+                .order("created_at", desc=True)
+                .execute()
+            )
+            principales_previas = res_prin.data or []
+            if principales_previas:
+                ids_prin = [a["id"] for a in principales_previas]
+                supabase.table("articulos").update({"tipo": "secundaria"}).in_("id", ids_prin).execute()
+                for a in principales_previas:
+                    avisos.append(f"«{a.get('titulo', 'Nota')}» bajó de Principal a Secundaria.")
+
+        # 2. Garantizar que nunca haya más de 2 notas en 'secundaria'
+        res_sec = (
+            supabase.table("articulos")
+            .select("id, titulo")
+            .eq("publicado", True)
+            .eq("tipo", "secundaria")
+            .neq("id", articulo_id)
+            .order("created_at", desc=True)
+            .execute()
+        )
+        secundarias_previas = res_sec.data or []
+        cupo_restante_sec = 1 if tipo_nuevo == "secundaria" else 2
+
+        if len(secundarias_previas) > cupo_restante_sec:
+            excedentes = secundarias_previas[cupo_restante_sec:]
+            ids_exc = [a["id"] for a in excedentes]
+            supabase.table("articulos").update({"tipo": "diarismo"}).in_("id", ids_exc).execute()
+            for a in excedentes:
+                avisos.append(f"«{a.get('titulo', 'Nota')}» bajó de Secundaria a Al Minuto.")
+
+    except Exception as exc:
+        st.warning(f"La nota se guardó, pero hubo un aviso al reordenar la portada: {exc}")
+
+    return avisos
+
+
 # ==============================================================================
 # GESTIÓN DE AUTORES (CON FIRMA AUTOMÁTICA DEL REDACTOR CONECTADO)
 # ==============================================================================
@@ -943,7 +1002,11 @@ def render_formulario_wordpress(articulo_existente: dict | None = None):
                 if es_edicion:
                     art_guardado = actualizar_articulo(art_id, payload)
                     if art_guardado:
-                        st.session_state["wp_flash_msg"] = "✅ Entrada actualizada correctamente en El Metropolitano."
+                        avisos_cascada = aplicar_cascada_portada(art_id, tipo, publicado)
+                        resumen_cascada = (" " + " ".join(avisos_cascada)) if avisos_cascada else ""
+                        st.session_state["wp_flash_msg"] = (
+                            f"✅ Entrada actualizada correctamente en El Metropolitano.{resumen_cascada}"
+                        )
                         if publicado:
                             st.session_state["wp_articulo_difundir"] = art_guardado
                         st.session_state["wp_id_cargado"] = None
@@ -952,7 +1015,14 @@ def render_formulario_wordpress(articulo_existente: dict | None = None):
                 else:
                     art_creado = guardar_articulo(payload)
                     if art_creado:
-                        st.session_state["wp_flash_msg"] = "✅ Entrada publicada/guardada correctamente en El Metropolitano."
+                        nuevo_id = art_creado.get("id")
+                        avisos_cascada = (
+                            aplicar_cascada_portada(nuevo_id, tipo, publicado) if nuevo_id else []
+                        )
+                        resumen_cascada = (" " + " ".join(avisos_cascada)) if avisos_cascada else ""
+                        st.session_state["wp_flash_msg"] = (
+                            f"✅ Entrada publicada/guardada correctamente en El Metropolitano.{resumen_cascada}"
+                        )
                         if publicado:
                             st.session_state["wp_articulo_difundir"] = art_creado
                         st.session_state[f"wp_quill_seed_{scope}"] = ""
