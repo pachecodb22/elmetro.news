@@ -95,14 +95,14 @@
 
       <!-- BOTONES EN BARRA SUPERIOR: ESCRITORIO (lg+) -->
       <div class="hidden lg:flex items-center space-x-3 shrink-0">
-        <!-- BOTÓN DESPLEGABLE PDF / IMAGEN -->
+        <!-- BOTÓN DESPLEGABLE PDF / IMAGEN / COMPARTIR -->
         <div id="contenedor-descarga-desktop" class="relative">
           <button id="btn-descargar-pdf" onclick="toggleMenuDescarga('menu-descarga-desktop', event)" class="bg-rey hover:bg-blue-600 text-white font-bold px-3 py-1 rounded text-[11px] tracking-wide transition flex items-center gap-1.5 shadow-sm">
             <span>📥 Descarga El Periódico aquí</span>
             <span class="text-[10px]">▾</span>
           </button>
-          <div id="menu-descarga-desktop" class="hidden absolute right-0 mt-1.5 w-56 bg-white border-2 border-marino rounded shadow-xl z-50 py-1.5 text-tinta">
-            <div class="px-3 py-1 text-[9px] font-extrabold uppercase tracking-wider text-slate-400">Elegir formato de Primera Plana</div>
+          <div id="menu-descarga-desktop" class="hidden absolute right-0 mt-1.5 w-64 bg-white border-2 border-marino rounded shadow-xl z-50 py-1.5 text-tinta">
+            <div class="px-3 py-1 text-[9px] font-extrabold uppercase tracking-wider text-slate-400">Primera Plana de Hoy</div>
             <button onclick="cerrarMenusDescarga(); generarEdicion('pdf');" class="w-full text-left px-3 py-2 hover:bg-slate-100 transition flex items-start gap-2">
               <span class="text-sm leading-none">📄</span>
               <div>
@@ -110,11 +110,18 @@
                 <div class="text-[10px] text-slate-500">Con enlaces interactivos a la web</div>
               </div>
             </button>
-            <button onclick="cerrarMenusDescarga(); generarEdicion('png');" class="w-full text-left px-3 py-2 hover:bg-amber-50 transition flex items-start gap-2 border-t border-slate-100">
+            <button onclick="cerrarMenusDescarga(); generarEdicion('png');" class="w-full text-left px-3 py-2 hover:bg-slate-100 transition flex items-start gap-2 border-t border-slate-100">
               <span class="text-sm leading-none">🖼️</span>
               <div>
                 <div class="text-xs font-extrabold text-rey">Descargar como Imagen</div>
-                <div class="text-[10px] text-slate-500">PNG ideal para WhatsApp y redes</div>
+                <div class="text-[10px] text-slate-500">PNG en alta nitidez</div>
+              </div>
+            </button>
+            <button onclick="cerrarMenusDescarga(); compartirPrimeraPlana();" class="w-full text-left px-3 py-2 bg-amber-50/70 hover:bg-amarillo transition flex items-start gap-2 border-t border-slate-200">
+              <span class="text-sm leading-none">📲</span>
+              <div>
+                <div class="text-xs font-extrabold text-marino">Compartir Primera Plana</div>
+                <div class="text-[10px] text-slate-600">Enviar imagen por WhatsApp o redes</div>
               </div>
             </button>
           </div>
@@ -234,17 +241,20 @@
             <button onclick="seleccionarDesdeMenu('Podcast')" class="w-full text-left px-3 py-1.5 hover:bg-slate-100 font-semibold">Podcast</button>
 
             <div class="my-1.5 border-t border-slate-200"></div>
-            <div class="px-3 py-1 text-[10px] font-extrabold uppercase tracking-wider text-slate-400">Descarga El Periódico</div>
+            <div class="px-3 py-1 text-[10px] font-extrabold uppercase tracking-wider text-slate-400">Primera Plana de Hoy</div>
             <div class="px-2.5 pt-1 space-y-1.5">
               <div class="grid grid-cols-2 gap-1.5">
                 <button onclick="cerrarMenuDesplegable(); generarEdicion('pdf');" class="bg-rey hover:bg-blue-600 text-white font-bold px-2 py-1.5 rounded text-[11px] text-center transition">
                   📄 PDF
                 </button>
-                <button onclick="cerrarMenuDesplegable(); generarEdicion('png');" class="bg-marino hover:bg-slate-800 text-amarillo font-bold px-2 py-1.5 rounded text-[11px] text-center transition">
+                <button onclick="cerrarMenuDesplegable(); generarEdicion('png');" class="bg-marino hover:bg-slate-800 text-white font-bold px-2 py-1.5 rounded text-[11px] text-center transition">
                   🖼️ Imagen
                 </button>
               </div>
-              <button onclick="cerrarMenuDesplegable(); abrirModalApoyanos();" class="w-full bg-amarillo hover:bg-amber-200 text-marino font-extrabold px-2.5 py-1.5 rounded text-[11px] text-left flex items-center gap-1.5 border border-amber-300 transition">
+              <button onclick="cerrarMenuDesplegable(); compartirPrimeraPlana();" class="w-full bg-amarillo hover:bg-amber-200 text-marino font-extrabold px-2.5 py-1.5 rounded text-[11px] text-center flex items-center justify-center gap-1.5 border border-amber-400 transition">
+                <span>📲 Compartir Primera Plana</span>
+              </button>
+              <button onclick="cerrarMenuDesplegable(); abrirModalApoyanos();" class="w-full bg-slate-100 hover:bg-slate-200 text-marino font-extrabold px-2.5 py-1.5 rounded text-[11px] text-left flex items-center gap-1.5 border border-slate-300 transition">
                 <span>💛 Apóyanos</span>
               </button>
               <a href="#podcast-section" onclick="cerrarMenuDesplegable(); filtrarSeccion('Podcast');" class="w-full bg-white hover:bg-slate-100 text-marino font-bold px-2.5 py-1.5 rounded text-[11px] flex items-center gap-1.5 border border-slate-300 transition">
@@ -339,17 +349,20 @@
             </div>
           </div>
 
-          <!-- BLOQUE 3: EDICIÓN IMPRESA DIGITAL (PDF O IMAGEN) -->
+          <!-- BLOQUE 3: EDICIÓN IMPRESA DIGITAL (PDF, IMAGEN Y COMPARTIR) -->
           <div class="bg-marino text-white p-5 border-t-4 border-rey">
             <span class="text-[11px] font-bold uppercase tracking-widest text-amber-200">Edición Impresa Digital</span>
             <h4 class="font-serif font-bold text-lg mt-1 leading-snug">Primera Plana de la jornada</h4>
-            <p class="text-xs text-slate-300 mt-2 leading-relaxed">Descarga nuestra primera plana diagramada estilo periódico impreso en PDF interactivo o en imagen lista para compartir.</p>
+            <p class="text-xs text-slate-300 mt-2 leading-relaxed">Descarga nuestra primera plana diagramada estilo periódico impreso o compártela directo por WhatsApp y redes.</p>
             <div class="mt-4 flex flex-wrap gap-2">
               <button onclick="generarEdicion('pdf')" class="bg-rey hover:bg-blue-600 text-white text-[11px] font-bold uppercase tracking-wider px-3 py-1.5 rounded transition">
-                📄 Descargar PDF
+                📄 PDF
               </button>
-              <button onclick="generarEdicion('png')" class="bg-amarillo hover:bg-amber-200 text-marino text-[11px] font-extrabold uppercase tracking-wider px-3 py-1.5 rounded transition">
-                🖼️ Descargar Imagen
+              <button onclick="generarEdicion('png')" class="bg-white hover:bg-slate-100 text-marino text-[11px] font-extrabold uppercase tracking-wider px-3 py-1.5 rounded transition">
+                🖼️ Imagen
+              </button>
+              <button onclick="compartirPrimeraPlana()" class="bg-amarillo hover:bg-amber-200 text-marino text-[11px] font-extrabold uppercase tracking-wider px-3 py-1.5 rounded transition">
+                📲 Compartir
               </button>
             </div>
           </div>
@@ -498,6 +511,7 @@
           <li><button onclick="filtrarSeccion('Podcast')" class="hover:text-white">Podcast</button></li>
           <li><button onclick="generarEdicion('pdf')" class="hover:text-amber-200 font-semibold">Descarga El Periódico (PDF)</button></li>
           <li><button onclick="generarEdicion('png')" class="hover:text-amber-200 font-semibold">Descarga El Periódico (Imagen)</button></li>
+          <li><button onclick="compartirPrimeraPlana()" class="hover:text-amber-200 font-semibold">Compartir Primera Plana</button></li>
           <li><button onclick="abrirModalApoyanos()" class="hover:text-amber-200 font-semibold">Apóyanos (Pago Móvil / Binance)</button></li>
           <li><a href="/mediakit.html" class="hover:text-amber-200 font-semibold">Media Kit y Tarifas</a></li>
           <li><a href="https://wa.me/584129064070?text=Hola%2C%20me%20interesa%20publicidad%20en%20El%20Metropolitano" target="_blank" rel="noopener noreferrer" class="hover:text-amber-200">Publicidad: +58 412 906 40 70</a></li>
@@ -937,7 +951,6 @@
 
       const usadosIds = new Set();
 
-      // 1. Noticia Principal
       const principal =
         ARTICULOS_GLOBALES.find(a => a.tipo === "principal" && a.imagen) ||
         ARTICULOS_GLOBALES.find(a => a.tipo === "principal") ||
@@ -945,13 +958,11 @@
         ARTICULOS_GLOBALES[0];
       if (principal) usadosIds.add(principal.id);
 
-      // 2. Oreja superior derecha
       const notaOreja =
         ARTICULOS_GLOBALES.find(a => !usadosIds.has(a.id) && (a.seccion === "Cultura" || a.seccion === "Podcast" || a.seccion === "Deportes")) ||
         ARTICULOS_GLOBALES.find(a => !usadosIds.has(a.id));
       if (notaOreja) usadosIds.add(notaOreja.id);
 
-      // 3. Dos noticias inferiores con foto grande arriba del titular
       const notasConFoto = ARTICULOS_GLOBALES.filter(a => !usadosIds.has(a.id) && a.imagen && a.seccion !== "Opinión");
       const infCol1 = notasConFoto[0] || ARTICULOS_GLOBALES.find(a => !usadosIds.has(a.id) && a.seccion !== "Opinión");
       if (infCol1) usadosIds.add(infCol1.id);
@@ -959,7 +970,6 @@
       const infCol2 = notasConFoto[1] || ARTICULOS_GLOBALES.find(a => !usadosIds.has(a.id) && a.seccion !== "Opinión");
       if (infCol2) usadosIds.add(infCol2.id);
 
-      // 4. Cintillo central de 3 titulares breves
       const cintillo3 = [];
       for (const art of ARTICULOS_GLOBALES) {
         if (cintillo3.length >= 3) break;
@@ -975,12 +985,10 @@
         usadosIds.add(fallback.id);
       }
 
-      // 5. Nota breve superior de columna 3
       const infCol3Top = ARTICULOS_GLOBALES.find(a => !usadosIds.has(a.id) && a.seccion !== "Opinión") ||
                          ARTICULOS_GLOBALES.find(a => !usadosIds.has(a.id));
       if (infCol3Top) usadosIds.add(infCol3Top.id);
 
-      // Precargar imágenes
       const aCargar = [principal, infCol1, infCol2].filter(Boolean);
       const fotosMap = {};
       await Promise.all(
@@ -994,7 +1002,7 @@
       const pageW = 210;
       const pageH = 297;
       const margin = 9;
-      const contentW = pageW - margin * 2; // 192 mm
+      const contentW = pageW - margin * 2;
 
       const fechaObj = new Date();
       const fechaLarga = fechaObj.toLocaleDateString("es-ES", {
@@ -1028,11 +1036,9 @@
         }
       };
 
-      // Fondo papel periódico clásico
       doc.setFillColor(250, 248, 243);
       doc.rect(0, 0, pageW, pageH, "F");
 
-      // Marco exterior fino
       doc.setDrawColor(15, 23, 42);
       doc.setLineWidth(0.35);
       doc.rect(margin - 1.5, 7, contentW + 3, pageH - 14);
@@ -1075,7 +1081,6 @@
       doc.setLineWidth(0.9);
       doc.line(margin, yTop + 27.6, margin + wMancheta, yTop + 27.6);
 
-      // Oreja Derecha
       doc.setFillColor(241, 245, 249);
       doc.setDrawColor(15, 23, 42);
       doc.setLineWidth(0.35);
@@ -1433,7 +1438,45 @@
     }
 
     // =========================================================================
-    // DESCARGA UNIFICADA: PDF O IMAGEN PNG EN ALTA RESOLUCIÓN
+    // RASTERIZA LA PRIMERA PLANA A BLOB PNG EN ALTA NITIDEZ
+    // =========================================================================
+    async function renderizarPrimeraPlanaBlobPNG() {
+      const { doc, fechaObj } = await construirDocumentoPDF();
+      const anio = fechaObj.getFullYear();
+      const mes = String(fechaObj.getMonth() + 1).padStart(2, "0");
+      const dia = String(fechaObj.getDate()).padStart(2, "0");
+      const nombreBase = `El_Metropolitano_Primera_Plana_${anio}-${mes}-${dia}`;
+
+      const pdfBytes = doc.output("arraybuffer");
+      const pdfDoc = await window.pdfjsLib.getDocument({ data: pdfBytes }).promise;
+      const pagina = await pdfDoc.getPage(1);
+
+      const viewport = pagina.getViewport({ scale: 2.6 });
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.round(viewport.width);
+      canvas.height = Math.round(viewport.height);
+      const ctx = canvas.getContext("2d");
+
+      await pagina.render({ canvasContext: ctx, viewport }).promise;
+
+      const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/png"));
+      return { blob, nombreBase };
+    }
+
+    function descargarBlobComoArchivo(blob, nombreArchivo) {
+      if (!blob) return;
+      const urlObj = URL.createObjectURL(blob);
+      const enlace = document.createElement("a");
+      enlace.href = urlObj;
+      enlace.download = nombreArchivo;
+      document.body.appendChild(enlace);
+      enlace.click();
+      document.body.removeChild(enlace);
+      URL.revokeObjectURL(urlObj);
+    }
+
+    // =========================================================================
+    // DESCARGA UNIFICADA: PDF O IMAGEN PNG
     // =========================================================================
     async function generarEdicion(formato = "pdf") {
       if (!ARTICULOS_GLOBALES.length) {
@@ -1451,39 +1494,15 @@
       }
 
       try {
-        const { doc, fechaObj } = await construirDocumentoPDF();
-        const anio = fechaObj.getFullYear();
-        const mes = String(fechaObj.getMonth() + 1).padStart(2, "0");
-        const dia = String(fechaObj.getDate()).padStart(2, "0");
-        const nombreBase = `El_Metropolitano_Primera_Plana_${anio}-${mes}-${dia}`;
-
         if (formato === "png") {
-          const pdfBytes = doc.output("arraybuffer");
-          const pdfDoc = await window.pdfjsLib.getDocument({ data: pdfBytes }).promise;
-          const pagina = await pdfDoc.getPage(1);
-
-          // Escala 2.6 (~220 DPI): imagen nítida y ligera para WhatsApp / Instagram
-          const viewport = pagina.getViewport({ scale: 2.6 });
-          const canvas = document.createElement("canvas");
-          canvas.width = Math.round(viewport.width);
-          canvas.height = Math.round(viewport.height);
-          const ctx = canvas.getContext("2d");
-
-          await pagina.render({ canvasContext: ctx, viewport }).promise;
-
-          canvas.toBlob((blob) => {
-            if (!blob) return;
-            const urlObj = URL.createObjectURL(blob);
-            const enlace = document.createElement("a");
-            enlace.href = urlObj;
-            enlace.download = `${nombreBase}.png`;
-            document.body.appendChild(enlace);
-            enlace.click();
-            document.body.removeChild(enlace);
-            URL.revokeObjectURL(urlObj);
-          }, "image/png");
+          const { blob, nombreBase } = await renderizarPrimeraPlanaBlobPNG();
+          descargarBlobComoArchivo(blob, `${nombreBase}.png`);
         } else {
-          doc.save(`${nombreBase}.pdf`);
+          const { doc, fechaObj } = await construirDocumentoPDF();
+          const anio = fechaObj.getFullYear();
+          const mes = String(fechaObj.getMonth() + 1).padStart(2, "0");
+          const dia = String(fechaObj.getDate()).padStart(2, "0");
+          doc.save(`El_Metropolitano_Primera_Plana_${anio}-${mes}-${dia}.pdf`);
         }
       } catch (error) {
         console.error("Error generando la edición:", error);
@@ -1496,7 +1515,54 @@
       }
     }
 
-    // Alias de compatibilidad por si alguna referencia externa llama al nombre anterior
+    // =========================================================================
+    // COMPARTIR PRIMERA PLANA EN IMAGEN POR WHATSAPP O REDES (WEB SHARE API)
+    // =========================================================================
+    async function compartirPrimeraPlana() {
+      if (!ARTICULOS_GLOBALES.length) {
+        alert("Aún se están cargando las noticias de la edición. Intenta en unos segundos.");
+        return;
+      }
+
+      const btnPdf = document.getElementById("btn-descargar-pdf");
+      const textoOriginalBtn = btnPdf ? btnPdf.innerHTML : "";
+      if (btnPdf) {
+        btnPdf.disabled = true;
+        btnPdf.innerHTML = "<span>⏳ Preparando para compartir...</span>";
+      }
+
+      try {
+        const { blob, nombreBase } = await renderizarPrimeraPlanaBlobPNG();
+        if (!blob) throw new Error("No se pudo generar la imagen");
+
+        const archivoImagen = new File([blob], `${nombreBase}.png`, { type: "image/png" });
+        const textoCompartir = "Primera Plana de hoy en El Metropolitano 📰 Lee la edición completa en: https://elmetro-news-9rkg.vercel.app/ · @elmetro_ve";
+
+        if (navigator.canShare && navigator.canShare({ files: [archivoImagen] })) {
+          await navigator.share({
+            title: "Primera Plana — El Metropolitano",
+            text: textoCompartir,
+            files: [archivoImagen]
+          });
+        } else {
+          // Respaldo para navegadores de escritorio: descarga el PNG y abre WhatsApp con el mensaje
+          descargarBlobComoArchivo(blob, `${nombreBase}.png`);
+          const urlWa = `https://wa.me/?text=${encodeURIComponent(textoCompartir)}`;
+          window.open(urlWa, "_blank", "noopener,noreferrer");
+        }
+      } catch (error) {
+        if (error && error.name !== "AbortError") {
+          console.error("Error al compartir primera plana:", error);
+          alert("No se pudo abrir el menú de compartir. Puedes descargar la imagen PNG y enviarla manualmente.");
+        }
+      } finally {
+        if (btnPdf) {
+          btnPdf.disabled = false;
+          btnPdf.innerHTML = textoOriginalBtn;
+        }
+      }
+    }
+
     function generarEdicionPDF() {
       return generarEdicion("pdf");
     }
