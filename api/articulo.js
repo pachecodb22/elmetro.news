@@ -2,6 +2,8 @@ const SUPABASE_URL = "https://ozebjrugyqamizxkhxzy.supabase.co";
 const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im96ZWJqcnVneXFhbWl6eGtoeHp5Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYzMDc2MjYsImV4cCI6MjExMTg4MzYyNn0.M-1PKRKW_qAOs0t5AT3bN8uSdNCxLpX7qVNyq6FLnq4";
 const SITE_URL = "https://elmetro-news-9rkg.vercel.app";
 
+const FAVICON_SVG_DATA_URI = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='10' fill='%230F172A'/%3E%3Crect x='8' y='52' width='48' height='5' rx='1.5' fill='%231D4ED8'/%3E%3Ctext x='32' y='44' text-anchor='middle' font-family='Georgia, serif' font-weight='900' font-size='40' fill='%23FFFFFF'%3EM%3C/text%3E%3C/svg%3E";
+
 // =========================================================================
 // MONETIZACIÓN AUTOMÁTICA (HILLTOPADS · ZONA: CIERRE ARTÍCULO 300x250)
 // Si algún día vacías esta constante (""), volverá el banner directo de WhatsApp.
@@ -118,7 +120,10 @@ export default async function handler(req, res) {
 
     if (!Array.isArray(datos) || datos.length === 0) {
       return res.status(404).send(`
-        <!DOCTYPE html><html lang="es"><head><meta charset="UTF-8"><title>Noticia no encontrada · El Metropolitano</title></head>
+        <!DOCTYPE html><html lang="es"><head><meta charset="UTF-8"><title>Noticia no encontrada · El Metropolitano</title>
+        <link rel="icon" type="image/svg+xml" href="${FAVICON_SVG_DATA_URI}" />
+        <link rel="apple-touch-icon" href="${FAVICON_SVG_DATA_URI}" />
+        </head>
         <body style="font-family:sans-serif;text-align:center;padding:4rem;">
           <h1>Artículo no encontrado</h1>
           <p>Es posible que haya sido retirado o el enlace sea incorrecto.</p>
@@ -184,6 +189,10 @@ export default async function handler(req, res) {
   <title>${tituloEsc} — El Metropolitano</title>
   <meta name="description" content="${bajadaEsc}" />
   <link rel="canonical" href="${urlCanonica}" />
+
+  <!-- Favicon Monograma El Metropolitano -->
+  <link rel="icon" type="image/svg+xml" href="${FAVICON_SVG_DATA_URI}" />
+  <link rel="apple-touch-icon" href="${FAVICON_SVG_DATA_URI}" />
 
   <!-- Open Graph / WhatsApp / Facebook -->
   <meta property="og:type" content="article" />
