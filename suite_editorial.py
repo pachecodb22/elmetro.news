@@ -15,9 +15,71 @@ st.set_page_config(
     initial_sidebar_state="expanded",
 )
 
+# ==============================================================================
+# CONFIGURACIÓN DE SUPABASE Y PORTAL
+# ==============================================================================
+SUPABASE_URL = st.secrets.get(
+    "SUPABASE_URL",
+    os.getenv("SUPABASE_URL", "https://ozebjrugyqamizxkhxzy.supabase.co"),
+)
+SUPABASE_KEY = st.secrets.get(
+    "SUPABASE_KEY",
+    os.getenv("SUPABASE_KEY", "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im96ZWJqcnVneXFhbWl6eGtoeHp5Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYzMDc2MjYsImV4cCI6MjExMTg4MzYyNn0.M-1PKRKW_qAOs0t5AT3bN8uSdNCxLpX7qVNyq6FLnq4"),
+)
+CODIGO_INVITACION_REDACCION = str(
+    st.secrets.get("CODIGO_REDACCION", os.getenv("CODIGO_REDACCION", "ELMETRO2026"))
+).strip()
+
+BUCKET_MULTIMEDIA = "multimedia"
+PORTAL_BASE_URL = "https://elmetro-news-9rkg.vercel.app"
+
+AUTORES_PREDETERMINADOS = [
+    "Redacción El Metropolitano",
+    "Daeni Pacheco",
+]
+
+SECCIONES_DISPONIBLES = [
+    "Venezuela",
+    "Internacional",
+    "Deportes",
+    "Cultura",
+    "Opinión",
+    "Especiales",
+    "Podcast",
+]
+
+TIPOS_ARTICULO = [
+    "principal",
+    "secundaria",
+    "diarismo",
+    "opinion",
+    "especial",
+]
+
+ETIQUETAS_TIPO = {
+    "principal": "Portada · Noticia Principal",
+    "secundaria": "Portada · Secundaria",
+    "diarismo": "Noticias · Al Minuto",
+    "opinion": "Columna de Opinión",
+    "especial": "Especial / Entrevista",
+}
+
+MARCADOR_FOTO_RE = re.compile(r"\[\[FOTO_METRO\|(.*?)\|(.*?)\]\]")
+FOTO_MD_RE = re.compile(r"!\[(.*?)\]\((https?://[^\s)]+)\)")
+
+
+@st.cache_resource
+def obtener_cliente_supabase() -> Client:
+    return create_client(SUPABASE_URL, SUPABASE_KEY)
+
+
+def crear_cliente_auth_sesion() -> Client:
+    """Cliente independiente por sesión para evitar colisiones de tokens entre redactores."""
+    return create_client(SUPABASE_URL, SUPABASE_KEY)
+
 
 # ==============================================================================
-# CONTROL DE ACCESO EDITORIAL
+# CONTROL DE ACCESO EDITORIAL (SUPABASE AUTH + REGISTRO CON CÓDIGO)
 # ==============================================================================
 def verificar_acceso() -> bool:
     if st.session_state.get("autenticado"):
@@ -25,31 +87,192 @@ def verificar_acceso() -> bool:
 
     st.markdown(
         """
-        <div style="max-width: 420px; margin: 3.5rem auto 1rem auto; text-align: center;">
+        <div style="max-width: 460px; margin: 2.5rem auto 1rem auto; text-align: center;">
             <h2 style="margin-bottom: 0.2rem; letter-spacing: 0.03em; color: #0F172A;">EL METROPOLITANO</h2>
-            <p style="color: #64748B; font-size: 0.95rem;">Acceso exclusivo para redacción</p>
+            <p style="color: #64748B; font-size: 0.95rem;">Escritorio Editorial · Acceso para redactores</p>
         </div>
         """,
         unsafe_allow_html=True,
     )
 
-    _, col_centro, _ = st.columns([1.2, 1.6, 1.2])
+    _, col_centro, _ = st.columns([1.1, 1.8, 1.1])
     with col_centro:
-        with st.form("form_login_editorial"):
-            usuario = st.text_input("Usuario", placeholder="elmetro").strip().lower()
-            clave = st.text_input("Contraseña", type="password")
-            ingresar = st.form_submit_button("Entrar al escritorio", type="primary", use_container_width=True)
+        tab_login, tab_registro = st.tabs(["🔑 Iniciar sesión", "✍️ Registrarse como redactor"])
 
-            if ingresar:
-                usuarios = st.secrets.get("usuarios", {})
-                datos_usuario = usuarios.get(usuario)
-                if datos_usuario and hmac.compare_digest(clave, str(datos_usuario.get("clave", ""))):
-                    st.session_state["autenticado"] = True
-                    st.session_state["usuario_actual"] = usuario
-                    st.session_state["nombre_redactor"] = datos_usuario.get("nombre", usuario)
-                    st.rerun()
-                else:
-                    st.error("Usuario o contraseña incorrectos.")
+        # ----------------------------------------------------------------------
+        # PESTAÑA 1: INICIAR SESIÓN
+        # ----------------------------------------------------------------------
+        with tab_login:
+            with st.form("form_login_editorial"):
+                identificador = st.text_input(
+                    "Correo electrónico (o usuario)",
+                    placeholder="redactor@elmetropolitano.com",
+                ).strip().lower()
+                clave = st.text_input("Contraseña", type="password")
+                ingresar = st.form_submit_button("Entrar al escritorio", type="primary", use_container_width=True)
+
+                if ingresar:
+                    if not identificador or not clave:
+                        st.warning("Ingresa tu correo y contraseña.")
+                    elif "@" in identificador:
+                        try:
+                            sb_auth = crear_cliente_auth_sesion()
+                            res_auth = sb_auth.auth.sign_in_with_password(
+                                {"email": identificador, "password": clave}
+                            )
+                            user = res_auth.user
+                            session = res_auth.session
+                            if not user:
+                                st.error("No se pudo iniciar sesión. Verifica tus credenciales.")
+                            else:
+                                nombre_redactor = (
+                                    (user.user_metadata or {}).get("nombre_completo")
+                                    or identificador.split("@")[0]
+                                )
+                                rol_editorial = (user.user_metadata or {}).get("rol_editorial") or "Redactor"
+
+                                try:
+                                    res_perf = (
+                                        sb_auth.table("perfiles_redactores")
+                                        .select("*")
+                                        .eq("id", user.id)
+                                        .execute()
+                                    )
+                                    if res_perf.data:
+                                        perfil = res_perf.data[0]
+                                        nombre_redactor = perfil.get("nombre_completo") or nombre_redactor
+                                        rol_editorial = perfil.get("rol_editorial") or rol_editorial
+                                except Exception:
+                                    pass
+
+                                st.session_state["autenticado"] = True
+                                st.session_state["user_id"] = user.id
+                                st.session_state["usuario_actual"] = identificador
+                                st.session_state["nombre_redactor"] = nombre_redactor
+                                st.session_state["rol_redactor"] = rol_editorial
+                                if session:
+                                    st.session_state["sb_access_token"] = session.access_token
+                                    st.session_state["sb_refresh_token"] = session.refresh_token
+                                st.rerun()
+                        except Exception as exc:
+                            msg = str(exc)
+                            if "Email not confirmed" in msg:
+                                st.warning("Tu correo aún no está confirmado. Revisa tu bandeja o pide al editor activar tu cuenta.")
+                            else:
+                                st.error("Correo o contraseña incorrectos.")
+                    else:
+                        # Respaldo para usuarios antiguos configurados en st.secrets
+                        usuarios = st.secrets.get("usuarios", {})
+                        datos_usuario = usuarios.get(identificador)
+                        if datos_usuario and hmac.compare_digest(clave, str(datos_usuario.get("clave", ""))):
+                            st.session_state["autenticado"] = True
+                            st.session_state["user_id"] = None
+                            st.session_state["usuario_actual"] = identificador
+                            st.session_state["nombre_redactor"] = datos_usuario.get("nombre", identificador)
+                            st.session_state["rol_redactor"] = datos_usuario.get("rol", "Redactor")
+                            st.rerun()
+                        else:
+                            st.error("Usuario o contraseña incorrectos.")
+
+        # ----------------------------------------------------------------------
+        # PESTAÑA 2: REGISTRO DE NUEVO REDACTOR (OPCIÓN A: CÓDIGO DE REDACCIÓN)
+        # ----------------------------------------------------------------------
+        with tab_registro:
+            with st.form("form_registro_redactor"):
+                reg_nombre = st.text_input(
+                    "Nombre y apellido (como aparecerá en tu firma)",
+                    placeholder="Ej. María Isabel Barrios",
+                ).strip()
+                reg_rol = st.text_input(
+                    "Cargo o rol editorial",
+                    value="Redactor",
+                    placeholder="Ej. Redactor / Columnista / Corresponsal",
+                ).strip()
+                reg_email = st.text_input(
+                    "Correo electrónico",
+                    placeholder="nombre@correo.com",
+                ).strip().lower()
+                reg_clave = st.text_input(
+                    "Crea una contraseña (mínimo 6 caracteres)",
+                    type="password",
+                )
+                reg_clave_conf = st.text_input(
+                    "Repite la contraseña",
+                    type="password",
+                )
+                reg_codigo = st.text_input(
+                    "Código interno de redacción",
+                    type="password",
+                    placeholder="Solicítalo al Editor Jefe",
+                ).strip()
+
+                registrar = st.form_submit_button("Crear mi cuenta de redactor", type="primary", use_container_width=True)
+
+                if registrar:
+                    if not reg_nombre or not reg_email or not reg_clave:
+                        st.warning("Completa tu nombre, correo y contraseña.")
+                    elif "@" not in reg_email:
+                        st.warning("Ingresa un correo electrónico válido.")
+                    elif len(reg_clave) < 6:
+                        st.warning("La contraseña debe tener al menos 6 caracteres.")
+                    elif reg_clave != reg_clave_conf:
+                        st.error("Las contraseñas no coinciden.")
+                    elif not hmac.compare_digest(reg_codigo, CODIGO_INVITACION_REDACCION):
+                        st.error("El código de redacción es incorrecto.")
+                    else:
+                        try:
+                            sb_auth = crear_cliente_auth_sesion()
+                            res_signup = sb_auth.auth.sign_up(
+                                {
+                                    "email": reg_email,
+                                    "password": reg_clave,
+                                    "options": {
+                                        "data": {
+                                            "nombre_completo": reg_nombre,
+                                            "rol_editorial": reg_rol or "Redactor",
+                                        }
+                                    },
+                                }
+                            )
+                            user = res_signup.user
+                            session = res_signup.session
+
+                            if user:
+                                try:
+                                    sb_auth.table("perfiles_redactores").insert(
+                                        {
+                                            "id": user.id,
+                                            "email": reg_email,
+                                            "nombre_completo": reg_nombre,
+                                            "rol_editorial": reg_rol or "Redactor",
+                                            "aprobado": True,
+                                        }
+                                    ).execute()
+                                except Exception:
+                                    pass
+
+                                if session:
+                                    st.session_state["autenticado"] = True
+                                    st.session_state["user_id"] = user.id
+                                    st.session_state["usuario_actual"] = reg_email
+                                    st.session_state["nombre_redactor"] = reg_nombre
+                                    st.session_state["rol_redactor"] = reg_rol or "Redactor"
+                                    st.session_state["sb_access_token"] = session.access_token
+                                    st.session_state["sb_refresh_token"] = session.refresh_token
+                                    st.rerun()
+                                else:
+                                    st.success(
+                                        "✅ Cuenta creada. Revisa tu correo para confirmar el enlace y luego inicia sesión en la primera pestaña."
+                                    )
+                            else:
+                                st.error("No se pudo completar el registro. Intenta nuevamente.")
+                        except Exception as exc:
+                            err_txt = str(exc)
+                            if "User already registered" in err_txt or "already been registered" in err_txt:
+                                st.error("Este correo ya está registrado. Inicia sesión en la primera pestaña.")
+                            else:
+                                st.error(f"Error al registrar redactor: {err_txt}")
+
     return False
 
 
@@ -121,59 +344,6 @@ st.markdown(
     """,
     unsafe_allow_html=True,
 )
-
-# ==============================================================================
-# CONFIGURACIÓN DE SUPABASE Y PORTAL
-# ==============================================================================
-SUPABASE_URL = st.secrets.get(
-    "SUPABASE_URL",
-    os.getenv("SUPABASE_URL", "https://ozebjrugyqamizxkhxzy.supabase.co"),
-)
-SUPABASE_KEY = st.secrets.get(
-    "SUPABASE_KEY",
-    os.getenv("SUPABASE_KEY", "PEGA_AQUI_TU_SUPABASE_KEY"),
-)
-BUCKET_MULTIMEDIA = "multimedia"
-PORTAL_BASE_URL = "https://elmetro-news-9rkg.vercel.app"
-
-AUTORES_PREDETERMINADOS = [
-    "Redacción El Metropolitano",
-    "Daeni Pacheco",
-]
-
-SECCIONES_DISPONIBLES = [
-    "Venezuela",
-    "Internacional",
-    "Deportes",
-    "Cultura",
-    "Opinión",
-    "Especiales",
-    "Podcast",
-]
-
-TIPOS_ARTICULO = [
-    "principal",
-    "secundaria",
-    "diarismo",
-    "opinion",
-    "especial",
-]
-
-ETIQUETAS_TIPO = {
-    "principal": "Portada · Noticia Principal",
-    "secundaria": "Portada · Secundaria",
-    "diarismo": "Diarismo · Al Minuto",
-    "opinion": "Columna de Opinión",
-    "especial": "Especial / Entrevista",
-}
-
-MARCADOR_FOTO_RE = re.compile(r"\[\[FOTO_METRO\|(.*?)\|(.*?)\]\]")
-FOTO_MD_RE = re.compile(r"!\[(.*?)\]\((https?://[^\s)]+)\)")
-
-
-@st.cache_resource
-def obtener_cliente_supabase() -> Client:
-    return create_client(SUPABASE_URL, SUPABASE_KEY)
 
 
 # ==============================================================================
@@ -344,11 +514,17 @@ def eliminar_articulo(articulo_id) -> bool:
 
 
 # ==============================================================================
-# GESTIÓN DE AUTORES
+# GESTIÓN DE AUTORES (CON FIRMA AUTOMÁTICA DEL REDACTOR CONECTADO)
 # ==============================================================================
 def obtener_lista_autores(articulos: list[dict] | None = None) -> list[str]:
     autores = []
-    for candidato in st.session_state.get("autores_personalizados", []) + AUTORES_PREDETERMINADOS:
+    nombre_sesion = (st.session_state.get("nombre_redactor") or "").strip()
+    candidatos_base = (
+        ([nombre_sesion] if nombre_sesion else [])
+        + st.session_state.get("autores_personalizados", [])
+        + AUTORES_PREDETERMINADOS
+    )
+    for candidato in candidatos_base:
         limpio = (candidato or "").strip()
         if limpio and limpio not in autores:
             autores.append(limpio)
@@ -365,7 +541,9 @@ def selector_autor_wordpress(autor_actual: str = "", scope: str = "nuevo") -> st
     opcion_nuevo = "➕ Agregar nuevo autor..."
     opciones = lista + [opcion_nuevo]
 
-    autor_limpio = (autor_actual or "").strip()
+    nombre_sesion = (st.session_state.get("nombre_redactor") or "").strip()
+    autor_limpio = (autor_actual or nombre_sesion).strip()
+
     key_select = f"wp_autor_sel_{scope}"
     key_nuevo = f"wp_autor_new_{scope}"
     key_init = f"wp_autor_init_{scope}"
@@ -440,7 +618,6 @@ def quill_html_a_formato_metro(html_quill: str) -> str:
 
     txt = html_quill
 
-    # Detectar imagen seguida opcionalmente por un párrafo en cursiva como pie de foto
     txt = re.sub(
         r'<p>\s*<img[^>]+src="([^"]+)"[^>]*>\s*</p>\s*<p>\s*<em>(.*?)</em>\s*</p>',
         lambda m: f"\n\n![{re.sub(r'<[^>]+>', '', m.group(2)).strip()}]({m.group(1).strip()})\n\n",
@@ -448,7 +625,6 @@ def quill_html_a_formato_metro(html_quill: str) -> str:
         flags=re.IGNORECASE | re.DOTALL,
     )
 
-    # Cualquier otra imagen suelta dentro del editor
     txt = re.sub(
         r'<img[^>]+src="([^"]+)"[^>]*>',
         lambda m: f"\n\n![]({m.group(1).strip()})\n\n",
@@ -473,7 +649,6 @@ def quill_html_a_formato_metro(html_quill: str) -> str:
     txt = re.sub(r"<p[^>]*>", "", txt, flags=re.IGNORECASE)
     txt = re.sub(r"</p>", "\n\n", txt, flags=re.IGNORECASE)
 
-    # Limpiar etiquetas HTML sobrantes (excepto <u> que se conserva)
     txt = re.sub(r"<(?!/?u\b)[^>]+>", "", txt, flags=re.IGNORECASE)
     txt = (
         txt.replace("&nbsp;", " ")
@@ -684,9 +859,10 @@ def render_formulario_wordpress(articulo_existente: dict | None = None):
                 autor_actual=(articulo_existente.get("autor") or "") if es_edicion else "",
                 scope=scope,
             )
+            rol_por_defecto = st.session_state.get("rol_redactor", "Redactor")
             rol_autor = st.text_input(
                 "Cargo o firma secundaria",
-                value=(articulo_existente.get("rol_autor") or "") if es_edicion else "",
+                value=(articulo_existente.get("rol_autor") or "") if es_edicion else rol_por_defecto,
                 placeholder="Ej. Redacción / Columnista",
                 key=f"wp_rol_{scope}",
             )
@@ -761,6 +937,9 @@ def render_formulario_wordpress(articulo_existente: dict | None = None):
                     "publicado": publicado,
                 }
 
+                if st.session_state.get("user_id") and not es_edicion:
+                    payload["autor_id"] = st.session_state["user_id"]
+
                 if es_edicion:
                     art_guardado = actualizar_articulo(art_id, payload)
                     if art_guardado:
@@ -815,11 +994,19 @@ if st.session_state.get("wp_articulo_difundir"):
     )
 
 with st.sidebar:
-    st.caption(f"👤 **{st.session_state.get('nombre_redactor', 'elmetro')}**")
+    st.markdown(f"👤 **{st.session_state.get('nombre_redactor', 'Redactor')}**")
+    st.caption(f"{st.session_state.get('rol_redactor', 'Redactor')} · {st.session_state.get('usuario_actual', '')}")
     if st.button("Cerrar sesión", use_container_width=True):
-        st.session_state["autenticado"] = False
-        st.session_state.pop("usuario_actual", None)
-        st.session_state.pop("nombre_redactor", None)
+        for clave_ss in [
+            "autenticado",
+            "user_id",
+            "usuario_actual",
+            "nombre_redactor",
+            "rol_redactor",
+            "sb_access_token",
+            "sb_refresh_token",
+        ]:
+            st.session_state.pop(clave_ss, None)
         st.rerun()
     st.divider()
 
