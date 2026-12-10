@@ -1,6 +1,7 @@
 const SUPABASE_URL = "https://ozebjrugyqamizxkhxzy.supabase.co";
 const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im96ZWJqcnVneXFhbWl6eGtoeHp5Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYzMDc2MjYsImV4cCI6MjExMTg4MzYyNn0.M-1PKRKW_qAOs0t5AT3bN8uSdNCxLpX7qVNyq6FLnq4";
 const SITE_URL = "https://elmetro-news-9rkg.vercel.app";
+const KOFI_URL = "https://ko-fi.com/elmetropolitano";
 
 const FAVICON_SVG_DATA_URI = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='10' fill='%230F172A'/%3E%3Crect x='8' y='52' width='48' height='5' rx='1.5' fill='%231D4ED8'/%3E%3Ctext x='32' y='44' text-anchor='middle' font-family='Georgia, serif' font-weight='900' font-size='40' fill='%23FFFFFF'%3EM%3C/text%3E%3C/svg%3E";
 
@@ -252,6 +253,8 @@ export default async function handler(req, res) {
     .ticker-wrap:hover .ticker-track {
       animation-play-state: paused;
     }
+    details > summary { list-style: none; }
+    details > summary::-webkit-details-marker { display: none; }
   </style>
 </head>
 <body class="font-sans bg-white text-tinta selection:bg-rey selection:text-white">
@@ -363,6 +366,68 @@ export default async function handler(req, res) {
       ${formatearParrafos(art.cuerpo)}
     </article>
 
+    <!-- BLOQUE EDITORIAL DE APOYO AL FINAL DEL ARTÍCULO (NO INTRUSIVO) -->
+    <section aria-label="Apoya a El Metropolitano" class="my-10 bg-slate-50 border-l-4 border-rey border-y border-r border-slate-200 rounded-r p-5 sm:p-6">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div class="space-y-1">
+          <span class="inline-block bg-amarillo text-marino text-[10px] font-extrabold uppercase tracking-widest px-2 py-0.5 rounded border border-amber-300">
+            Periodismo Independiente
+          </span>
+          <h3 class="font-serif font-bold text-lg text-marino leading-snug pt-0.5">
+            Si esta lectura te aportó contexto, apoya nuestro trabajo
+          </h3>
+          <p class="text-xs sm:text-sm text-slate-600 leading-relaxed">
+            En <strong class="text-marino">El Metropolitano</strong> hacemos reportería y análisis sin muros de pago. Tu aporte voluntario nos ayuda a seguir investigando.
+          </p>
+        </div>
+        <div class="shrink-0">
+          <a href="${KOFI_URL}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center justify-center gap-2 w-full sm:w-auto bg-rey hover:bg-blue-700 text-white font-bold text-xs sm:text-sm px-4 py-2.5 rounded shadow-sm transition">
+            <span>☕ Apoyar en Ko-fi</span>
+            <span>↗</span>
+          </a>
+        </div>
+      </div>
+
+      <!-- DESPLEGABLE DISCRETO PARA APORTAR DESDE VENEZUELA (PAGO MÓVIL / BINANCE) -->
+      <details class="mt-4 pt-3 border-t border-slate-200/90 group">
+        <summary class="cursor-pointer text-xs font-bold text-marino hover:text-rey transition flex items-center justify-between select-none">
+          <span>💳 ¿Prefieres aportar por Pago Móvil (Bs.) o Binance ID? Ver datos</span>
+          <span class="text-[11px] text-slate-400 group-open:rotate-180 transition-transform">▾</span>
+        </summary>
+
+        <div class="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+          <!-- PAGO MÓVIL -->
+          <div class="bg-white border border-slate-200 rounded p-3">
+            <div class="flex items-center justify-between mb-1.5">
+              <span class="font-extrabold uppercase tracking-wider text-rey text-[11px]">📱 Pago Móvil (Bs.)</span>
+              <button type="button" onclick="copiarDatoAporte('BBVA Provincial (0108) | 0424-2335155 | C.I.: 29.571.966', 'btn-art-pm')" id="btn-art-pm" class="text-[10px] font-bold bg-amarillo hover:bg-amber-200 text-marino px-2 py-0.5 rounded border border-amber-300 transition">
+                Copiar
+              </button>
+            </div>
+            <ul class="space-y-0.5 text-slate-700">
+              <li><strong>Banco:</strong> BBVA Provincial (0108)</li>
+              <li><strong>Teléfono:</strong> 0424-2335155</li>
+              <li><strong>C.I.:</strong> 29.571.966</li>
+            </ul>
+          </div>
+
+          <!-- BINANCE ID -->
+          <div class="bg-amarillo/35 border border-amber-300 rounded p-3">
+            <div class="flex items-center justify-between mb-1.5">
+              <span class="font-extrabold uppercase tracking-wider text-marino text-[11px]">🟡 Binance Pay / USDT</span>
+              <button type="button" onclick="copiarDatoAporte('184206982', 'btn-art-bin')" id="btn-art-bin" class="text-[10px] font-bold bg-marino hover:bg-slate-800 text-amarillo px-2 py-0.5 rounded transition">
+                Copiar ID
+              </button>
+            </div>
+            <ul class="space-y-0.5 text-slate-800">
+              <li><strong>Binance ID:</strong> 184206982</li>
+              <li><strong>Moneda sugerida:</strong> USDT</li>
+            </ul>
+          </div>
+        </div>
+      </details>
+    </section>
+
     <!-- ESPACIO PUBLICITARIO ÚNICO (HILLTOPADS 300x250 · CIERRE DE ARTÍCULO) -->
     <aside aria-label="Publicidad" class="my-10 p-4 border border-slate-200 bg-slate-50/90 rounded text-center flex flex-col items-center justify-center">
       <span class="text-[9px] uppercase tracking-[0.22em] text-slate-400 font-bold mb-2">Publicidad</span>
@@ -426,6 +491,19 @@ export default async function handler(req, res) {
         btn.textContent = "✅ ¡Enlace copiado!";
         setTimeout(() => { btn.textContent = "🔗 Copiar enlace"; }, 2500);
       });
+    }
+
+    function copiarDatoAporte(texto, idBtn) {
+      const btn = document.getElementById(idBtn);
+      const original = btn ? btn.textContent : "";
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(texto).then(() => {
+          if (btn) {
+            btn.textContent = "¡Copiado!";
+            setTimeout(() => { btn.textContent = original; }, 1800);
+          }
+        });
+      }
     }
   </script>
 </body>
