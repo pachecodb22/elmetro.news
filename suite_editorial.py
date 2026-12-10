@@ -99,9 +99,6 @@ def verificar_acceso() -> bool:
     with col_centro:
         tab_login, tab_registro = st.tabs(["🔑 Iniciar sesión", "✍️ Registrarse como redactor"])
 
-        # ----------------------------------------------------------------------
-        # PESTAÑA 1: INICIAR SESIÓN
-        # ----------------------------------------------------------------------
         with tab_login:
             with st.form("form_login_editorial"):
                 identificador = st.text_input(
@@ -161,7 +158,6 @@ def verificar_acceso() -> bool:
                             else:
                                 st.error("Correo o contraseña incorrectos.")
                     else:
-                        # Respaldo para usuarios antiguos configurados en st.secrets
                         usuarios = st.secrets.get("usuarios", {})
                         datos_usuario = usuarios.get(identificador)
                         if datos_usuario and hmac.compare_digest(clave, str(datos_usuario.get("clave", ""))):
@@ -174,9 +170,6 @@ def verificar_acceso() -> bool:
                         else:
                             st.error("Usuario o contraseña incorrectos.")
 
-        # ----------------------------------------------------------------------
-        # PESTAÑA 2: REGISTRO DE NUEVO REDACTOR (OPCIÓN A: CÓDIGO DE REDACCIÓN)
-        # ----------------------------------------------------------------------
         with tab_registro:
             with st.form("form_registro_redactor"):
                 reg_nombre = st.text_input(
@@ -322,6 +315,15 @@ st.markdown(
         border-radius: 999px;
         font-size: 11px;
         font-weight: 700;
+    }
+    .wp-badge-vistas {
+        background: #EFF6FF;
+        color: #1D4ED8;
+        padding: 2px 8px;
+        border-radius: 999px;
+        font-size: 11px;
+        font-weight: 700;
+        border: 1px solid #BFDBFE;
     }
     .btn-x-share {
         display: inline-block;
@@ -513,7 +515,7 @@ def eliminar_articulo(articulo_id) -> bool:
         return False
 
 
-def aplicar_cascada_portada(articulo_id, tipo_nuevo: str, publicado: bool) -> list[str]:
+def aplicar_cascada_portada(articulo_id, tipo_nuevo: str, publicado: bool) -> None:
     """
     Reorganiza automáticamente la jerarquía en Supabase al publicar o actualizar:
     - Si entra una 'principal' publicada: las anteriores 'principal' pasan a 'secundaria'
@@ -522,17 +524,15 @@ def aplicar_cascada_portada(articulo_id, tipo_nuevo: str, publicado: bool) -> li
       baja a 'diarismo'.
     """
     if not publicado or tipo_nuevo not in ("principal", "secundaria"):
-        return []
+        return
 
-    avisos = []
     try:
         supabase = obtener_cliente_supabase()
 
-        # 1. Si la nota nueva es Principal, degradar las Principales anteriores a Secundaria
         if tipo_nuevo == "principal":
             res_prin = (
                 supabase.table("articulos")
-                .select("id, titulo")
+                .select("id")
                 .eq("publicado", True)
                 .eq("tipo", "principal")
                 .neq("id", articulo_id)
@@ -543,13 +543,10 @@ def aplicar_cascada_portada(articulo_id, tipo_nuevo: str, publicado: bool) -> li
             if principales_previas:
                 ids_prin = [a["id"] for a in principales_previas]
                 supabase.table("articulos").update({"tipo": "secundaria"}).in_("id", ids_prin).execute()
-                for a in principales_previas:
-                    avisos.append(f"«{a.get('titulo', 'Nota')}» bajó de Principal a Secundaria.")
 
-        # 2. Garantizar que nunca haya más de 2 notas en 'secundaria'
         res_sec = (
             supabase.table("articulos")
-            .select("id, titulo")
+            .select("id")
             .eq("publicado", True)
             .eq("tipo", "secundaria")
             .neq("id", articulo_id)
@@ -563,13 +560,9 @@ def aplicar_cascada_portada(articulo_id, tipo_nuevo: str, publicado: bool) -> li
             excedentes = secundarias_previas[cupo_restante_sec:]
             ids_exc = [a["id"] for a in excedentes]
             supabase.table("articulos").update({"tipo": "diarismo"}).in_("id", ids_exc).execute()
-            for a in excedentes:
-                avisos.append(f"«{a.get('titulo', 'Nota')}» bajó de Secundaria a Al Minuto.")
 
     except Exception as exc:
         st.warning(f"La nota se guardó, pero hubo un aviso al reordenar la portada: {exc}")
-
-    return avisos
 
 
 # ==============================================================================
@@ -1002,11 +995,8 @@ def render_formulario_wordpress(articulo_existente: dict | None = None):
                 if es_edicion:
                     art_guardado = actualizar_articulo(art_id, payload)
                     if art_guardado:
-                        avisos_cascada = aplicar_cascada_portada(art_id, tipo, publicado)
-                        resumen_cascada = (" " + " ".join(avisos_cascada)) if avisos_cascada else ""
-                        st.session_state["wp_flash_msg"] = (
-                            f"✅ Entrada actualizada correctamente en El Metropolitano.{resumen_cascada}"
-                        )
+                        aplicar_cascada_portada(art_id, tipo, publicado)
+                        st.session_state["wp_flash_msg"] = "✅ Entrada actualizada correctamente en El Metropolitano."
                         if publicado:
                             st.session_state["wp_articulo_difundir"] = art_guardado
                         st.session_state["wp_id_cargado"] = None
@@ -1016,12 +1006,12 @@ def render_formulario_wordpress(articulo_existente: dict | None = None):
                     art_creado = guardar_articulo(payload)
                     if art_creado:
                         nuevo_id = art_creado.get("id")
-                        avisos_cascada = (
-                            aplicar_cascada_portada(nuevo_id, tipo, publicado) if nuevo_id else []
-                        )
-                        resumen_cascada = (" " + " ".join(avisos_cascada)) if avisos_cascada else ""
+                        if nuevo_id:
+                            aplicar_cascada_portada(nuevo_id, tipo, publicado)
                         st.session_state["wp_flash_msg"] = (
-                            f"✅ Entrada publicada/guardada correctamente en El Metropolitano.{resumen_cascada}"
+                            "✅ Entrada publicada correctamente en El Metropolitano."
+                            if publicado
+                            else "📝 Borrador guardado correctamente en El Metropolitano."
                         )
                         if publicado:
                             st.session_state["wp_articulo_difundir"] = art_creado
@@ -1030,6 +1020,155 @@ def render_formulario_wordpress(articulo_existente: dict | None = None):
                         st.session_state[f"wp_quill_ver_{scope}"] = st.session_state.get(f"wp_quill_ver_{scope}", 0) + 1
                         cargar_articulos()
                         st.rerun()
+
+
+# ==============================================================================
+# MÓDULO DE PORTADA Y ANALÍTICA (ESCRITORIO / DASHBOARD)
+# ==============================================================================
+def render_modulo_portada_analitica(articulos: list[dict]):
+    publicados = [a for a in articulos if a.get("publicado")]
+    total_vistas = sum(int(a.get("vistas") or 0) for a in publicados)
+    promedio_vistas = round(total_vistas / len(publicados), 1) if publicados else 0
+
+    col_h1, col_h2 = st.columns([4, 1], vertical_alignment="center")
+    with col_h1:
+        st.subheader("📊 Portada y Analítica en Vivo")
+    with col_h2:
+        if st.button("🔄 Actualizar datos", use_container_width=True):
+            cargar_articulos()
+            st.rerun()
+
+    # Métricas generales
+    m1, m2, m3, m4 = st.columns(4)
+    m1.metric("Entradas publicadas", len(publicados))
+    m2.metric("Visualizaciones totales", f"{total_vistas:,}".replace(",", "."))
+    m3.metric("Promedio por nota", promedio_vistas)
+    m4.metric("Borradores guardados", len(articulos) - len(publicados))
+
+    st.divider()
+
+    # Distribución actual de Primera Plana y Secundarias (en tiempo real)
+    st.markdown("### 🗞️ Distribución actual en Portada")
+    principal_actual = next((a for a in publicados if a.get("tipo") == "principal"), None)
+    secundarias_actuales = [a for a in publicados if a.get("tipo") == "secundaria"][:2]
+    al_minuto_actuales = [a for a in publicados if a.get("tipo") == "diarismo"][:5]
+
+    col_prin, col_sec = st.columns(2, gap="large")
+
+    with col_prin:
+        with st.container(border=True):
+            st.markdown("#### ⭐ Primera Plana (Apertura Principal)")
+            if principal_actual:
+                vistas_p = int(principal_actual.get("vistas") or 0)
+                st.markdown(f"**{principal_actual.get('titulo', 'Sin título')}**")
+                st.caption(
+                    f"{principal_actual.get('seccion', 'General')} · Por {principal_actual.get('autor', 'Redacción')} · "
+                    f"👁️ **{vistas_p}** vistas"
+                )
+                c_btn1, c_btn2 = st.columns(2)
+                with c_btn1:
+                    if st.button("✏️ Editar apertura", key=f"dash_edit_p_{principal_actual['id']}", use_container_width=True):
+                        st.session_state["wp_articulo_seleccionado"] = principal_actual["id"]
+                        st.session_state["wp_vista_activa"] = "Editar entrada"
+                        st.session_state.pop("wp_id_cargado", None)
+                        st.rerun()
+                with c_btn2:
+                    st.link_button(
+                        "Ver en web ↗",
+                        construir_url_articulo(principal_actual["id"]),
+                        use_container_width=True,
+                    )
+            else:
+                st.info("No hay ninguna nota asignada como Principal en este momento.")
+
+    with col_sec:
+        with st.container(border=True):
+            st.markdown("#### 📌 Notas Secundarias en Portada (2 cupos)")
+            if secundarias_actuales:
+                for idx, sec in enumerate(secundarias_actuales, start=1):
+                    vistas_s = int(sec.get("vistas") or 0)
+                    c_s1, c_s2 = st.columns([4, 1.3], vertical_alignment="center")
+                    with c_s1:
+                        st.markdown(f"**{idx}. {sec.get('titulo', 'Sin título')}**")
+                        st.caption(f"{sec.get('seccion', 'General')} · 👁️ **{vistas_s}** vistas")
+                    with c_s2:
+                        if st.button("✏️ Editar", key=f"dash_edit_s_{sec['id']}", use_container_width=True):
+                            st.session_state["wp_articulo_seleccionado"] = sec["id"]
+                            st.session_state["wp_vista_activa"] = "Editar entrada"
+                            st.session_state.pop("wp_id_cargado", None)
+                            st.rerun()
+            else:
+                st.info("No hay notas asignadas como Secundaria en este momento.")
+
+    with st.container(border=True):
+        st.markdown("#### ⚡ Noticias · Al Minuto (Top 5 en barra lateral)")
+        if al_minuto_actuales:
+            for idx, dia in enumerate(al_minuto_actuales, start=1):
+                vistas_d = int(dia.get("vistas") or 0)
+                c_d1, c_d2 = st.columns([5, 1], vertical_alignment="center")
+                with c_d1:
+                    st.markdown(
+                        f"**{idx}.** {dia.get('titulo', 'Sin título')} "
+                        f"<span class='wp-badge-vistas'>👁️ {vistas_d} vistas</span>",
+                        unsafe_allow_html=True,
+                    )
+                with c_d2:
+                    if st.button("✏️ Editar", key=f"dash_edit_d_{dia['id']}", use_container_width=True):
+                        st.session_state["wp_articulo_seleccionado"] = dia["id"]
+                        st.session_state["wp_vista_activa"] = "Editar entrada"
+                        st.session_state.pop("wp_id_cargado", None)
+                        st.rerun()
+        else:
+            st.caption("Aún no hay notas en Al Minuto.")
+
+    st.divider()
+
+    # Últimas entradas publicadas + Ranking de las más leídas
+    col_ult, col_top = st.columns([1.35, 1], gap="large")
+
+    with col_ult:
+        st.markdown("### 🕒 Últimas entradas publicadas")
+        ultimas = publicados[:10]
+        if not ultimas:
+            st.info("Aún no hay entradas publicadas.")
+        else:
+            for art in ultimas:
+                vistas_u = int(art.get("vistas") or 0)
+                fecha_u = (art.get("created_at") or "")[:16].replace("T", " ")
+                with st.container(border=True):
+                    cu1, cu2 = st.columns([4.5, 1.2], vertical_alignment="center")
+                    with cu1:
+                        st.markdown(
+                            f"**{art.get('titulo', 'Sin título')}** &nbsp; "
+                            f"<span class='wp-badge-vistas'>👁️ {vistas_u}</span>",
+                            unsafe_allow_html=True,
+                        )
+                        st.caption(
+                            f"{art.get('seccion', 'General')} · {ETIQUETAS_TIPO.get(art.get('tipo', ''), '')} · "
+                            f"Por {art.get('autor', 'Redacción')} ({fecha_u})"
+                        )
+                    with cu2:
+                        if st.button("✏️ Editar", key=f"dash_ult_{art['id']}", use_container_width=True):
+                            st.session_state["wp_articulo_seleccionado"] = art["id"]
+                            st.session_state["wp_vista_activa"] = "Editar entrada"
+                            st.session_state.pop("wp_id_cargado", None)
+                            st.rerun()
+
+    with col_top:
+        st.markdown("### 🔥 Más leídas del portal")
+        mas_leidas = sorted(publicados, key=lambda x: int(x.get("vistas") or 0), reverse=True)[:8]
+        if not mas_leidas:
+            st.info("Sin datos de lectura todavía.")
+        else:
+            for pos, art in enumerate(mas_leidas, start=1):
+                vistas_m = int(art.get("vistas") or 0)
+                with st.container(border=True):
+                    st.markdown(
+                        f"**#{pos}** · {art.get('titulo', 'Sin título')} &nbsp; "
+                        f"<span class='wp-badge-vistas'>👁️ {vistas_m}</span>",
+                        unsafe_allow_html=True,
+                    )
+                    st.caption(f"{art.get('seccion', 'General')} · {art.get('autor', 'Redacción')}")
 
 
 # ==============================================================================
@@ -1080,11 +1219,17 @@ with st.sidebar:
         st.rerun()
     st.divider()
 
-    st.markdown("### 📰 Entradas")
-    st.session_state.setdefault("wp_vista_activa", "Todas las entradas")
+    st.markdown("### 📰 Escritorio")
+    st.session_state.setdefault("wp_vista_activa", "Portada y Analítica")
 
     if st.button("➕ Añadir nueva entrada", use_container_width=True, type="primary"):
         st.session_state["wp_vista_activa"] = "Añadir nueva"
+        st.session_state.pop("wp_articulo_seleccionado", None)
+        st.session_state.pop("wp_id_cargado", None)
+        st.rerun()
+
+    if st.button("📊 Portada y Analítica", use_container_width=True):
+        st.session_state["wp_vista_activa"] = "Portada y Analítica"
         st.session_state.pop("wp_articulo_seleccionado", None)
         st.session_state.pop("wp_id_cargado", None)
         st.rerun()
@@ -1098,10 +1243,12 @@ with st.sidebar:
     st.divider()
     total_pub = sum(1 for a in articulos_disponibles if a.get("publicado"))
     total_borr = len(articulos_disponibles) - total_pub
+    total_vistas_sb = sum(int(a.get("vistas") or 0) for a in articulos_disponibles if a.get("publicado"))
     st.caption(f"Total: **{len(articulos_disponibles)}** entradas")
     st.caption(f"Publicadas: **{total_pub}** · Borradores: **{total_borr}**")
+    st.caption(f"👁️ Vistas acumuladas: **{total_vistas_sb:,}**".replace(",", "."))
 
-vista_actual = st.session_state.get("wp_vista_activa", "Todas las entradas")
+vista_actual = st.session_state.get("wp_vista_activa", "Portada y Analítica")
 
 if vista_actual == "Añadir nueva":
     render_formulario_wordpress(articulo_existente=None)
@@ -1114,6 +1261,9 @@ elif vista_actual == "Editar entrada" and st.session_state.get("wp_articulo_sele
     else:
         st.warning("No se encontró la entrada seleccionada.")
         st.session_state["wp_vista_activa"] = "Todas las entradas"
+
+elif vista_actual == "Portada y Analítica":
+    render_modulo_portada_analitica(articulos_disponibles)
 
 else:
     st.subheader("Todas las entradas")
@@ -1160,8 +1310,10 @@ else:
                         if art.get("publicado")
                         else '<span class="wp-badge-borr">Borrador</span>'
                     )
+                    vistas_lista = int(art.get("vistas") or 0)
                     st.markdown(
-                        f"**{art.get('titulo', 'Sin título')}** &nbsp; {badge}",
+                        f"**{art.get('titulo', 'Sin título')}** &nbsp; {badge} &nbsp; "
+                        f"<span class='wp-badge-vistas'>👁️ {vistas_lista}</span>",
                         unsafe_allow_html=True,
                     )
                     st.caption(
