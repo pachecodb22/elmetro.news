@@ -405,6 +405,21 @@ export default async function handler(req, res) {
       el.textContent = diaCap + ", " + ahora.getDate() + " de " + mesMin + " de " + ahora.getFullYear();
     })();
 
+    (function registrarVistaArticulo() {
+      const articuloId = ${JSON.stringify(art.id)};
+      if (!articuloId || navigator.webdriver) return;
+      fetch("${SUPABASE_URL}/rest/v1/rpc/incrementar_vistas_articulo", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "apikey": "${SUPABASE_ANON_KEY}",
+          "Authorization": "Bearer ${SUPABASE_ANON_KEY}"
+        },
+        body: JSON.stringify({ p_articulo_id: articuloId }),
+        keepalive: true
+      }).catch(() => {});
+    })();
+
     function copiarEnlace() {
       navigator.clipboard.writeText(window.location.href).then(() => {
         const btn = document.getElementById("btn-copiar");
