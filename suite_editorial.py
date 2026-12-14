@@ -68,18 +68,35 @@ MARCADOR_FOTO_RE = re.compile(r"\[\[FOTO_METRO\|(.*?)\|(.*?)\]\]")
 FOTO_MD_RE = re.compile(r"!\[(.*?)\]\((https?://[^\s)]+)\)")
 
 
-@st.cache_resource
-def obtener_cliente_supabase() -> Client:
-    return create_client(SUPABASE_URL, SUPABASE_KEY)
-
-
 def crear_cliente_auth_sesion() -> Client:
-    """Cliente independiente por sesión para evitar colisiones de tokens entre redactores."""
+    """Cliente independiente por sesión para evitar colisiones de tokens entre usuarios."""
     return create_client(SUPABASE_URL, SUPABASE_KEY)
+
+
+def obtener_cliente_supabase() -> Client:
+    """Devuelve un cliente Supabase autenticado con el token de la sesión actual (para RLS)."""
+    cliente = create_client(SUPABASE_URL, SUPABASE_KEY)
+    access_token = st.session_state.get("sb_access_token")
+    refresh_token = st.session_state.get("sb_refresh_token")
+
+    if access_token and refresh_token:
+        try:
+            res_sess = cliente.auth.set_session(access_token, refresh_token)
+            if res_sess and res_sess.session:
+                st.session_state["sb_access_token"] = res_sess.session.access_token
+                st.session_state["sb_refresh_token"] = res_sess.session.refresh_token
+        except Exception:
+            pass
+    return cliente
+
+
+def es_usuario_columnista() -> bool:
+    """True cuando el usuario tiene rol restringido exclusivamente a la sección Opinión."""
+    return (st.session_state.get("rol_sistema") or "").strip().lower() == "columnista"
 
 
 # ==============================================================================
-# CONTROL DE ACCESO EDITORIAL (SUPABASE AUTH + REGISTRO CON CÓDIGO)
+# CONTROL DE ACCESO EDITORIAL (SUPABASE AUTH + PERFILES EDITORIALES)
 # ==============================================================================
 def verificar_acceso() -> bool:
     if st.session_state.get("autenticado"):
@@ -89,7 +106,7 @@ def verificar_acceso() -> bool:
         """
         <div style="max-width: 460px; margin: 2.5rem auto 1rem auto; text-align: center;">
             <h2 style="margin-bottom: 0.2rem; letter-spacing: 0.03em; color: #0F172A;">EL METROPOLITANO</h2>
-            <p style="color: #64748B; font-size: 0.95rem;">Escritorio Editorial · Acceso para redactores</p>
+            <p style="color: #64748B; font-size: 0.95rem;">Escritorio Editorial · Acceso para redactores y columnistas</p>
         </div>
         """,
         unsafe_allow_html=True,
@@ -126,8 +143,32 @@ def verificar_acceso() -> bool:
                                     (user.user_metadata or {}).get("nombre_completo")
                                     or identificador.split("@")[0]
                                 )
-                                rol_editorial = (user.user_metadata or {}).get("rol_editorial") or "Redactor"
+                                cargo_editorial = (user.user_metadata or {}).get("rol_editorial") or "Redactor"
+                                rol_sistema = (
+                                    "columnista"
+                                    if "columnista" in cargo_editorial.lower()
+                                    else "admin"
+                                )
 
+                                # 1. Consultar tabla perfiles_editoriales (RLS + roles admin/columnista)
+                                try:
+                                    res_perf_ed = (
+                                        sb_auth.table("perfiles_editoriales")
+                                        .select("*")
+                                        .eq("user_id", user.id)
+                                        .execute()
+                                    )
+                                    if res_perf_ed.data:
+                                        p_ed = res_perf_ed.data[0]
+                                        rol_sistema = (p_ed.get("rol") or rol_sistema).strip().lower()
+                                        nombre_redactor = p_ed.get("nombre_firma") or nombre_redactor
+                                        cargo_editorial = p_ed.get("cargo_firma") or (
+                                            "Columnista" if rol_sistema == "columnista" else cargo_editorial
+                                        )
+                                except Exception:
+                                    pass
+
+                                # 2. Respaldo en perfiles_redactores si existe
                                 try:
                                     res_perf = (
                                         sb_auth.table("perfiles_redactores")
@@ -138,7 +179,9 @@ def verificar_acceso() -> bool:
                                     if res_perf.data:
                                         perfil = res_perf.data[0]
                                         nombre_redactor = perfil.get("nombre_completo") or nombre_redactor
-                                        rol_editorial = perfil.get("rol_editorial") or rol_editorial
+                                        cargo_editorial = perfil.get("rol_editorial") or cargo_editorial
+                                        if "columnista" in cargo_editorial.lower() and rol_sistema != "admin":
+                                            rol_sistema = "columnista"
                                 except Exception:
                                     pass
 
@@ -146,10 +189,15 @@ def verificar_acceso() -> bool:
                                 st.session_state["user_id"] = user.id
                                 st.session_state["usuario_actual"] = identificador
                                 st.session_state["nombre_redactor"] = nombre_redactor
-                                st.session_state["rol_redactor"] = rol_editorial
+                                st.session_state["rol_redactor"] = cargo_editorial
+                                st.session_state["rol_sistema"] = rol_sistema
                                 if session:
                                     st.session_state["sb_access_token"] = session.access_token
                                     st.session_state["sb_refresh_token"] = session.refresh_token
+
+                                st.session_state["wp_vista_activa"] = (
+                                    "Añadir nueva" if rol_sistema == "columnista" else "Portada y Analítica"
+                                )
                                 st.rerun()
                         except Exception as exc:
                             msg = str(exc)
@@ -161,11 +209,17 @@ def verificar_acceso() -> bool:
                         usuarios = st.secrets.get("usuarios", {})
                         datos_usuario = usuarios.get(identificador)
                         if datos_usuario and hmac.compare_digest(clave, str(datos_usuario.get("clave", ""))):
+                            cargo_local = datos_usuario.get("rol", "Redactor")
+                            rol_local = "columnista" if "columnista" in cargo_local.lower() else "admin"
                             st.session_state["autenticado"] = True
                             st.session_state["user_id"] = None
                             st.session_state["usuario_actual"] = identificador
                             st.session_state["nombre_redactor"] = datos_usuario.get("nombre", identificador)
-                            st.session_state["rol_redactor"] = datos_usuario.get("rol", "Redactor")
+                            st.session_state["rol_redactor"] = cargo_local
+                            st.session_state["rol_sistema"] = rol_local
+                            st.session_state["wp_vista_activa"] = (
+                                "Añadir nueva" if rol_local == "columnista" else "Portada y Analítica"
+                            )
                             st.rerun()
                         else:
                             st.error("Usuario o contraseña incorrectos.")
@@ -176,11 +230,11 @@ def verificar_acceso() -> bool:
                     "Nombre y apellido (como aparecerá en tu firma)",
                     placeholder="Ej. María Isabel Barrios",
                 ).strip()
-                reg_rol = st.text_input(
-                    "Cargo o rol editorial",
-                    value="Redactor",
-                    placeholder="Ej. Redactor / Columnista / Corresponsal",
-                ).strip()
+                reg_rol = st.selectbox(
+                    "Perfil editorial",
+                    options=["Columnista", "Redactor"],
+                    index=0,
+                )
                 reg_email = st.text_input(
                     "Correo electrónico",
                     placeholder="nombre@correo.com",
@@ -199,7 +253,7 @@ def verificar_acceso() -> bool:
                     placeholder="Solicítalo al Editor Jefe",
                 ).strip()
 
-                registrar = st.form_submit_button("Crear mi cuenta de redactor", type="primary", use_container_width=True)
+                registrar = st.form_submit_button("Crear mi cuenta", type="primary", use_container_width=True)
 
                 if registrar:
                     if not reg_nombre or not reg_email or not reg_clave:
@@ -222,22 +276,36 @@ def verificar_acceso() -> bool:
                                     "options": {
                                         "data": {
                                             "nombre_completo": reg_nombre,
-                                            "rol_editorial": reg_rol or "Redactor",
+                                            "rol_editorial": reg_rol,
                                         }
                                     },
                                 }
                             )
                             user = res_signup.user
                             session = res_signup.session
+                            rol_sistema_reg = "columnista" if reg_rol == "Columnista" else "admin"
 
                             if user:
+                                try:
+                                    sb_auth.table("perfiles_editoriales").insert(
+                                        {
+                                            "user_id": user.id,
+                                            "email": reg_email,
+                                            "rol": rol_sistema_reg,
+                                            "nombre_firma": reg_nombre,
+                                            "cargo_firma": reg_rol,
+                                        }
+                                    ).execute()
+                                except Exception:
+                                    pass
+
                                 try:
                                     sb_auth.table("perfiles_redactores").insert(
                                         {
                                             "id": user.id,
                                             "email": reg_email,
                                             "nombre_completo": reg_nombre,
-                                            "rol_editorial": reg_rol or "Redactor",
+                                            "rol_editorial": reg_rol,
                                             "aprobado": True,
                                         }
                                     ).execute()
@@ -249,9 +317,13 @@ def verificar_acceso() -> bool:
                                     st.session_state["user_id"] = user.id
                                     st.session_state["usuario_actual"] = reg_email
                                     st.session_state["nombre_redactor"] = reg_nombre
-                                    st.session_state["rol_redactor"] = reg_rol or "Redactor"
+                                    st.session_state["rol_redactor"] = reg_rol
+                                    st.session_state["rol_sistema"] = rol_sistema_reg
                                     st.session_state["sb_access_token"] = session.access_token
                                     st.session_state["sb_refresh_token"] = session.refresh_token
+                                    st.session_state["wp_vista_activa"] = (
+                                        "Añadir nueva" if rol_sistema_reg == "columnista" else "Portada y Analítica"
+                                    )
                                     st.rerun()
                                 else:
                                     st.success(
@@ -264,7 +336,7 @@ def verificar_acceso() -> bool:
                             if "User already registered" in err_txt or "already been registered" in err_txt:
                                 st.error("Este correo ya está registrado. Inicia sesión en la primera pestaña.")
                             else:
-                                st.error(f"Error al registrar redactor: {err_txt}")
+                                st.error(f"Error al registrar cuenta: {err_txt}")
 
     return False
 
@@ -385,7 +457,7 @@ def construir_caption_instagram(art: dict) -> str:
         lineas.append(bajada)
     lineas.append("")
     lineas.append(f"✍️ Por {autor}")
-    lineas.append("🔗 Lee la noticia completa en el enlace de nuestra biografía.")
+    lineas.append("🔗 Lee la columna completa en el enlace de nuestra biografía." if seccion == "Opinión" else "🔗 Lee la noticia completa en el enlace de nuestra biografía.")
     tag_sec = f"#{re.sub(r'[^A-Za-z0-9ÁÉÍÓÚáéíóúÑñ]', '', seccion)}" if seccion else ""
     lineas.append("")
     lineas.append(f"#ElMetropolitano #Noticias #Venezuela {tag_sec}".strip())
@@ -465,12 +537,20 @@ def subir_a_storage(archivo) -> str:
 def cargar_articulos() -> list[dict]:
     try:
         supabase = obtener_cliente_supabase()
-        respuesta = (
-            supabase.table("articulos")
-            .select("*")
-            .order("created_at", desc=True)
-            .execute()
-        )
+        query = supabase.table("articulos").select("*").order("created_at", desc=True)
+
+        # Si es columnista, filtramos solo sus columnas de Opinión
+        if es_usuario_columnista():
+            query = query.eq("seccion", "Opinión")
+            uid = st.session_state.get("user_id")
+            if uid:
+                query = query.eq("user_id", uid)
+            else:
+                nombre_col = (st.session_state.get("nombre_redactor") or "").strip()
+                if nombre_col:
+                    query = query.eq("autor", nombre_col)
+
+        respuesta = query.execute()
         datos = respuesta.data or []
         st.session_state["articulos_cache"] = datos
         return datos
@@ -506,6 +586,9 @@ def actualizar_articulo(articulo_id, payload: dict) -> dict | None:
 
 
 def eliminar_articulo(articulo_id) -> bool:
+    if es_usuario_columnista():
+        st.error("Los perfiles de columnista no tienen permisos para eliminar entradas.")
+        return False
     try:
         supabase = obtener_cliente_supabase()
         supabase.table("articulos").delete().eq("id", articulo_id).execute()
@@ -518,12 +601,12 @@ def eliminar_articulo(articulo_id) -> bool:
 def aplicar_cascada_portada(articulo_id, tipo_nuevo: str, publicado: bool) -> None:
     """
     Reorganiza automáticamente la jerarquía en Supabase al publicar o actualizar:
-    - Si entra una 'principal' publicada: las anteriores 'principal' pasan a 'secundaria'
+- Si entra una 'principal' publicada: las anteriores 'principal' pasan a 'secundaria'
       y el excedente de 'secundaria' (más de 2) baja a 'diarismo'.
-    - Si entra una 'secundaria' publicada: conserva máximo 2 'secundaria' y el excedente
+- Si entra una 'secundaria' publicada: conserva máximo 2 'secundaria' y el excedente
       baja a 'diarismo'.
     """
-    if not publicado or tipo_nuevo not in ("principal", "secundaria"):
+    if es_usuario_columnista() or not publicado or tipo_nuevo not in ("principal", "secundaria"):
         return
 
     try:
@@ -566,7 +649,7 @@ def aplicar_cascada_portada(articulo_id, tipo_nuevo: str, publicado: bool) -> No
 
 
 # ==============================================================================
-# GESTIÓN DE AUTORES (CON FIRMA AUTOMÁTICA DEL REDACTOR CONECTADO)
+# GESTIÓN DE AUTORES (CON FIRMA AUTOMÁTICA DEL REDACTOR O COLUMNISTA)
 # ==============================================================================
 def obtener_lista_autores(articulos: list[dict] | None = None) -> list[str]:
     autores = []
@@ -589,11 +672,21 @@ def obtener_lista_autores(articulos: list[dict] | None = None) -> list[str]:
 
 
 def selector_autor_wordpress(autor_actual: str = "", scope: str = "nuevo") -> str:
+    nombre_sesion = (st.session_state.get("nombre_redactor") or "").strip()
+
+    # Para columnistas, fijamos su firma propia para evitar suplantación de firmas
+    if es_usuario_columnista() and nombre_sesion:
+        return st.text_input(
+            "Autor de la columna",
+            value=autor_actual.strip() or nombre_sesion,
+            disabled=True,
+            key=f"wp_autor_col_{scope}",
+        ).strip()
+
     lista = obtener_lista_autores(st.session_state.get("articulos_cache", []))
     opcion_nuevo = "➕ Agregar nuevo autor..."
     opciones = lista + [opcion_nuevo]
 
-    nombre_sesion = (st.session_state.get("nombre_redactor") or "").strip()
     autor_limpio = (autor_actual or nombre_sesion).strip()
 
     key_select = f"wp_autor_sel_{scope}"
@@ -722,9 +815,10 @@ def render_editor_quill_wordpress(scope: str, html_inicial: str) -> str:
     st.session_state.setdefault(key_seed, html_inicial)
     st.session_state.setdefault(key_ver, 0)
 
+    solo_opinion = es_usuario_columnista()
     c_lbl, c_img_btn, c_clr = st.columns([3.5, 2.2, 1.3], vertical_alignment="center")
     with c_lbl:
-        st.markdown("**Cuerpo de la noticia**")
+        st.markdown("**Cuerpo de la columna**" if solo_opinion else "**Cuerpo de la noticia**")
 
     with c_img_btn:
         with st.popover("🖼️ Insertar foto con pie de foto", use_container_width=True):
@@ -774,7 +868,7 @@ def render_editor_quill_wordpress(scope: str, html_inicial: str) -> str:
             ["link", "image"],
             ["clean"],
         ],
-        placeholder="Redacta aquí la noticia. Selecciona cualquier texto para aplicar negrita, cursiva, subtítulos o citas...",
+        placeholder="Redacta aquí tu texto. Selecciona cualquier fragmento para aplicar negrita, cursiva, subtítulos o citas...",
         key=f"quill_widget_{scope}_{ver}",
     )
 
@@ -789,8 +883,12 @@ def render_editor_quill_wordpress(scope: str, html_inicial: str) -> str:
 # ==============================================================================
 def render_formulario_wordpress(articulo_existente: dict | None = None):
     es_edicion = articulo_existente is not None
+    solo_opinion = es_usuario_columnista()
     art_id = articulo_existente["id"] if es_edicion else "nuevo"
     scope = f"editar_{art_id}" if es_edicion else "nueva_entrada"
+
+    if solo_opinion:
+        st.info("✍️ **Modo Columnista activo:** tus publicaciones se asignan directamente a la sección **Opinión**.")
 
     if es_edicion and st.session_state.get("wp_id_cargado") != art_id:
         st.session_state["wp_id_cargado"] = art_id
@@ -807,7 +905,7 @@ def render_formulario_wordpress(articulo_existente: dict | None = None):
         if es_edicion:
             col_top_ed1, col_top_ed2 = st.columns([3, 1])
             with col_top_ed1:
-                st.markdown(f"### Editando entrada #{art_id}")
+                st.markdown(f"### Editando columna #{art_id}" if solo_opinion else f"### Editando entrada #{art_id}")
             with col_top_ed2:
                 if st.button("← Volver a entradas", key=f"wp_volver_{scope}", use_container_width=True):
                     st.session_state["wp_vista_activa"] = "Todas las entradas"
@@ -818,14 +916,14 @@ def render_formulario_wordpress(articulo_existente: dict | None = None):
         antetitulo = st.text_input(
             "Antetítulo / Cintillo superior (opcional)",
             value=(articulo_existente.get("antetitulo") or "") if es_edicion else "",
-            placeholder="Ej. EXCLUSIVA · POLÍTICA · DEPORTES",
+            placeholder="Ej. ANÁLISIS · PUNTO DE VISTA · TRIBUNA" if solo_opinion else "Ej. EXCLUSIVA · POLÍTICA · DEPORTES",
             key=f"wp_antetitulo_{scope}",
         )
 
         titulo = st.text_input(
-            "Titular",
+            "Título de la columna" if solo_opinion else "Titular",
             value=(articulo_existente.get("titulo") or "") if es_edicion else "",
-            placeholder="Escribe aquí el titular de la noticia...",
+            placeholder="Escribe aquí el título de tu columna..." if solo_opinion else "Escribe aquí el titular de la noticia...",
             key=f"wp_titulo_{scope}",
         )
 
@@ -833,7 +931,7 @@ def render_formulario_wordpress(articulo_existente: dict | None = None):
             "Sumario / Bajada (resumen que aparece debajo del titular y en portada)",
             value=(articulo_existente.get("bajada") or "") if es_edicion else "",
             height=90,
-            placeholder="Escribe un resumen breve de 2 o 3 líneas antes de redactar el cuerpo...",
+            placeholder="Escribe una síntesis breve de 2 o 3 líneas antes del cuerpo del texto...",
             key=f"wp_bajada_{scope}",
         )
 
@@ -854,9 +952,13 @@ def render_formulario_wordpress(articulo_existente: dict | None = None):
             st.caption(f"Estado: **{estado_txt}**")
 
             texto_boton = (
-                "💾 Actualizar entrada"
-                if es_edicion
-                else ("🚀 Publicar entrada" if publicado else "📝 Guardar borrador")
+                "💾 Actualizar columna"
+                if (es_edicion and solo_opinion)
+                else (
+                    "💾 Actualizar entrada"
+                    if es_edicion
+                    else ("🚀 Publicar columna" if (publicado and solo_opinion) else ("🚀 Publicar entrada" if publicado else "📝 Guardar borrador"))
+                )
             )
             guardar_click = st.button(
                 texto_boton,
@@ -865,7 +967,7 @@ def render_formulario_wordpress(articulo_existente: dict | None = None):
                 use_container_width=True,
             )
 
-            if es_edicion:
+            if es_edicion and not solo_opinion:
                 if st.button("Mover a la papelera", key=f"wp_btn_del_{scope}", use_container_width=True):
                     if eliminar_articulo(art_id):
                         st.session_state["wp_flash_msg"] = "🗑️ Entrada eliminada correctamente."
@@ -880,30 +982,49 @@ def render_formulario_wordpress(articulo_existente: dict | None = None):
 
         with st.container(border=True):
             st.markdown("#### Categoría y ubicación")
-            sec_def = (
-                articulo_existente.get("seccion")
-                if es_edicion and articulo_existente.get("seccion") in SECCIONES_DISPONIBLES
-                else SECCIONES_DISPONIBLES[0]
-            )
-            seccion = st.selectbox(
-                "Sección",
-                SECCIONES_DISPONIBLES,
-                index=SECCIONES_DISPONIBLES.index(sec_def),
-                key=f"wp_sec_{scope}",
-            )
+            if solo_opinion:
+                st.selectbox(
+                    "Sección (asignada por rol)",
+                    ["Opinión"],
+                    index=0,
+                    disabled=True,
+                    key=f"wp_sec_col_{scope}",
+                )
+                st.selectbox(
+                    "Formato editorial",
+                    ["opinion"],
+                    index=0,
+                    format_func=lambda t: ETIQUETAS_TIPO.get(t, t),
+                    disabled=True,
+                    key=f"wp_tipo_col_{scope}",
+                )
+                seccion = "Opinión"
+                tipo = "opinion"
+            else:
+                sec_def = (
+                    articulo_existente.get("seccion")
+                    if es_edicion and articulo_existente.get("seccion") in SECCIONES_DISPONIBLES
+                    else SECCIONES_DISPONIBLES[0]
+                )
+                seccion = st.selectbox(
+                    "Sección",
+                    SECCIONES_DISPONIBLES,
+                    index=SECCIONES_DISPONIBLES.index(sec_def),
+                    key=f"wp_sec_{scope}",
+                )
 
-            tipo_def = (
-                articulo_existente.get("tipo")
-                if es_edicion and articulo_existente.get("tipo") in TIPOS_ARTICULO
-                else "diarismo"
-            )
-            tipo = st.selectbox(
-                "Jerarquía en portada",
-                TIPOS_ARTICULO,
-                index=TIPOS_ARTICULO.index(tipo_def),
-                format_func=lambda t: ETIQUETAS_TIPO.get(t, t),
-                key=f"wp_tipo_{scope}",
-            )
+                tipo_def = (
+                    articulo_existente.get("tipo")
+                    if es_edicion and articulo_existente.get("tipo") in TIPOS_ARTICULO
+                    else "diarismo"
+                )
+                tipo = st.selectbox(
+                    "Jerarquía en portada",
+                    TIPOS_ARTICULO,
+                    index=TIPOS_ARTICULO.index(tipo_def),
+                    format_func=lambda t: ETIQUETAS_TIPO.get(t, t),
+                    key=f"wp_tipo_{scope}",
+                )
 
         with st.container(border=True):
             st.markdown("#### Autoría")
@@ -911,16 +1032,16 @@ def render_formulario_wordpress(articulo_existente: dict | None = None):
                 autor_actual=(articulo_existente.get("autor") or "") if es_edicion else "",
                 scope=scope,
             )
-            rol_por_defecto = st.session_state.get("rol_redactor", "Redactor")
+            rol_por_defecto = "Columnista" if solo_opinion else st.session_state.get("rol_redactor", "Redactor")
             rol_autor = st.text_input(
-                "Cargo o firma secundaria",
+                "Cargo o descripción breve del autor",
                 value=(articulo_existente.get("rol_autor") or "") if es_edicion else rol_por_defecto,
-                placeholder="Ej. Redacción / Columnista",
+                placeholder="Ej. Economista / Profesor universitario / Columnista",
                 key=f"wp_rol_{scope}",
             )
 
         with st.container(border=True):
-            st.markdown("#### Imagen destacada")
+            st.markdown("#### Imagen destacada (opcional)")
             url_img_actual = (articulo_existente.get("imagen_url") or "") if es_edicion else ""
             archivo_portada = st.file_uploader(
                 "Subir imagen destacada",
@@ -937,33 +1058,37 @@ def render_formulario_wordpress(articulo_existente: dict | None = None):
             elif url_portada_manual.strip():
                 st.image(url_portada_manual.strip(), use_container_width=True)
 
-        with st.container(border=True):
-            st.markdown("#### Audio / Episodio de Podcast")
-            url_aud_actual = (articulo_existente.get("audio_url") or "") if es_edicion else ""
-            archivo_audio = st.file_uploader(
-                "Subir archivo de audio",
-                type=["mp3", "wav", "ogg", "m4a"],
-                key=f"wp_aud_file_{scope}",
-            )
-            url_audio_manual = st.text_input(
-                "O URL del audio",
-                value=url_aud_actual,
-                key=f"wp_aud_url_{scope}",
-            )
-            if url_audio_manual.strip():
-                st.audio(url_audio_manual.strip())
+        if not solo_opinion:
+            with st.container(border=True):
+                st.markdown("#### Audio / Episodio de Podcast")
+                url_aud_actual = (articulo_existente.get("audio_url") or "") if es_edicion else ""
+                archivo_audio = st.file_uploader(
+                    "Subir archivo de audio",
+                    type=["mp3", "wav", "ogg", "m4a"],
+                    key=f"wp_aud_file_{scope}",
+                )
+                url_audio_manual = st.text_input(
+                    "O URL del audio",
+                    value=url_aud_actual,
+                    key=f"wp_aud_url_{scope}",
+                )
+                if url_audio_manual.strip():
+                    st.audio(url_audio_manual.strip())
+        else:
+            archivo_audio = None
+            url_audio_manual = (articulo_existente.get("audio_url") or "") if es_edicion else ""
 
     if guardar_click:
         cuerpo_limpio = quill_html_a_formato_metro(html_editor).strip()
 
         if not titulo.strip():
-            alerta_superior.warning("⚠️ Añade un **Titular** antes de publicar o guardar la entrada.")
+            alerta_superior.warning("⚠️ Añade un **Título** antes de publicar o guardar.")
         elif not autor.strip():
             alerta_superior.warning("⚠️ Selecciona o escribe un **Autor** para la entrada.")
         elif not cuerpo_limpio:
-            alerta_superior.warning("⚠️ El **Cuerpo de la noticia** no puede estar vacío.")
+            alerta_superior.warning("⚠️ El **Cuerpo del texto** no puede estar vacío.")
         else:
-            with st.spinner("Guardando entrada en El Metropolitano..."):
+            with st.spinner("Guardando en El Metropolitano..."):
                 imagen_final = (
                     subir_a_storage(archivo_portada)
                     if archivo_portada
@@ -975,13 +1100,17 @@ def render_formulario_wordpress(articulo_existente: dict | None = None):
                     else url_audio_manual.strip()
                 )
 
+                # Garantía final de aislamiento para columnistas
+                seccion_final = "Opinión" if solo_opinion else seccion
+                tipo_final = "opinion" if solo_opinion else tipo
+
                 payload = {
                     "titulo": titulo.strip(),
                     "antetitulo": antetitulo.strip() or None,
                     "bajada": bajada.strip(),
                     "cuerpo": cuerpo_limpio,
-                    "seccion": seccion,
-                    "tipo": tipo,
+                    "seccion": seccion_final,
+                    "tipo": tipo_final,
                     "autor": autor.strip(),
                     "rol_autor": rol_autor.strip() or None,
                     "imagen_url": imagen_final or None,
@@ -990,12 +1119,12 @@ def render_formulario_wordpress(articulo_existente: dict | None = None):
                 }
 
                 if st.session_state.get("user_id") and not es_edicion:
-                    payload["autor_id"] = st.session_state["user_id"]
+                    payload["user_id"] = st.session_state["user_id"]
 
                 if es_edicion:
                     art_guardado = actualizar_articulo(art_id, payload)
                     if art_guardado:
-                        aplicar_cascada_portada(art_id, tipo, publicado)
+                        aplicar_cascada_portada(art_id, tipo_final, publicado)
                         st.session_state["wp_flash_msg"] = "✅ Entrada actualizada correctamente en El Metropolitano."
                         if publicado:
                             st.session_state["wp_articulo_difundir"] = art_guardado
@@ -1007,11 +1136,15 @@ def render_formulario_wordpress(articulo_existente: dict | None = None):
                     if art_creado:
                         nuevo_id = art_creado.get("id")
                         if nuevo_id:
-                            aplicar_cascada_portada(nuevo_id, tipo, publicado)
+                            aplicar_cascada_portada(nuevo_id, tipo_final, publicado)
                         st.session_state["wp_flash_msg"] = (
-                            "✅ Entrada publicada correctamente en El Metropolitano."
-                            if publicado
-                            else "📝 Borrador guardado correctamente en El Metropolitano."
+                            "✅ Publicada correctamente en la sección Opinión de El Metropolitano."
+                            if (publicado and solo_opinion)
+                            else (
+                                "✅ Entrada publicada correctamente en El Metropolitano."
+                                if publicado
+                                else "📝 Borrador guardado correctamente en El Metropolitano."
+                            )
                         )
                         if publicado:
                             st.session_state["wp_articulo_difundir"] = art_creado
@@ -1023,7 +1156,7 @@ def render_formulario_wordpress(articulo_existente: dict | None = None):
 
 
 # ==============================================================================
-# MÓDULO DE PORTADA Y ANALÍTICA (ESCRITORIO / DASHBOARD)
+# MÓDULO DE PORTADA Y ANALÍTICA (SOLO PARA ADMINISTRADORES / REDACCIÓN)
 # ==============================================================================
 def render_modulo_portada_analitica(articulos: list[dict]):
     publicados = [a for a in articulos if a.get("publicado")]
@@ -1038,7 +1171,6 @@ def render_modulo_portada_analitica(articulos: list[dict]):
             cargar_articulos()
             st.rerun()
 
-    # Métricas generales
     m1, m2, m3, m4 = st.columns(4)
     m1.metric("Entradas publicadas", len(publicados))
     m2.metric("Visualizaciones totales", f"{total_vistas:,}".replace(",", "."))
@@ -1047,7 +1179,6 @@ def render_modulo_portada_analitica(articulos: list[dict]):
 
     st.divider()
 
-    # Distribución actual de Primera Plana y Secundarias (en tiempo real)
     st.markdown("### 🗞️ Distribución actual en Portada")
     principal_actual = next((a for a in publicados if a.get("tipo") == "principal"), None)
     secundarias_actuales = [a for a in publicados if a.get("tipo") == "secundaria"][:2]
@@ -1123,7 +1254,6 @@ def render_modulo_portada_analitica(articulos: list[dict]):
 
     st.divider()
 
-    # Últimas entradas publicadas + Ranking de las más leídas
     col_ult, col_top = st.columns([1.35, 1], gap="large")
 
     with col_ult:
@@ -1174,14 +1304,17 @@ def render_modulo_portada_analitica(articulos: list[dict]):
 # ==============================================================================
 # BARRA LATERAL Y NAVEGACIÓN ESTILO ESCRITORIO WORDPRESS
 # ==============================================================================
+solo_opinion = es_usuario_columnista()
 articulos_disponibles = cargar_articulos()
 
 st.markdown(
-    """
+    f"""
     <div class="wp-topbar">
       <div>
         <strong style="font-size:16px;letter-spacing:0.03em;">EL METROPOLITANO</strong>
-        <span style="color:#94A3B8;font-size:12px;margin-left:10px;">Escritorio Editorial</span>
+        <span style="color:#94A3B8;font-size:12px;margin-left:10px;">
+          {"Tribuna de Opinión · Columnistas" if solo_opinion else "Escritorio Editorial"}
+        </span>
       </div>
       <a href="https://elmetro-news-9rkg.vercel.app/" target="_blank"
          style="color:#FEF9C3;text-decoration:none;font-size:12px;font-weight:700;">
@@ -1212,29 +1345,44 @@ with st.sidebar:
             "usuario_actual",
             "nombre_redactor",
             "rol_redactor",
+            "rol_sistema",
             "sb_access_token",
             "sb_refresh_token",
+            "wp_vista_activa",
+            "wp_articulo_seleccionado",
+            "wp_id_cargado",
         ]:
             st.session_state.pop(clave_ss, None)
         st.rerun()
     st.divider()
 
-    st.markdown("### 📰 Escritorio")
-    st.session_state.setdefault("wp_vista_activa", "Portada y Analítica")
+    st.markdown("### 📰 Opinión" if solo_opinion else "### 📰 Escritorio")
+    st.session_state.setdefault(
+        "wp_vista_activa",
+        "Añadir nueva" if solo_opinion else "Portada y Analítica",
+    )
 
-    if st.button("➕ Añadir nueva entrada", use_container_width=True, type="primary"):
+    if st.button(
+        "✍️ Escribir nueva columna" if solo_opinion else "➕ Añadir nueva entrada",
+        use_container_width=True,
+        type="primary",
+    ):
         st.session_state["wp_vista_activa"] = "Añadir nueva"
         st.session_state.pop("wp_articulo_seleccionado", None)
         st.session_state.pop("wp_id_cargado", None)
         st.rerun()
 
-    if st.button("📊 Portada y Analítica", use_container_width=True):
-        st.session_state["wp_vista_activa"] = "Portada y Analítica"
-        st.session_state.pop("wp_articulo_seleccionado", None)
-        st.session_state.pop("wp_id_cargado", None)
-        st.rerun()
+    if not solo_opinion:
+        if st.button("📊 Portada y Analítica", use_container_width=True):
+            st.session_state["wp_vista_activa"] = "Portada y Analítica"
+            st.session_state.pop("wp_articulo_seleccionado", None)
+            st.session_state.pop("wp_id_cargado", None)
+            st.rerun()
 
-    if st.button("📋 Todas las entradas", use_container_width=True):
+    if st.button(
+        "📋 Mis columnas" if solo_opinion else "📋 Todas las entradas",
+        use_container_width=True,
+    ):
         st.session_state["wp_vista_activa"] = "Todas las entradas"
         st.session_state.pop("wp_articulo_seleccionado", None)
         st.session_state.pop("wp_id_cargado", None)
@@ -1244,11 +1392,19 @@ with st.sidebar:
     total_pub = sum(1 for a in articulos_disponibles if a.get("publicado"))
     total_borr = len(articulos_disponibles) - total_pub
     total_vistas_sb = sum(int(a.get("vistas") or 0) for a in articulos_disponibles if a.get("publicado"))
-    st.caption(f"Total: **{len(articulos_disponibles)}** entradas")
+    st.caption(f"Total: **{len(articulos_disponibles)}** {'columnas' if solo_opinion else 'entradas'}")
     st.caption(f"Publicadas: **{total_pub}** · Borradores: **{total_borr}**")
     st.caption(f"👁️ Vistas acumuladas: **{total_vistas_sb:,}**".replace(",", "."))
 
-vista_actual = st.session_state.get("wp_vista_activa", "Portada y Analítica")
+vista_actual = st.session_state.get(
+    "wp_vista_activa",
+    "Añadir nueva" if solo_opinion else "Portada y Analítica",
+)
+
+# Seguridad adicional en navegación: un columnista nunca entra al tablero de portada
+if solo_opinion and vista_actual == "Portada y Analítica":
+    vista_actual = "Añadir nueva"
+    st.session_state["wp_vista_activa"] = vista_actual
 
 if vista_actual == "Añadir nueva":
     render_formulario_wordpress(articulo_existente=None)
@@ -1256,31 +1412,40 @@ if vista_actual == "Añadir nueva":
 elif vista_actual == "Editar entrada" and st.session_state.get("wp_articulo_seleccionado"):
     art_sel_id = st.session_state["wp_articulo_seleccionado"]
     art_actual = next((a for a in articulos_disponibles if a["id"] == art_sel_id), None)
-    if art_actual:
+    if art_actual and (not solo_opinion or art_actual.get("seccion") == "Opinión"):
         render_formulario_wordpress(articulo_existente=art_actual)
     else:
-        st.warning("No se encontró la entrada seleccionada.")
+        st.warning("No tienes permisos para editar esa entrada o no fue encontrada.")
         st.session_state["wp_vista_activa"] = "Todas las entradas"
 
 elif vista_actual == "Portada y Analítica":
     render_modulo_portada_analitica(articulos_disponibles)
 
 else:
-    st.subheader("Todas las entradas")
+    st.subheader("Mis columnas en Opinión" if solo_opinion else "Todas las entradas")
 
-    f1, f2, f3, f4 = st.columns([2, 2, 2, 3])
-    with f1:
-        f_estado = st.selectbox("Estado", ["Todas", "Publicadas", "Borradores"], key="wp_flt_est")
-    with f2:
-        f_sec = st.selectbox("Sección", ["Todas"] + SECCIONES_DISPONIBLES, key="wp_flt_sec")
-    with f3:
-        f_aut = st.selectbox(
-            "Autor",
-            ["Todos"] + obtener_lista_autores(articulos_disponibles),
-            key="wp_flt_aut",
-        )
-    with f4:
-        f_q = st.text_input("Buscar entradas", placeholder="Título o contenido...", key="wp_flt_q").strip().lower()
+    if solo_opinion:
+        f1, f4 = st.columns([2, 5])
+        with f1:
+            f_estado = st.selectbox("Estado", ["Todas", "Publicadas", "Borradores"], key="wp_flt_est")
+        with f4:
+            f_q = st.text_input("Buscar en mis columnas", placeholder="Título o contenido...", key="wp_flt_q").strip().lower()
+        f_sec = "Opinión"
+        f_aut = "Todos"
+    else:
+        f1, f2, f3, f4 = st.columns([2, 2, 2, 3])
+        with f1:
+            f_estado = st.selectbox("Estado", ["Todas", "Publicadas", "Borradores"], key="wp_flt_est")
+        with f2:
+            f_sec = st.selectbox("Sección", ["Todas"] + SECCIONES_DISPONIBLES, key="wp_flt_sec")
+        with f3:
+            f_aut = st.selectbox(
+                "Autor",
+                ["Todos"] + obtener_lista_autores(articulos_disponibles),
+                key="wp_flt_aut",
+            )
+        with f4:
+            f_q = st.text_input("Buscar entradas", placeholder="Título o contenido...", key="wp_flt_q").strip().lower()
 
     lista_filtrada = []
     for art in articulos_disponibles:
