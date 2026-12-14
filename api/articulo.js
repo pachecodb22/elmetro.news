@@ -364,7 +364,7 @@ export default async function handler(req, res) {
             El Metropolitano es un medio 100% independiente.
           </h3>
           <p class="text-xs sm:text-sm text-slate-600 leading-relaxed">
-            No recibimos financiamiento que no sea de nuestros lectores. Si te gusta nuestro trabajo, apóyanos para que podamos seguir haciendo periodismo sin barreras.
+            No recibimos financiamiento que no sea de nuestros lectores y anunciantes. Si te gusta nuestro trabajo, apóyanos para que podamos seguir haciendo periodismo sin barreras.
           </p>
         </div>
         <div class="shrink-0">
