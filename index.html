@@ -326,19 +326,54 @@
             <div id="lista-diarismo" class="divide-y divide-slate-200 space-y-4"></div>
           </div>
 
-          <!-- BLOQUE 2: ESPACIO PUBLICITARIO DIRECTO (ANUNCIA TU MARCA AQUÍ) -->
-          <a id="ad-sidebar-entre-bloques" href="/mediakit.html" class="border border-dashed border-slate-300 bg-slate-50/80 hover:border-rey transition rounded p-5 flex flex-col items-center justify-center text-center group">
-            <span class="text-[9px] uppercase tracking-[0.22em] text-slate-400 font-bold">Publicidad · Espacio Patrocinado</span>
-            <span class="mt-2 font-serif font-bold text-base text-marino group-hover:text-rey transition leading-snug">
-              Anuncia tu marca aquí
+          <!-- BLOQUE 2: AVISO DE APOYO DIRECTO DE LECTORES -->
+          <div id="apoyo-sidebar-entre-bloques" class="bg-slate-50 border-l-4 border-rey border-y border-r border-slate-200 rounded-r p-5 shadow-sm">
+            <span class="inline-block bg-amarillo text-marino text-[10px] font-extrabold uppercase tracking-widest px-2 py-0.5 rounded border border-amber-300">
+              💛 Apóyanos
             </span>
-            <span class="text-xs text-slate-600 mt-1.5 leading-relaxed">
-              Destaca tu negocio, servicio o evento frente a nuestra audiencia diaria.
-            </span>
-            <span class="text-xs text-rey font-bold mt-2.5 group-hover:underline">
-              Ver Media Kit y tarifas →
-            </span>
-          </a>
+            <h4 class="font-serif font-bold text-base text-marino mt-2 leading-snug">
+              El Metropolitano es un medio 100% independiente.
+            </h4>
+            <p class="text-xs text-slate-600 mt-1.5 leading-relaxed">
+              No recibimos financiamiento que no sea de nuestros lectores. Si te gusta nuestro trabajo, apóyanos para que podamos seguir haciendo periodismo sin barreras.
+            </p>
+
+            <!-- BOTÓN PRINCIPAL KO-FI -->
+            <a href="https://ko-fi.com/elmetropolitano" target="_blank" rel="noopener noreferrer" class="mt-3.5 w-full flex items-center justify-center gap-1.5 bg-rey hover:bg-blue-700 text-white font-bold text-xs py-2.5 px-3 rounded shadow-sm transition">
+              <span>☕ Apoyar en Ko-fi</span>
+              <span>↗</span>
+            </a>
+
+            <!-- DESPLEGABLES DE PAGO MÓVIL Y BINANCE -->
+            <div class="mt-2.5 grid grid-cols-2 gap-2">
+              <details class="col-span-1">
+                <summary class="cursor-pointer w-full text-center bg-amarillo hover:bg-amber-200 text-marino font-extrabold text-[11px] py-1.5 px-2 rounded border border-amber-300 transition select-none">
+                  📱 Pago Móvil ▾
+                </summary>
+                <div class="mt-2 bg-white border border-slate-200 rounded p-2.5 text-[11px] text-slate-700 space-y-1">
+                  <div><strong>Banco:</strong> BBVA Provincial (0108)</div>
+                  <div><strong>Tel:</strong> 0424-2335155</div>
+                  <div><strong>C.I.:</strong> 29.571.966</div>
+                  <button type="button" onclick="copiarTexto('BBVA Provincial (0108) | 0424-2335155 | C.I.: 29.571.966', 'btn-side-pm')" id="btn-side-pm" class="mt-1 w-full bg-slate-100 hover:bg-amarillo text-marino font-bold py-1 rounded border border-slate-300 transition text-[10px]">
+                    Copiar datos
+                  </button>
+                </div>
+              </details>
+
+              <details class="col-span-1">
+                <summary class="cursor-pointer w-full text-center bg-marino hover:bg-slate-800 text-amarillo font-extrabold text-[11px] py-1.5 px-2 rounded transition select-none">
+                  🟡 Binance ID ▾
+                </summary>
+                <div class="mt-2 bg-amarillo/40 border border-amber-300 rounded p-2.5 text-[11px] text-slate-800 space-y-1">
+                  <div><strong>ID:</strong> 184206982</div>
+                  <div><strong>Moneda:</strong> USDT</div>
+                  <button type="button" onclick="copiarTexto('184206982', 'btn-side-bin')" id="btn-side-bin" class="mt-1 w-full bg-marino hover:bg-slate-800 text-amarillo font-bold py-1 rounded transition text-[10px]">
+                    Copiar ID
+                  </button>
+                </div>
+              </details>
+            </div>
+          </div>
 
           <!-- BLOQUE 3: EDICIÓN IMPRESA DIGITAL (PDF, IMAGEN Y COMPARTIR) -->
           <div class="bg-marino text-white p-5 border-t-4 border-rey">
@@ -430,7 +465,7 @@
 
       <div class="p-5 space-y-4 text-sm">
         <p class="text-xs sm:text-sm text-slate-600 leading-relaxed">
-          Tu aporte ayuda a sostener el diarismo, la reportería y los formatos sonoros independientes de <strong class="text-marino">El Metropolitano</strong> sin muros de pago.
+          <strong class="text-marino">El Metropolitano es un medio 100% independiente.</strong> No recibimos financiamiento que no sea de nuestros lectores. Si te gusta nuestro trabajo, apóyanos para que podamos seguir haciendo periodismo sin barreras.
         </p>
 
         <!-- BOTÓN PRINCIPAL INTERNACIONAL: KO-FI -->
