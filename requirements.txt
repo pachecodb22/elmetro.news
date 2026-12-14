@@ -3,3 +3,4 @@ supabase
 google-genai
 pydantic
 streamlit-quill
+Pillow
