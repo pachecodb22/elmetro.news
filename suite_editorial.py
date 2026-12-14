@@ -1,3 +1,4 @@
+import io
 import os
 import re
 import hmac
@@ -7,6 +8,12 @@ from datetime import datetime, timezone
 import streamlit as st
 from streamlit_quill import st_quill
 from supabase import create_client, Client
+
+try:
+    from PIL import Image, ImageOps
+    PIL_DISPONIBLE = True
+except ImportError:
+    PIL_DISPONIBLE = False
 
 st.set_page_config(
     page_title="El Metropolitano — Escritorio Editorial",
@@ -486,17 +493,47 @@ def render_panel_difusion_redes(art: dict, titulo_caja: str = "📲 Difusión r�
 
 
 # ==============================================================================
-# STORAGE Y BASE DE DATOS (SUPABASE)
+# STORAGE (CON COMPRESIÓN AUTOMÁTICA DE IMÁGENES) Y BASE DE DATOS
 # ==============================================================================
-def subir_a_storage(archivo) -> str:
+def optimizar_imagen_para_web(contenido: bytes, max_ancho: int = 1280, calidad: int = 80) -> tuple[bytes, str, str]:
+    """Comprime y redimensiona imágenes a WebP ligero para minimizar el Cached Egress."""
+    img = Image.open(io.BytesIO(contenido))
+    img = ImageOps.exif_transpose(img)
+
+    if img.mode not in ("RGB", "RGBA"):
+        img = img.convert("RGBA" if "A" in img.getbands() else "RGB")
+
+    ancho, alto = img.size
+    if ancho > max_ancho:
+        nuevo_alto = int(round((max_ancho / ancho) * alto))
+        img = img.resize((max_ancho, nuevo_alto), Image.Resampling.LANCZOS)
+
+    buffer = io.BytesIO()
+    img.save(buffer, format="WEBP", quality=calidad, method=6)
+    return buffer.getvalue(), ".webp", "image/webp"
+
+
+def subir_a_storage(archivo, max_ancho: int = 1280) -> str:
     if archivo is None:
         return ""
     try:
         supabase = obtener_cliente_supabase()
         nombre_original = archivo.name or "archivo"
         extension = os.path.splitext(nombre_original)[1].lower()
-        if not extension:
-            mime = (archivo.type or "").lower()
+        mime = (archivo.type or "application/octet-stream").lower()
+        contenido = archivo.getvalue()
+
+        es_imagen = mime.startswith("image/") or extension in (".jpg", ".jpeg", ".png", ".webp")
+        if es_imagen and PIL_DISPONIBLE:
+            try:
+                contenido, extension, mime = optimizar_imagen_para_web(
+                    contenido,
+                    max_ancho=max_ancho,
+                    calidad=80,
+                )
+            except Exception:
+                pass
+        elif not extension:
             if "jpeg" in mime or "jpg" in mime:
                 extension = ".jpg"
             elif "png" in mime:
@@ -512,8 +549,10 @@ def subir_a_storage(archivo) -> str:
             f"el-metropolitano/{datetime.now(timezone.utc).strftime('%Y/%m')}/"
             f"{uuid.uuid4().hex}{extension}"
         )
-        contenido = archivo.getvalue()
-        opciones = {"content-type": archivo.type or "application/octet-stream"}
+        opciones = {
+            "content-type": mime,
+            "cache-control": "31536000",
+        }
 
         supabase.storage.from_(BUCKET_MULTIMEDIA).upload(
             path=ruta_storage,
@@ -881,8 +920,8 @@ def render_editor_quill_wordpress(scope: str, html_inicial: str) -> str:
                 if foto_subida is None:
                     st.warning("Selecciona una imagen primero.")
                 else:
-                    with st.spinner("Subiendo imagen..."):
-                        url_pub = subir_a_storage(foto_subida)
+                    with st.spinner("Optimizando y subiendo imagen..."):
+                        url_pub = subir_a_storage(foto_subida, max_ancho=1200)
                     if url_pub:
                         actual_html = st.session_state.get(f"wp_quill_live_{scope}") or st.session_state[key_seed]
                         bloque_foto = f'<p><img src="{url_pub}" alt="{foto_pie.strip()}"></p>'
@@ -1156,9 +1195,9 @@ def render_formulario_wordpress(articulo_existente: dict | None = None):
         elif not cuerpo_limpio:
             alerta_superior.warning("⚠️ El **Cuerpo del texto** no puede estar vacío.")
         else:
-            with st.spinner("Guardando en El Metropolitano..."):
+            with st.spinner("Optimizando y guardando en El Metropolitano..."):
                 imagen_final = (
-                    subir_a_storage(archivo_portada)
+                    subir_a_storage(archivo_portada, max_ancho=1280)
                     if archivo_portada
                     else url_portada_manual.strip()
                 )
@@ -1174,7 +1213,6 @@ def render_formulario_wordpress(articulo_existente: dict | None = None):
                 bio_para_guardar = (st.session_state.get("bio_redactor") or "").strip()
                 foto_para_guardar = (st.session_state.get("foto_redactor") or "").strip()
 
-                # Si edita una nota de otro autor y el usuario actual no tiene bio propia, conservar la existente
                 if es_edicion and not bio_para_guardar:
                     bio_para_guardar = (articulo_existente.get("bio_autor") or "").strip()
                 if es_edicion and not foto_para_guardar:
@@ -1449,7 +1487,7 @@ with st.sidebar:
         )
         if st.button("Guardar biografía y foto", key=f"btn_guardar_bio_sb_{uid_sb}", use_container_width=True):
             foto_guardada = (
-                subir_a_storage(subida_foto_sb)
+                subir_a_storage(subida_foto_sb, max_ancho=400)
                 if subida_foto_sb
                 else url_foto_sb
             )
