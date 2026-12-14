@@ -353,18 +353,18 @@ export default async function handler(req, res) {
       ${formatearParrafos(art.cuerpo)}
     </article>
 
-    <!-- BLOQUE EDITORIAL DE APOYO AL FINAL DEL ARTÍCULO (NO INTRUSIVO) -->
-    <section aria-label="Apoya a El Metropolitano" class="my-10 bg-slate-50 border-l-4 border-rey border-y border-r border-slate-200 rounded-r p-5 sm:p-6">
+    <!-- BLOQUE EDITORIAL DE APOYO AL FINAL DEL ARTÍCULO -->
+    <section aria-label="Apoya a El Metropolitano" class="my-10 bg-slate-50 border-l-4 border-rey border-y border-r border-slate-200 rounded-r p-5 sm:p-6 shadow-sm">
       <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div class="space-y-1">
+        <div class="space-y-1.5">
           <span class="inline-block bg-amarillo text-marino text-[10px] font-extrabold uppercase tracking-widest px-2 py-0.5 rounded border border-amber-300">
-            Periodismo Independiente
+            💛 Apóyanos
           </span>
           <h3 class="font-serif font-bold text-lg text-marino leading-snug pt-0.5">
-            Si esta lectura te aportó contexto, apoya nuestro trabajo
+            El Metropolitano es un medio 100% independiente.
           </h3>
           <p class="text-xs sm:text-sm text-slate-600 leading-relaxed">
-            En <strong class="text-marino">El Metropolitano</strong> hacemos reportería y análisis sin muros de pago. Tu aporte voluntario nos ayuda a seguir investigando.
+            No recibimos financiamiento que no sea de nuestros lectores. Si te gusta nuestro trabajo, apóyanos para que podamos seguir haciendo periodismo sin barreras.
           </p>
         </div>
         <div class="shrink-0">
