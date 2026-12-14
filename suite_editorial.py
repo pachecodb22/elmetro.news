@@ -147,7 +147,7 @@ def verificar_acceso() -> bool:
                                     else "admin"
                                 )
 
-                                # Leer datos adicionales de perfiles_editoriales si existen
+                                # Leer únicamente la fila que pertenece exactamente a este user.id
                                 try:
                                     res_perf_ed = (
                                         sb_auth.table("perfiles_editoriales")
@@ -157,13 +157,14 @@ def verificar_acceso() -> bool:
                                     )
                                     if res_perf_ed.data:
                                         p_ed = res_perf_ed.data[0]
-                                        rol_sistema = (p_ed.get("rol") or rol_sistema).strip().lower()
-                                        nombre_redactor = p_ed.get("nombre_firma") or nombre_redactor
-                                        cargo_editorial = p_ed.get("cargo_firma") or (
-                                            "Columnista" if rol_sistema == "columnista" else cargo_editorial
-                                        )
-                                        bio_redactor = p_ed.get("bio") or bio_redactor
-                                        foto_redactor = p_ed.get("foto_url") or foto_redactor
+                                        if str(p_ed.get("user_id")) == str(user.id):
+                                            rol_sistema = (p_ed.get("rol") or rol_sistema).strip().lower()
+                                            nombre_redactor = p_ed.get("nombre_firma") or nombre_redactor
+                                            cargo_editorial = p_ed.get("cargo_firma") or (
+                                                "Columnista" if rol_sistema == "columnista" else cargo_editorial
+                                            )
+                                            bio_redactor = p_ed.get("bio") or bio_redactor
+                                            foto_redactor = p_ed.get("foto_url") or foto_redactor
                                 except Exception:
                                     pass
 
@@ -529,7 +530,7 @@ def subir_a_storage(archivo) -> str:
 
 
 def guardar_perfil_autor(bio_texto: str, foto_url: str) -> bool:
-    """Guarda bio y foto en Auth user_metadata (siempre permitido) y sincroniza perfiles_editoriales."""
+    """Guarda bio y foto exclusivamente para el usuario autenticado en esta sesión."""
     bio_limpia = bio_texto.strip()
     foto_limpia = foto_url.strip()
     uid = st.session_state.get("user_id")
@@ -542,8 +543,13 @@ def guardar_perfil_autor(bio_texto: str, foto_url: str) -> bool:
     sb = obtener_cliente_supabase()
     guardado_ok = False
 
-    # 1. Guardar en user_metadata de Supabase Auth (no depende de permisos GRANT de tablas)
+    # 1. Verificar que el token activo corresponde exactamente a este uid
     try:
+        user_resp = sb.auth.get_user()
+        if not user_resp or not user_resp.user or str(user_resp.user.id) != str(uid):
+            st.error("Tu sesión expiró o no coincide con tu usuario. Haz clic en 'Cerrar sesión' y vuelve a entrar.")
+            return False
+
         sb.auth.update_user(
             {
                 "data": {
@@ -555,10 +561,10 @@ def guardar_perfil_autor(bio_texto: str, foto_url: str) -> bool:
             }
         )
         guardado_ok = True
-    except Exception:
-        pass
+    except Exception as exc:
+        st.warning(f"Aviso al actualizar perfil en Auth: {exc}")
 
-    # 2. Sincronizar también en perfiles_editoriales si la tabla tiene permisos
+    # 2. Sincronizar en perfiles_editoriales usando exactamente su propio uid
     try:
         sb.table("perfiles_editoriales").upsert(
             {
@@ -573,8 +579,9 @@ def guardar_perfil_autor(bio_texto: str, foto_url: str) -> bool:
             on_conflict="user_id",
         ).execute()
         guardado_ok = True
-    except Exception:
-        pass
+    except Exception as exc:
+        if not guardado_ok:
+            st.error(f"No se pudo guardar el perfil: {exc}")
 
     if guardado_ok:
         st.session_state["bio_redactor"] = bio_limpia
@@ -1086,14 +1093,12 @@ def render_formulario_wordpress(articulo_existente: dict | None = None):
             foto_perfil = (st.session_state.get("foto_redactor") or "").strip()
 
             if solo_opinion:
-                # Columnista: siempre usa su bio y foto del perfil automáticamente
                 mostrar_bio = True
                 if bio_perfil or foto_perfil:
                     st.caption("🪪 Tu foto y biografía de perfil aparecerán automáticamente al final de la columna.")
                 else:
                     st.caption("💡 Agrega tu foto y reseña en la barra lateral (**🪪 Mi biografía y foto**) para que aparezcan en tus columnas.")
             else:
-                # Redactor: solo elige con un interruptor si quiere mostrar su bio y foto
                 valor_defecto_bio = bool(articulo_existente.get("mostrar_bio")) if es_edicion else False
                 mostrar_bio = st.toggle(
                     "Mostrar mi biografía y foto al final",
@@ -1166,14 +1171,14 @@ def render_formulario_wordpress(articulo_existente: dict | None = None):
                 seccion_final = "Opinión" if solo_opinion else seccion
                 tipo_final = "opinion" if solo_opinion else tipo
 
-                bio_para_guardar = (
-                    (st.session_state.get("bio_redactor") or "").strip()
-                    or ((articulo_existente.get("bio_autor") or "").strip() if es_edicion else "")
-                )
-                foto_para_guardar = (
-                    (st.session_state.get("foto_redactor") or "").strip()
-                    or ((articulo_existente.get("foto_autor") or "").strip() if es_edicion else "")
-                )
+                bio_para_guardar = (st.session_state.get("bio_redactor") or "").strip()
+                foto_para_guardar = (st.session_state.get("foto_redactor") or "").strip()
+
+                # Si edita una nota de otro autor y el usuario actual no tiene bio propia, conservar la existente
+                if es_edicion and not bio_para_guardar:
+                    bio_para_guardar = (articulo_existente.get("bio_autor") or "").strip()
+                if es_edicion and not foto_para_guardar:
+                    foto_para_guardar = (articulo_existente.get("foto_autor") or "").strip()
 
                 activar_bio_final = bool(mostrar_bio and (bio_para_guardar or foto_para_guardar))
 
@@ -1418,6 +1423,7 @@ with st.sidebar:
     st.markdown(f"👤 **{st.session_state.get('nombre_redactor', 'Redactor')}**")
     st.caption(f"{st.session_state.get('rol_redactor', 'Redactor')} · {st.session_state.get('usuario_actual', '')}")
 
+    uid_sb = st.session_state.get("user_id") or "local"
     with st.expander("🪪 Mi biografía y foto", expanded=False):
         bio_actual = st.session_state.get("bio_redactor", "")
         foto_actual = st.session_state.get("foto_redactor", "")
@@ -1425,13 +1431,13 @@ with st.sidebar:
         subida_foto_sb = st.file_uploader(
             "Subir foto (retrato)",
             type=["png", "jpg", "jpeg", "webp"],
-            key="sb_foto_autor_file",
+            key=f"sb_foto_autor_file_{uid_sb}",
         )
         url_foto_sb = st.text_input(
             "O URL de tu foto",
             value=foto_actual,
             placeholder="https://...",
-            key="sb_foto_autor_url",
+            key=f"sb_foto_autor_url_{uid_sb}",
         ).strip()
 
         nueva_bio = st.text_area(
@@ -1439,9 +1445,9 @@ with st.sidebar:
             value=bio_actual,
             height=100,
             placeholder="Ej. Periodista y analista político. Egresado de la UCV...",
-            key="sb_bio_autor_input",
+            key=f"sb_bio_autor_input_{uid_sb}",
         )
-        if st.button("Guardar biografía y foto", key="btn_guardar_bio_sb", use_container_width=True):
+        if st.button("Guardar biografía y foto", key=f"btn_guardar_bio_sb_{uid_sb}", use_container_width=True):
             foto_guardada = (
                 subir_a_storage(subida_foto_sb)
                 if subida_foto_sb
@@ -1454,22 +1460,7 @@ with st.sidebar:
                 st.error("No se pudo guardar el perfil. Intenta iniciar sesión de nuevo.")
 
     if st.button("Cerrar sesión", use_container_width=True):
-        for clave_ss in [
-            "autenticado",
-            "user_id",
-            "usuario_actual",
-            "nombre_redactor",
-            "rol_redactor",
-            "rol_sistema",
-            "bio_redactor",
-            "foto_redactor",
-            "sb_access_token",
-            "sb_refresh_token",
-            "wp_vista_activa",
-            "wp_articulo_seleccionado",
-            "wp_id_cargado",
-        ]:
-            st.session_state.pop(clave_ss, None)
+        st.session_state.clear()
         st.rerun()
     st.divider()
 
