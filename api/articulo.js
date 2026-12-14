@@ -125,10 +125,8 @@ export default async function handler(req, res) {
     const fuenteEsc = escapeHtml(art.fuente || "El Metropolitano");
     const imagenMeta = art.imagen_url ? escapeHtml(art.imagen_url) : `${SITE_URL}/og-default.png`;
 
-    // Fecha actual para el cintillo institucional superior
     const fechaActualCabecera = formatearFechaOrtografica(new Date(), "America/Caracas");
 
-    // Fecha de publicación original para la firma del artículo
     const fechaPublicacion = new Date(art.created_at).toLocaleDateString("es-ES", {
       weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "America/Caracas"
     });
@@ -153,7 +151,6 @@ export default async function handler(req, res) {
       return `<li><a href="/?sec=${encodeURIComponent(sec)}" class="${clases}">${sec}</a></li>`;
     }).join("");
 
-    // Contenido del bloque publicitario limpio (Anuncia tu marca aquí -> Media Kit)
     const bloquePublicitarioHtml = SCRIPT_RED_PUBLICITARIA.trim()
       ? SCRIPT_RED_PUBLICITARIA
       : `
@@ -168,6 +165,27 @@ export default async function handler(req, res) {
             Ver Media Kit y tarifas →
           </span>
         </a>`;
+
+    const tieneBioOFoto = art.mostrar_bio && (art.bio_autor || art.foto_autor);
+    const bloqueBioAutorHtml = tieneBioOFoto
+      ? `
+        <section aria-label="Sobre el autor" class="my-9 border-y border-slate-300 py-5 flex items-start gap-4">
+          ${art.foto_autor ? `
+            <img src="${escapeHtml(art.foto_autor)}" alt="${autorEsc}" class="w-16 h-16 sm:w-20 sm:h-20 rounded-full object-cover border border-slate-200 shrink-0 shadow-sm" />
+          ` : ""}
+          <div class="min-w-0 flex-1">
+            <span class="text-[10px] font-extrabold uppercase tracking-widest text-rey block">Sobre el autor</span>
+            <div class="mt-0.5 flex flex-wrap items-baseline gap-2">
+              <h3 class="font-serif font-bold text-base sm:text-lg text-marino">${autorEsc}</h3>
+              ${art.rol_autor ? `<span class="text-xs font-medium text-slate-500">· ${escapeHtml(art.rol_autor)}</span>` : ""}
+            </div>
+            ${art.bio_autor ? `
+              <p class="text-xs sm:text-sm text-slate-600 mt-1.5 leading-relaxed">
+                ${escapeHtml(art.bio_autor)}
+              </p>` : ""}
+          </div>
+        </section>`
+      : "";
 
     const html = `<!DOCTYPE html>
 <html lang="es">
@@ -319,10 +337,13 @@ export default async function handler(req, res) {
 
     <!-- METADATOS Y COMPARTIR -->
     <div class="mt-6 py-4 border-y border-slate-200 flex flex-wrap items-center justify-between gap-4 text-xs text-slate-600">
-      <div>
-        <span class="block text-sm text-marino font-bold">Por ${autorEsc}</span>
-        ${art.rol_autor ? `<span class="block text-slate-500">${escapeHtml(art.rol_autor)}</span>` : ""}
-        <span class="block text-slate-400 mt-0.5 capitalize">${fechaPublicacion} · Fuente: ${fuenteEsc}</span>
+      <div class="flex items-center gap-3">
+        ${art.foto_autor ? `<img src="${escapeHtml(art.foto_autor)}" alt="${autorEsc}" class="w-10 h-10 rounded-full object-cover border border-slate-200 shrink-0" />` : ""}
+        <div>
+          <span class="block text-sm text-marino font-bold">Por ${autorEsc}</span>
+          ${art.rol_autor ? `<span class="block text-slate-500">${escapeHtml(art.rol_autor)}</span>` : ""}
+          <span class="block text-slate-400 mt-0.5 capitalize">${fechaPublicacion} · Fuente: ${fuenteEsc}</span>
+        </div>
       </div>
       <div class="flex items-center gap-2">
         <button onclick="copiarEnlace()" id="btn-copiar" class="bg-slate-100 hover:bg-rey hover:text-white text-marino font-bold px-3 py-1.5 rounded transition">
@@ -352,6 +373,9 @@ export default async function handler(req, res) {
     <article class="mt-8 font-serif">
       ${formatearParrafos(art.cuerpo)}
     </article>
+
+    <!-- TARJETA BIOGRAFÍA Y FOTO DEL AUTOR (ESTILO EL PAÍS / EL MUNDO) -->
+    ${bloqueBioAutorHtml}
 
     <!-- BLOQUE EDITORIAL DE APOYO AL FINAL DEL ARTÍCULO -->
     <section aria-label="Apoya a El Metropolitano" class="my-10 bg-slate-50 border-l-4 border-rey border-y border-r border-slate-200 rounded-r p-5 sm:p-6 shadow-sm">
