@@ -1,3 +1,4 @@
+import gc
 import io
 import os
 import re
@@ -154,7 +155,6 @@ def verificar_acceso() -> bool:
                                     else "admin"
                                 )
 
-                                # Leer únicamente la fila que pertenece exactamente a este user.id
                                 try:
                                     res_perf_ed = (
                                         sb_auth.table("perfiles_editoriales")
@@ -493,24 +493,29 @@ def render_panel_difusion_redes(art: dict, titulo_caja: str = "📲 Difusión r�
 
 
 # ==============================================================================
-# STORAGE (CON COMPRESIÓN AUTOMÁTICA DE IMÁGENES) Y BASE DE DATOS
+# STORAGE (COMPRESIÓN LIGERA EN RAM) Y BASE DE DATOS
 # ==============================================================================
 def optimizar_imagen_para_web(contenido: bytes, max_ancho: int = 1280, calidad: int = 80) -> tuple[bytes, str, str]:
-    """Comprime y redimensiona imágenes a WebP ligero para minimizar el Cached Egress."""
+    """Comprime y redimensiona a WebP liberando memoria RAM de inmediato."""
     img = Image.open(io.BytesIO(contenido))
-    img = ImageOps.exif_transpose(img)
+    try:
+        img = ImageOps.exif_transpose(img)
+        if img.mode not in ("RGB", "RGBA"):
+            img = img.convert("RGBA" if "A" in img.getbands() else "RGB")
 
-    if img.mode not in ("RGB", "RGBA"):
-        img = img.convert("RGBA" if "A" in img.getbands() else "RGB")
+        ancho, alto = img.size
+        if ancho > max_ancho:
+            nuevo_alto = int(round((max_ancho / ancho) * alto))
+            img = img.resize((max_ancho, nuevo_alto), Image.Resampling.BILINEAR)
 
-    ancho, alto = img.size
-    if ancho > max_ancho:
-        nuevo_alto = int(round((max_ancho / ancho) * alto))
-        img = img.resize((max_ancho, nuevo_alto), Image.Resampling.LANCZOS)
-
-    buffer = io.BytesIO()
-    img.save(buffer, format="WEBP", quality=calidad, method=6)
-    return buffer.getvalue(), ".webp", "image/webp"
+        buffer = io.BytesIO()
+        img.save(buffer, format="WEBP", quality=calidad, method=4)
+        resultado = buffer.getvalue()
+        buffer.close()
+        return resultado, ".webp", "image/webp"
+    finally:
+        img.close()
+        gc.collect()
 
 
 def subir_a_storage(archivo, max_ancho: int = 1280) -> str:
@@ -559,6 +564,7 @@ def subir_a_storage(archivo, max_ancho: int = 1280) -> str:
             file=contenido,
             file_options=opciones,
         )
+        del contenido
         url_publica = supabase.storage.from_(BUCKET_MULTIMEDIA).get_public_url(ruta_storage)
         if isinstance(url_publica, dict):
             return (url_publica.get("publicUrl") or url_publica.get("public_url") or "").strip()
@@ -582,7 +588,6 @@ def guardar_perfil_autor(bio_texto: str, foto_url: str) -> bool:
     sb = obtener_cliente_supabase()
     guardado_ok = False
 
-    # 1. Verificar que el token activo corresponde exactamente a este uid
     try:
         user_resp = sb.auth.get_user()
         if not user_resp or not user_resp.user or str(user_resp.user.id) != str(uid):
@@ -603,7 +608,6 @@ def guardar_perfil_autor(bio_texto: str, foto_url: str) -> bool:
     except Exception as exc:
         st.warning(f"Aviso al actualizar perfil en Auth: {exc}")
 
-    # 2. Sincronizar en perfiles_editoriales usando exactamente su propio uid
     try:
         sb.table("perfiles_editoriales").upsert(
             {
@@ -629,9 +633,19 @@ def guardar_perfil_autor(bio_texto: str, foto_url: str) -> bool:
 
 
 def cargar_articulos() -> list[dict]:
+    """Carga solo metadatos (sin 'cuerpo') para mantener el uso de RAM al mínimo."""
     try:
         supabase = obtener_cliente_supabase()
-        query = supabase.table("articulos").select("*").order("created_at", desc=True)
+        query = (
+            supabase.table("articulos")
+            .select(
+                "id, titulo, antetitulo, bajada, seccion, tipo, autor, rol_autor, "
+                "imagen_url, audio_url, publicado, vistas, created_at, user_id, "
+                "mostrar_bio, bio_autor, foto_autor"
+            )
+            .order("created_at", desc=True)
+            .limit(40)
+        )
 
         if es_usuario_columnista():
             query = query.eq("seccion", "Opinión")
@@ -644,12 +658,21 @@ def cargar_articulos() -> list[dict]:
                     query = query.eq("autor", nombre_col)
 
         respuesta = query.execute()
-        datos = respuesta.data or []
-        st.session_state["articulos_cache"] = datos
-        return datos
+        return respuesta.data or []
     except Exception as exc:
         st.error(f"Error al consultar artículos en Supabase: {exc}")
-        return st.session_state.get("articulos_cache", [])
+        return []
+
+
+def cargar_articulo_completo(articulo_id) -> dict | None:
+    """Descarga un único artículo incluyendo el 'cuerpo' solo al abrirlo en el editor."""
+    try:
+        supabase = obtener_cliente_supabase()
+        res = supabase.table("articulos").select("*").eq("id", articulo_id).single().execute()
+        return res.data
+    except Exception as exc:
+        st.error(f"Error al cargar el contenido de la entrada: {exc}")
+        return None
 
 
 def guardar_articulo(payload: dict) -> dict | None:
@@ -757,7 +780,7 @@ def obtener_lista_autores(articulos: list[dict] | None = None) -> list[str]:
     return autores
 
 
-def selector_autor_wordpress(autor_actual: str = "", scope: str = "nuevo") -> str:
+def selector_autor_wordpress(autor_actual: str = "", scope: str = "nuevo", articulos: list[dict] | None = None) -> str:
     nombre_sesion = (st.session_state.get("nombre_redactor") or "").strip()
 
     if es_usuario_columnista() and nombre_sesion:
@@ -768,7 +791,7 @@ def selector_autor_wordpress(autor_actual: str = "", scope: str = "nuevo") -> st
             key=f"wp_autor_col_{scope}",
         ).strip()
 
-    lista = obtener_lista_autores(st.session_state.get("articulos_cache", []))
+    lista = obtener_lista_autores(articulos)
     opcion_nuevo = "➕ Agregar nuevo autor..."
     opciones = lista + [opcion_nuevo]
 
@@ -961,10 +984,18 @@ def render_editor_quill_wordpress(scope: str, html_inicial: str) -> str:
     return st.session_state.get(f"wp_quill_live_{scope}", st.session_state[key_seed])
 
 
+def limpiar_estado_editor(scope: str | None = None):
+    if scope:
+        for pref in ("wp_quill_seed_", "wp_quill_live_", "wp_quill_ver_"):
+            st.session_state.pop(f"{pref}{scope}", None)
+    st.session_state.pop("wp_articulo_seleccionado", None)
+    st.session_state.pop("wp_id_cargado", None)
+
+
 # ==============================================================================
 # FORMULARIO UNIFICADO (NUEVA ENTRADA Y EDICIÓN)
 # ==============================================================================
-def render_formulario_wordpress(articulo_existente: dict | None = None):
+def render_formulario_wordpress(articulo_existente: dict | None = None, articulos: list[dict] | None = None):
     es_edicion = articulo_existente is not None
     solo_opinion = es_usuario_columnista()
     art_id = articulo_existente["id"] if es_edicion else "nuevo"
@@ -991,9 +1022,8 @@ def render_formulario_wordpress(articulo_existente: dict | None = None):
                 st.markdown(f"### Editando columna #{art_id}" if solo_opinion else f"### Editando entrada #{art_id}")
             with col_top_ed2:
                 if st.button("← Volver a entradas", key=f"wp_volver_{scope}", use_container_width=True):
+                    limpiar_estado_editor(scope)
                     st.session_state["wp_vista_activa"] = "Todas las entradas"
-                    st.session_state.pop("wp_articulo_seleccionado", None)
-                    st.session_state.pop("wp_id_cargado", None)
                     st.rerun()
 
         antetitulo = st.text_input(
@@ -1057,11 +1087,9 @@ def render_formulario_wordpress(articulo_existente: dict | None = None):
             if es_edicion and not solo_opinion:
                 if st.button("Mover a la papelera", key=f"wp_btn_del_{scope}", use_container_width=True):
                     if eliminar_articulo(art_id):
+                        limpiar_estado_editor(scope)
                         st.session_state["wp_flash_msg"] = "🗑️ Entrada eliminada correctamente."
                         st.session_state["wp_vista_activa"] = "Todas las entradas"
-                        st.session_state.pop("wp_articulo_seleccionado", None)
-                        st.session_state.pop("wp_id_cargado", None)
-                        cargar_articulos()
                         st.rerun()
 
         if es_edicion and articulo_existente.get("publicado"):
@@ -1113,12 +1141,12 @@ def render_formulario_wordpress(articulo_existente: dict | None = None):
                     key=f"wp_tipo_{scope}",
                 )
 
-        # BLOQUE SIMPLIFICADO DE AUTORÍA
         with st.container(border=True):
             st.markdown("#### Autoría")
             autor = selector_autor_wordpress(
                 autor_actual=(articulo_existente.get("autor") or "") if es_edicion else "",
                 scope=scope,
+                articulos=articulos,
             )
             rol_por_defecto = "Columnista" if solo_opinion else st.session_state.get("rol_redactor", "Redactor")
             rol_autor = st.text_input(
@@ -1160,9 +1188,7 @@ def render_formulario_wordpress(articulo_existente: dict | None = None):
                 value=url_img_actual,
                 key=f"wp_img_url_{scope}",
             )
-            if archivo_portada:
-                st.image(archivo_portada, use_container_width=True)
-            elif url_portada_manual.strip():
+            if url_portada_manual.strip() and not archivo_portada:
                 st.image(url_portada_manual.strip(), use_container_width=True)
 
         if not solo_opinion:
@@ -1248,7 +1274,6 @@ def render_formulario_wordpress(articulo_existente: dict | None = None):
                         if publicado:
                             st.session_state["wp_articulo_difundir"] = art_guardado
                         st.session_state["wp_id_cargado"] = None
-                        cargar_articulos()
                         st.rerun()
                 else:
                     art_creado = guardar_articulo(payload)
@@ -1270,7 +1295,6 @@ def render_formulario_wordpress(articulo_existente: dict | None = None):
                         st.session_state[f"wp_quill_seed_{scope}"] = ""
                         st.session_state[f"wp_quill_live_{scope}"] = ""
                         st.session_state[f"wp_quill_ver_{scope}"] = st.session_state.get(f"wp_quill_ver_{scope}", 0) + 1
-                        cargar_articulos()
                         st.rerun()
 
 
@@ -1287,7 +1311,6 @@ def render_modulo_portada_analitica(articulos: list[dict]):
         st.subheader("📊 Portada y Analítica en Vivo")
     with col_h2:
         if st.button("🔄 Actualizar datos", use_container_width=True):
-            cargar_articulos()
             st.rerun()
 
     m1, m2, m3, m4 = st.columns(4)
@@ -1513,32 +1536,29 @@ with st.sidebar:
         use_container_width=True,
         type="primary",
     ):
+        limpiar_estado_editor()
         st.session_state["wp_vista_activa"] = "Añadir nueva"
-        st.session_state.pop("wp_articulo_seleccionado", None)
-        st.session_state.pop("wp_id_cargado", None)
         st.rerun()
 
     if not solo_opinion:
         if st.button("📊 Portada y Analítica", use_container_width=True):
+            limpiar_estado_editor()
             st.session_state["wp_vista_activa"] = "Portada y Analítica"
-            st.session_state.pop("wp_articulo_seleccionado", None)
-            st.session_state.pop("wp_id_cargado", None)
             st.rerun()
 
     if st.button(
         "📋 Mis columnas" if solo_opinion else "📋 Todas las entradas",
         use_container_width=True,
     ):
+        limpiar_estado_editor()
         st.session_state["wp_vista_activa"] = "Todas las entradas"
-        st.session_state.pop("wp_articulo_seleccionado", None)
-        st.session_state.pop("wp_id_cargado", None)
         st.rerun()
 
     st.divider()
     total_pub = sum(1 for a in articulos_disponibles if a.get("publicado"))
     total_borr = len(articulos_disponibles) - total_pub
     total_vistas_sb = sum(int(a.get("vistas") or 0) for a in articulos_disponibles if a.get("publicado"))
-    st.caption(f"Total: **{len(articulos_disponibles)}** {'columnas' if solo_opinion else 'entradas'}")
+    st.caption(f"Mostrando últimos: **{len(articulos_disponibles)}** {'columnas' if solo_opinion else 'entradas'}")
     st.caption(f"Publicadas: **{total_pub}** · Borradores: **{total_borr}**")
     st.caption(f"👁️ Vistas acumuladas: **{total_vistas_sb:,}**".replace(",", "."))
 
@@ -1552,15 +1572,16 @@ if solo_opinion and vista_actual == "Portada y Analítica":
     st.session_state["wp_vista_activa"] = vista_actual
 
 if vista_actual == "Añadir nueva":
-    render_formulario_wordpress(articulo_existente=None)
+    render_formulario_wordpress(articulo_existente=None, articulos=articulos_disponibles)
 
 elif vista_actual == "Editar entrada" and st.session_state.get("wp_articulo_seleccionado"):
     art_sel_id = st.session_state["wp_articulo_seleccionado"]
-    art_actual = next((a for a in articulos_disponibles if a["id"] == art_sel_id), None)
+    art_actual = cargar_articulo_completo(art_sel_id)
     if art_actual and (not solo_opinion or art_actual.get("seccion") == "Opinión"):
-        render_formulario_wordpress(articulo_existente=art_actual)
+        render_formulario_wordpress(articulo_existente=art_actual, articulos=articulos_disponibles)
     else:
         st.warning("No tienes permisos para editar esa entrada o no fue encontrada.")
+        limpiar_estado_editor()
         st.session_state["wp_vista_activa"] = "Todas las entradas"
 
 elif vista_actual == "Portada y Analítica":
@@ -1574,7 +1595,7 @@ else:
         with f1:
             f_estado = st.selectbox("Estado", ["Todas", "Publicadas", "Borradores"], key="wp_flt_est")
         with f4:
-            f_q = st.text_input("Buscar en mis columnas", placeholder="Título o contenido...", key="wp_flt_q").strip().lower()
+            f_q = st.text_input("Buscar en mis columnas", placeholder="Título o bajada...", key="wp_flt_q").strip().lower()
         f_sec = "Opinión"
         f_aut = "Todos"
     else:
@@ -1590,7 +1611,7 @@ else:
                 key="wp_flt_aut",
             )
         with f4:
-            f_q = st.text_input("Buscar entradas", placeholder="Título o contenido...", key="wp_flt_q").strip().lower()
+            f_q = st.text_input("Buscar entradas", placeholder="Título o bajada...", key="wp_flt_q").strip().lower()
 
     lista_filtrada = []
     for art in articulos_disponibles:
@@ -1603,7 +1624,7 @@ else:
         if f_aut != "Todos" and (art.get("autor") or "") != f_aut:
             continue
         if f_q:
-            texto_busqueda = f"{art.get('titulo', '')} {art.get('bajada', '')} {art.get('cuerpo', '')}".lower()
+            texto_busqueda = f"{art.get('titulo', '')} {art.get('bajada', '')}".lower()
             if f_q not in texto_busqueda:
                 continue
         lista_filtrada.append(art)
