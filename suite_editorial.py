@@ -5,7 +5,7 @@ import re
 import hmac
 import uuid
 import urllib.parse
-from datetime import datetime, timezone
+from datetime import datetime, timezone, timedelta
 import streamlit as st
 from streamlit_quill import st_quill
 from supabase import create_client, Client
@@ -40,6 +40,7 @@ CODIGO_INVITACION_REDACCION = str(
 
 BUCKET_MULTIMEDIA = "multimedia"
 PORTAL_BASE_URL = "https://elmetro-news-9rkg.vercel.app"
+ZONA_CARACAS = timezone(timedelta(hours=-4))
 
 AUTORES_PREDETERMINADOS = [
     "Redacción El Metropolitano",
@@ -98,6 +99,19 @@ def obtener_cliente_supabase() -> Client:
 
 def es_usuario_columnista() -> bool:
     return (st.session_state.get("rol_sistema") or "").strip().lower() == "columnista"
+
+
+def parsear_fecha_iso(iso_str: str | None) -> datetime | None:
+    if not iso_str:
+        return None
+    try:
+        limpio = iso_str.strip().replace("Z", "+00:00")
+        dt = datetime.fromisoformat(limpio)
+        if dt.tzinfo is None:
+            dt = dt.replace(tzinfo=timezone.utc)
+        return dt.astimezone(ZONA_CARACAS)
+    except Exception:
+        return None
 
 
 # ==============================================================================
@@ -632,8 +646,8 @@ def guardar_perfil_autor(bio_texto: str, foto_url: str) -> bool:
     return guardado_ok
 
 
-def cargar_articulos() -> list[dict]:
-    """Carga solo metadatos (sin 'cuerpo') para mantener el uso de RAM al mínimo."""
+def cargar_articulos(limite: int = 40) -> list[dict]:
+    """Carga solo metadatos (sin 'cuerpo') hasta el límite indicado para cuidar la RAM."""
     try:
         supabase = obtener_cliente_supabase()
         query = (
@@ -644,7 +658,7 @@ def cargar_articulos() -> list[dict]:
                 "mostrar_bio, bio_autor, foto_autor"
             )
             .order("created_at", desc=True)
-            .limit(40)
+            .limit(limite)
         )
 
         if es_usuario_columnista():
@@ -1299,12 +1313,34 @@ def render_formulario_wordpress(articulo_existente: dict | None = None, articulo
 
 
 # ==============================================================================
-# MÓDULO DE PORTADA Y ANALÍTICA (SOLO PARA REDACCIÓN / ADMIN)
+# MÓDULO DE PORTADA Y ANALÍTICA (DÍA, SEMANA Y MES)
 # ==============================================================================
 def render_modulo_portada_analitica(articulos: list[dict]):
     publicados = [a for a in articulos if a.get("publicado")]
+    ahora = datetime.now(ZONA_CARACAS)
+    inicio_hoy = ahora.replace(hour=0, minute=0, second=0, microsecond=0)
+    hace_7_dias = ahora - timedelta(days=7)
+    hace_30_dias = ahora - timedelta(days=30)
+
+    notas_dia = []
+    notas_semana = []
+    notas_mes = []
+
+    for art in publicados:
+        dt = parsear_fecha_iso(art.get("created_at"))
+        if not dt:
+            continue
+        if dt >= inicio_hoy:
+            notas_dia.append(art)
+        if dt >= hace_7_dias:
+            notas_semana.append(art)
+        if dt >= hace_30_dias:
+            notas_mes.append(art)
+
+    vistas_dia = sum(int(a.get("vistas") or 0) for a in notas_dia)
+    vistas_semana = sum(int(a.get("vistas") or 0) for a in notas_semana)
+    vistas_mes = sum(int(a.get("vistas") or 0) for a in notas_mes)
     total_vistas = sum(int(a.get("vistas") or 0) for a in publicados)
-    promedio_vistas = round(total_vistas / len(publicados), 1) if publicados else 0
 
     col_h1, col_h2 = st.columns([4, 1], vertical_alignment="center")
     with col_h1:
@@ -1313,11 +1349,16 @@ def render_modulo_portada_analitica(articulos: list[dict]):
         if st.button("🔄 Actualizar datos", use_container_width=True):
             st.rerun()
 
+    st.caption(
+        "Las vistas por **día, semana y mes** agrupan el total acumulado de las notas publicadas en cada periodo "
+        "(hora de Venezuela)."
+    )
+
     m1, m2, m3, m4 = st.columns(4)
-    m1.metric("Entradas publicadas", len(publicados))
-    m2.metric("Visualizaciones totales", f"{total_vistas:,}".replace(",", "."))
-    m3.metric("Promedio por nota", promedio_vistas)
-    m4.metric("Borradores guardados", len(articulos) - len(publicados))
+    m1.metric("Hoy (vistas)", f"{vistas_dia:,}".replace(",", "."), f"{len(notas_dia)} nota(s) hoy")
+    m2.metric("Últimos 7 días", f"{vistas_semana:,}".replace(",", "."), f"{len(notas_semana)} nota(s)")
+    m3.metric("Últimos 30 días", f"{vistas_mes:,}".replace(",", "."), f"{len(notas_mes)} nota(s)")
+    m4.metric("Acumulado cargado", f"{total_vistas:,}".replace(",", "."), f"{len(publicados)} publicadas")
 
     st.divider()
 
@@ -1427,10 +1468,25 @@ def render_modulo_portada_analitica(articulos: list[dict]):
                             st.rerun()
 
     with col_top:
-        st.markdown("### 🔥 Más leídas del portal")
-        mas_leidas = sorted(publicados, key=lambda x: int(x.get("vistas") or 0), reverse=True)[:8]
+        st.markdown("### 🔥 Más leídas por periodo")
+        periodo_top = st.radio(
+            "Filtrar ranking por:",
+            ["Día (Hoy)", "Semana (7 días)", "Mes (30 días)", "Todo"],
+            horizontal=True,
+            key="dash_periodo_top",
+        )
+        if periodo_top == "Día (Hoy)":
+            base_top = notas_dia
+        elif periodo_top == "Semana (7 días)":
+            base_top = notas_semana
+        elif periodo_top == "Mes (30 días)":
+            base_top = notas_mes
+        else:
+            base_top = publicados
+
+        mas_leidas = sorted(base_top, key=lambda x: int(x.get("vistas") or 0), reverse=True)[:8]
         if not mas_leidas:
-            st.info("Sin datos de lectura todavía.")
+            st.info(f"Sin notas publicadas en este periodo ({periodo_top}).")
         else:
             for pos, art in enumerate(mas_leidas, start=1):
                 vistas_m = int(art.get("vistas") or 0)
@@ -1447,7 +1503,8 @@ def render_modulo_portada_analitica(articulos: list[dict]):
 # BARRA LATERAL Y NAVEGACIÓN
 # ==============================================================================
 solo_opinion = es_usuario_columnista()
-articulos_disponibles = cargar_articulos()
+st.session_state.setdefault("wp_limite_articulos", 40)
+articulos_disponibles = cargar_articulos(st.session_state["wp_limite_articulos"])
 
 st.markdown(
     f"""
@@ -1660,3 +1717,18 @@ else:
                         st.session_state["wp_vista_activa"] = "Editar entrada"
                         st.session_state.pop("wp_id_cargado", None)
                         st.rerun()
+
+        limite_actual = st.session_state.get("wp_limite_articulos", 40)
+        if len(articulos_disponibles) >= limite_actual:
+            st.markdown("<br>", unsafe_allow_html=True)
+            _, col_btn_mas, _ = st.columns([2, 2, 2])
+            with col_btn_mas:
+                if st.button(
+                    "⬇️ Cargar 40 entradas más",
+                    key="btn_cargar_mas_articulos",
+                    use_container_width=True,
+                ):
+                    st.session_state["wp_limite_articulos"] = limite_actual + 40
+                    st.rerun()
+        else:
+            st.caption("✓ Ya se están mostrando todas las entradas disponibles.")
