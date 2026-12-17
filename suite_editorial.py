@@ -507,7 +507,7 @@ def render_panel_difusion_redes(art: dict, titulo_caja: str = "📲 Difusión r�
 
 
 # ==============================================================================
-# STORAGE (COMPRESIÓN LIGERA EN RAM) Y BASE DE DATOS
+# STORAGE (COMPRESIÓN LIGERA EN RAM) Y BASE DE DATOS CON CACHÉ
 # ==============================================================================
 def optimizar_imagen_para_web(contenido: bytes, max_ancho: int = 1280, calidad: int = 80) -> tuple[bytes, str, str]:
     """Comprime y redimensiona a WebP liberando memoria RAM de inmediato."""
@@ -646,33 +646,37 @@ def guardar_perfil_autor(bio_texto: str, foto_url: str) -> bool:
     return guardado_ok
 
 
-def cargar_articulos(limite: int = 40) -> list[dict]:
-    """Carga solo metadatos (sin 'cuerpo') hasta el límite indicado para cuidar la RAM."""
-    try:
-        supabase = obtener_cliente_supabase()
-        query = (
-            supabase.table("articulos")
-            .select(
-                "id, titulo, antetitulo, bajada, seccion, tipo, autor, rol_autor, "
-                "imagen_url, audio_url, publicado, vistas, created_at, user_id, "
-                "mostrar_bio, bio_autor, foto_autor"
-            )
-            .order("created_at", desc=True)
-            .limit(limite)
+@st.cache_data(ttl=60, show_spinner=False)
+def _cargar_articulos_cache(limite: int, solo_op: bool, uid: str | None, nombre_col: str) -> list[dict]:
+    supabase = obtener_cliente_supabase()
+    query = (
+        supabase.table("articulos")
+        .select(
+            "id, titulo, antetitulo, bajada, seccion, tipo, autor, rol_autor, "
+            "imagen_url, audio_url, publicado, vistas, created_at, user_id, "
+            "mostrar_bio, bio_autor, foto_autor"
         )
+        .order("created_at", desc=True)
+        .limit(limite)
+    )
+    if solo_op:
+        query = query.eq("seccion", "Opinión")
+        if uid:
+            query = query.eq("user_id", uid)
+        elif nombre_col:
+            query = query.eq("autor", nombre_col)
+    respuesta = query.execute()
+    return respuesta.data or []
 
-        if es_usuario_columnista():
-            query = query.eq("seccion", "Opinión")
-            uid = st.session_state.get("user_id")
-            if uid:
-                query = query.eq("user_id", uid)
-            else:
-                nombre_col = (st.session_state.get("nombre_redactor") or "").strip()
-                if nombre_col:
-                    query = query.eq("autor", nombre_col)
 
-        respuesta = query.execute()
-        return respuesta.data or []
+def cargar_articulos(limite: int = 40) -> list[dict]:
+    try:
+        return _cargar_articulos_cache(
+            limite=limite,
+            solo_op=es_usuario_columnista(),
+            uid=st.session_state.get("user_id"),
+            nombre_col=(st.session_state.get("nombre_redactor") or "").strip(),
+        )
     except Exception as exc:
         st.error(f"Error al consultar artículos en Supabase: {exc}")
         return []
@@ -693,6 +697,7 @@ def guardar_articulo(payload: dict) -> dict | None:
     try:
         supabase = obtener_cliente_supabase()
         res = supabase.table("articulos").insert(payload).execute()
+        _cargar_articulos_cache.clear()
         if res.data and len(res.data) > 0:
             return res.data[0]
         return payload
@@ -705,6 +710,7 @@ def actualizar_articulo(articulo_id, payload: dict) -> dict | None:
     try:
         supabase = obtener_cliente_supabase()
         res = supabase.table("articulos").update(payload).eq("id", articulo_id).execute()
+        _cargar_articulos_cache.clear()
         if res.data and len(res.data) > 0:
             return res.data[0]
         combinado = dict(payload)
@@ -722,6 +728,7 @@ def eliminar_articulo(articulo_id) -> bool:
     try:
         supabase = obtener_cliente_supabase()
         supabase.table("articulos").delete().eq("id", articulo_id).execute()
+        _cargar_articulos_cache.clear()
         return True
     except Exception as exc:
         st.error(f"Error al eliminar la entrada en Supabase: {exc}")
@@ -767,6 +774,7 @@ def aplicar_cascada_portada(articulo_id, tipo_nuevo: str, publicado: bool) -> No
             ids_exc = [a["id"] for a in excedentes]
             supabase.table("articulos").update({"tipo": "diarismo"}).in_("id", ids_exc).execute()
 
+        _cargar_articulos_cache.clear()
     except Exception as exc:
         st.warning(f"La nota se guardó, pero hubo un aviso al reordenar la portada: {exc}")
 
@@ -992,9 +1000,8 @@ def render_editor_quill_wordpress(scope: str, html_inicial: str) -> str:
         key=f"quill_widget_{scope}_{ver}",
     )
 
-    if contenido_html is not None:
+    if contenido_html is not None and contenido_html != st.session_state.get(f"wp_quill_live_{scope}"):
         st.session_state[f"wp_quill_live_{scope}"] = contenido_html
-        return contenido_html
     return st.session_state.get(f"wp_quill_live_{scope}", st.session_state[key_seed])
 
 
@@ -1347,6 +1354,7 @@ def render_modulo_portada_analitica(articulos: list[dict]):
         st.subheader("📊 Portada y Analítica en Vivo")
     with col_h2:
         if st.button("🔄 Actualizar datos", use_container_width=True):
+            _cargar_articulos_cache.clear()
             st.rerun()
 
     st.caption(
