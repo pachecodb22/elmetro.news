@@ -1,6 +1,6 @@
 const SUPABASE_URL = "https://ozebjrugyqamizxkhxzy.supabase.co";
 const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im96ZWJqcnVneXFhbWl6eGtoeHp5Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYzMDc2MjYsImV4cCI6MjExMTg4MzYyNn0.M-1PKRKW_qAOs0t5AT3bN8uSdNCxLpX7qVNyq6FLnq4";
-const SITE_URL = "https://elmetro-news-9rkg.vercel.app";
+const SITE_URL = "https://metropolitanove.com";
 const KOFI_URL = "https://ko-fi.com/elmetropolitano";
 
 const FAVICON_SVG_DATA_URI = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='10' fill='%230F172A'/%3E%3Crect x='8' y='52' width='48' height='5' rx='1.5' fill='%231D4ED8'/%3E%3Ctext x='32' y='44' text-anchor='middle' font-family='Georgia, serif' font-weight='900' font-size='40' fill='%23FFFFFF'%3EM%3C/text%3E%3C/svg%3E";
@@ -126,10 +126,7 @@ export default async function handler(req, res) {
     const imagenMeta = art.imagen_url ? escapeHtml(art.imagen_url) : `${SITE_URL}/og-default.png`;
 
     const fechaActualCabecera = formatearFechaOrtografica(new Date(), "America/Caracas");
-
-    const fechaPublicacion = new Date(art.created_at).toLocaleDateString("es-ES", {
-      weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "America/Caracas"
-    });
+    const fechaPublicacion = formatearFechaOrtografica(new Date(art.created_at), "America/Caracas");
 
     const listaTicker = Array.isArray(ultimas) && ultimas.length > 0 ? ultimas : [art];
     const itemsTickerHtml = listaTicker.map(t => `
@@ -282,19 +279,42 @@ export default async function handler(req, res) {
     </div>
   </div>
 
-  <!-- CABECERA + BARRA DE SECCIONES + CINTILLO CORREDIZO -->
+  <!-- CABECERA CON ESPACIOS PUBLICITARIOS LATERALES + BARRA DE SECCIONES + CINTILLO CORREDIZO -->
   <header class="max-w-7xl mx-auto px-4 pt-5 pb-3">
-    <div class="text-center pb-4">
-      <a href="/" class="inline-block group">
-        <span class="font-serif font-black text-3xl sm:text-5xl tracking-tight text-tinta group-hover:text-marino transition block">
-          EL METROPOLITANO
+    <div class="flex flex-col lg:flex-row items-center justify-between gap-4 pb-4">
+
+      <!-- ESPACIO PUBLICITARIO IZQUIERDO (240x90 px -> ENLAZA AL MEDIA KIT) -->
+      <a id="ad-header-izq" href="/mediakit.html" class="hidden lg:flex w-60 h-[90px] shrink-0 border border-dashed border-slate-300 bg-slate-50/80 hover:border-rey transition rounded flex-col items-center justify-center text-center px-3 group">
+        <span class="text-[9px] uppercase tracking-[0.2em] text-slate-400 font-bold">Publicidad · 240×90</span>
+        <span class="mt-1 text-xs font-serif font-bold text-marino group-hover:text-rey transition leading-tight">
+          Anuncia tu marca aquí
         </span>
-        <div class="flex items-center justify-center gap-2 mt-1">
-          <span class="h-[2px] w-10 bg-rey"></span>
-          <span class="text-[10px] uppercase tracking-[0.25em] text-rey font-bold">Periodismo en Profundidad</span>
-          <span class="h-[2px] w-10 bg-rey"></span>
-        </div>
+        <span class="text-[10px] text-rey font-semibold mt-0.5">Ver Media Kit y tarifas →</span>
       </a>
+
+      <!-- LOGOTIPO CENTRAL -->
+      <div class="text-center flex-1">
+        <a href="/" class="inline-block group">
+          <span class="font-serif font-black text-3xl sm:text-5xl tracking-tight text-tinta group-hover:text-marino transition block">
+            EL METROPOLITANO
+          </span>
+          <div class="flex items-center justify-center gap-2 mt-1">
+            <span class="h-[2px] w-10 bg-rey"></span>
+            <span class="text-[10px] uppercase tracking-[0.25em] text-rey font-bold">Periodismo en Profundidad</span>
+            <span class="h-[2px] w-10 bg-rey"></span>
+          </div>
+        </a>
+      </div>
+
+      <!-- ESPACIO PUBLICITARIO DERECHO (240x90 px -> ENLAZA AL MEDIA KIT) -->
+      <a id="ad-header-der" href="/mediakit.html" class="hidden lg:flex w-60 h-[90px] shrink-0 border border-dashed border-slate-300 bg-slate-50/80 hover:border-rey transition rounded flex-col items-center justify-center text-center px-3 group">
+        <span class="text-[9px] uppercase tracking-[0.2em] text-slate-400 font-bold">Publicidad · 240×90</span>
+        <span class="mt-1 text-xs font-serif font-bold text-marino group-hover:text-rey transition leading-tight">
+          Anuncia tu marca aquí
+        </span>
+        <span class="text-[10px] text-rey font-semibold mt-0.5">Ver Media Kit y tarifas →</span>
+      </a>
+
     </div>
 
     <!-- BARRA DE SECCIONES -->
@@ -340,9 +360,9 @@ export default async function handler(req, res) {
       <div class="flex items-center gap-3">
         ${art.foto_autor ? `<img src="${escapeHtml(art.foto_autor)}" alt="${autorEsc}" class="w-10 h-10 rounded-full object-cover border border-slate-200 shrink-0" />` : ""}
         <div>
-          <span class="block text-sm text-marino font-bold">Por ${autorEsc}</span>
+          <span class="block text-sm text-marino font-bold">${autorEsc}</span>
           ${art.rol_autor ? `<span class="block text-slate-500">${escapeHtml(art.rol_autor)}</span>` : ""}
-          <span class="block text-slate-400 mt-0.5 capitalize">${fechaPublicacion} · Fuente: ${fuenteEsc}</span>
+          <span class="block text-slate-400 mt-0.5">${fechaPublicacion} · Fuente: ${fuenteEsc}</span>
         </div>
       </div>
       <div class="flex items-center gap-2">
