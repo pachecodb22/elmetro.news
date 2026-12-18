@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>El Metropolitano — Periodismo, Análisis y Actualidad</title>
   <meta name="description" content="Diario digital dedicado al diarismo riguroso, la reportería de profundidad, el análisis plural y los formatos sonoros." />
-  <link rel="canonical" href="https://elmetro-news-9rkg.vercel.app/" />
+  <link rel="canonical" href="https://metropolitanove.com/" />
   <!-- Favicon Monograma El Metropolitano -->
   <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
   <link rel="apple-touch-icon" href="/favicon.svg" />
@@ -14,7 +14,7 @@
   <meta property="og:site_name" content="El Metropolitano" />
   <meta property="og:title" content="El Metropolitano — Periodismo, Análisis y Actualidad" />
   <meta property="og:description" content="Diarismo, reportería de profundidad y análisis independiente." />
-  <meta property="og:url" content="https://elmetro-news-9rkg.vercel.app/" />
+  <meta property="og:url" content="https://metropolitanove.com/" />
 
   <!-- Verificación Google Search Console -->
   <meta name="google-site-verification" content="JS5pEmZSxrQMBMjjRotb9XD0mtI8giU0ww4yp5YbImU" />
@@ -375,23 +375,17 @@
             </div>
           </div>
 
-          <!-- BLOQUE 3: EDICIÓN IMPRESA DIGITAL (PDF, IMAGEN Y COMPARTIR) -->
-          <div class="bg-marino text-white p-5 border-t-4 border-rey">
-            <span class="text-[11px] font-bold uppercase tracking-widest text-amber-200">Edición Impresa Digital</span>
-            <h4 class="font-serif font-bold text-lg mt-1 leading-snug">Primera Plana de la jornada</h4>
-            <p class="text-xs text-slate-300 mt-2 leading-relaxed">Descarga nuestra primera plana diagramada estilo periódico impreso o compártela directo por WhatsApp y redes.</p>
+          <!-- BLOQUE 3: ESPACIO PUBLICITARIO (MISMO TAMAÑO QUE ANTERIOR DESCARGA PDF) -->
+          <a id="ad-sidebar-principal" href="/mediakit.html" class="block bg-marino hover:bg-slate-900 text-white p-5 border-t-4 border-rey transition group">
+            <span class="text-[11px] font-bold uppercase tracking-widest text-amber-200">Espacio Publicitario</span>
+            <h4 class="font-serif font-bold text-lg mt-1 leading-snug group-hover:text-amber-200 transition">Anuncia tu marca aquí</h4>
+            <p class="text-xs text-slate-300 mt-2 leading-relaxed">Llega a nuestra audiencia en Venezuela y el exterior con formatos visibles en portada, secciones y artículos.</p>
             <div class="mt-4 flex flex-wrap gap-2">
-              <button onclick="generarEdicion('pdf')" class="bg-rey hover:bg-blue-600 text-white text-[11px] font-bold uppercase tracking-wider px-3 py-1.5 rounded transition">
-                📄 PDF
-              </button>
-              <button onclick="generarEdicion('png')" class="bg-white hover:bg-slate-100 text-marino text-[11px] font-extrabold uppercase tracking-wider px-3 py-1.5 rounded transition">
-                🖼️ Imagen
-              </button>
-              <button onclick="compartirPrimeraPlana()" class="bg-amarillo hover:bg-amber-200 text-marino text-[11px] font-extrabold uppercase tracking-wider px-3 py-1.5 rounded transition">
-                📲 Compartir
-              </button>
+              <span class="bg-rey group-hover:bg-blue-600 text-white text-[11px] font-bold uppercase tracking-wider px-3 py-1.5 rounded transition inline-flex items-center gap-1">
+                Ver Media Kit y tarifas →
+              </span>
             </div>
-          </div>
+          </a>
         </aside>
       </section>
 
@@ -592,6 +586,14 @@
       return `${diaSemanaCapitalizado}, ${diaMes} de ${mesMinuscula} de ${anio}`;
     }
 
+    function formatearFechaCortaMinuscula(isoDate) {
+      const d = new Date(isoDate);
+      const dia = d.toLocaleDateString("es-ES", { day: "numeric" });
+      const mes = d.toLocaleDateString("es-ES", { month: "short" }).replace(".", "").toLowerCase();
+      const anio = d.toLocaleDateString("es-ES", { year: "numeric" });
+      return `${dia} ${mes} ${anio}`;
+    }
+
     function toggleMenuDesplegable(event) {
       if (event) event.stopPropagation();
       cerrarMenusDescarga();
@@ -714,7 +716,7 @@
             imagen: item.imagen_url,
             rol: item.rol_autor,
             hora: new Date(item.created_at).toLocaleTimeString("es-VE", { hour: "2-digit", minute: "2-digit" }),
-            fecha: new Date(item.created_at).toLocaleDateString("es-ES", { day: "numeric", month: "short", year: "numeric" }),
+            fecha: formatearFechaCortaMinuscula(item.created_at),
             cuerpo: item.cuerpo ? item.cuerpo.split("\n").filter(p => p.trim() !== "") : [item.bajada || ""]
           }));
           renderizarPortada();
@@ -840,7 +842,7 @@
             <span class="text-xs font-extrabold uppercase tracking-wider text-rey">${principal.antetitulo || principal.seccion}</span>
             <h2 class="font-serif font-black text-2xl sm:text-4xl text-tinta mt-1.5 leading-tight group-hover:text-rey transition">${principal.titulo}</h2>
             <p class="text-slate-600 text-sm sm:text-base mt-3 leading-relaxed">${principal.bajada}</p>
-            <div class="mt-3 text-xs text-slate-500 font-medium">Por <span class="text-marino font-bold">${principal.autor}</span> · ${principal.fecha}</div>
+            <div class="mt-3 text-xs text-slate-500 font-medium"><span class="text-marino font-bold">${principal.autor}</span> · ${principal.fecha}</div>
           </a>`;
       }
 
@@ -1094,9 +1096,9 @@
     }
 
     async function construirDocumentoPDF() {
-      const URL_WEB = "https://elmetro-news-9rkg.vercel.app/";
-      const URL_MEDIAKIT = "https://elmetro-news-9rkg.vercel.app/mediakit.html";
-      const URL_PODCAST = "https://elmetro-news-9rkg.vercel.app/?sec=Podcast";
+      const URL_WEB = "https://metropolitanove.com/";
+      const URL_MEDIAKIT = "https://metropolitanove.com/mediakit.html";
+      const URL_PODCAST = "https://metropolitanove.com/?sec=Podcast";
       const URL_X = "https://x.com/elmetro_ve";
       const URL_IG = "https://instagram.com/elmetro_ve";
 
@@ -1299,7 +1301,7 @@
         doc.setFont("helvetica", "bold");
         doc.setFontSize(6.4);
         doc.setTextColor(100, 116, 139);
-        doc.text(`POR ${principal.autor.toUpperCase()}`, margin, yTxt);
+        doc.text(principal.autor.toUpperCase(), margin, yTxt);
         yTxt += 3.8;
 
         const textoCompletoPrinc = limpiarEtiquetasTexto(
@@ -1573,7 +1575,7 @@
       doc.setFont("helvetica", "bold");
       doc.setFontSize(7.3);
       doc.setTextColor(147, 197, 253);
-      doc.text("Clic aquí para ver nuestro Media Kit: elmetro-news-9rkg.vercel.app/mediakit.html  ·  WhatsApp: +58 412 906 40 70", pageW / 2, yAd + 19.8, { align: "center" });
+      doc.text("Clic aquí para ver nuestro Media Kit: metropolitanove.com/mediakit.html  ·  WhatsApp: +58 412 906 40 70", pageW / 2, yAd + 19.8, { align: "center" });
 
       doc.link(margin, yAd, contentW, hAd, { url: URL_MEDIAKIT });
 
@@ -1676,7 +1678,7 @@
         if (!blob) throw new Error("No se pudo generar la imagen");
 
         const archivoImagen = new File([blob], `${nombreBase}.png`, { type: "image/png" });
-        const textoCompartir = "Primera Plana de El Metropolitano 📰 Lee la edición completa en: https://elmetro-news-9rkg.vercel.app/ · @elmetro_ve";
+        const textoCompartir = "Primera Plana de El Metropolitano 📰 Lee la edición completa en: https://metropolitanove.com/ · @elmetro_ve";
 
         if (navigator.canShare && navigator.canShare({ files: [archivoImagen] })) {
           await navigator.share({
