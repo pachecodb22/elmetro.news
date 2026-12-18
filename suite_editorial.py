@@ -4,6 +4,7 @@ import os
 import re
 import hmac
 import uuid
+import boto3
 import urllib.parse
 from datetime import datetime, timezone, timedelta
 import streamlit as st
@@ -533,10 +534,10 @@ def optimizar_imagen_para_web(contenido: bytes, max_ancho: int = 1280, calidad: 
 
 
 def subir_a_storage(archivo, max_ancho: int = 1280) -> str:
+    """Optimiza imágenes a WebP y sube cualquier archivo (imagen/audio) a Cloudflare R2."""
     if archivo is None:
         return ""
     try:
-        supabase = obtener_cliente_supabase()
         nombre_original = archivo.name or "archivo"
         extension = os.path.splitext(nombre_original)[1].lower()
         mime = (archivo.type or "application/octet-stream").lower()
@@ -564,27 +565,32 @@ def subir_a_storage(archivo, max_ancho: int = 1280) -> str:
             else:
                 extension = ".bin"
 
-        ruta_storage = (
+        ruta_r2 = (
             f"el-metropolitano/{datetime.now(timezone.utc).strftime('%Y/%m')}/"
             f"{uuid.uuid4().hex}{extension}"
         )
-        opciones = {
-            "content-type": mime,
-            "cache-control": "31536000",
-        }
 
-        supabase.storage.from_(BUCKET_MULTIMEDIA).upload(
-            path=ruta_storage,
-            file=contenido,
-            file_options=opciones,
+        s3 = boto3.client(
+            "s3",
+            endpoint_url=f"https://{st.secrets['R2_ACCOUNT_ID']}.r2.cloudflarestorage.com",
+            aws_access_key_id=st.secrets["R2_ACCESS_KEY_ID"],
+            aws_secret_access_key=st.secrets["R2_SECRET_ACCESS_KEY"],
+            region_name="auto",
+        )
+
+        s3.put_object(
+            Bucket=st.secrets["R2_BUCKET_NAME"],
+            Key=ruta_r2,
+            Body=contenido,
+            ContentType=mime,
+            CacheControl="public, max-age=31536000, immutable",
         )
         del contenido
-        url_publica = supabase.storage.from_(BUCKET_MULTIMEDIA).get_public_url(ruta_storage)
-        if isinstance(url_publica, dict):
-            return (url_publica.get("publicUrl") or url_publica.get("public_url") or "").strip()
-        return str(url_publica or "").strip()
+
+        base_url = st.secrets["R2_PUBLIC_URL"].rstrip("/")
+        return f"{base_url}/{ruta_r2}"
     except Exception as exc:
-        st.error(f"Error al subir archivo a Supabase Storage: {exc}")
+        st.error(f"Error al subir archivo a Cloudflare R2: {exc}")
         return ""
 
 
