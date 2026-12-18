@@ -739,7 +739,7 @@
       contenedor.innerHTML = listaArticulos.map(art => `
         <article class="border border-slate-200 p-5 hover:border-rey transition group flex flex-col justify-between bg-white">
           <a href="/articulo/${art.id}" class="block cursor-pointer">
-            ${art.imagen ? `<img src="${art.imagen}" class="w-full h-44 object-cover mb-4" />` : ''}
+            ${art.imagen ? `<img src="${art.imagen}" loading="lazy" class="w-full h-44 object-cover mb-4" />` : ''}
             <span class="text-xs font-bold uppercase tracking-wider text-rey">${art.seccion} ${art.antetitulo ? '· ' + art.antetitulo : ''}</span>
             <h3 class="font-serif font-bold text-xl text-tinta mt-1 group-hover:text-rey transition">${art.titulo}</h3>
             <p class="text-sm text-slate-600 mt-2">${art.bajada}</p>
@@ -863,7 +863,7 @@
       document.getElementById("noticias-secundarias").innerHTML = secundarias.map(art => `
         <article class="group cursor-pointer flex flex-col justify-between">
           <a href="/articulo/${art.id}" class="block">
-            ${art.imagen ? `<img src="${art.imagen}" alt="${art.titulo}" class="w-full h-44 object-cover mb-3" />` : ''}
+            ${art.imagen ? `<img src="${art.imagen}" alt="${art.titulo}" loading="lazy" class="w-full h-44 object-cover mb-3" />` : ''}
             <span class="text-[11px] font-extrabold uppercase tracking-wider text-rey">${art.seccion} ${art.antetitulo ? '· ' + art.antetitulo : ''}</span>
             <h3 class="font-serif font-bold text-lg text-tinta mt-1 leading-snug group-hover:text-rey transition">${art.titulo}</h3>
             <p class="text-xs text-slate-600 mt-2 leading-relaxed">${art.bajada}</p>
@@ -923,7 +923,7 @@
       document.getElementById("grid-especiales").innerHTML = especiales.map(esp => `
         <article class="group cursor-pointer border border-slate-200 hover:border-rey transition flex flex-col justify-between">
           <a href="/articulo/${esp.id}" class="block">
-            ${esp.imagen ? `<div class="overflow-hidden"><img src="${esp.imagen}" alt="${esp.titulo}" class="w-full h-48 object-cover group-hover:scale-105 transition duration-500" /></div>` : ''}
+            ${esp.imagen ? `<div class="overflow-hidden"><img src="${esp.imagen}" alt="${esp.titulo}" loading="lazy" class="w-full h-48 object-cover group-hover:scale-105 transition duration-500" /></div>` : ''}
             <div class="p-5">
               <span class="text-[11px] font-extrabold uppercase tracking-wider text-rey">${esp.antetitulo || 'ESPECIAL'}</span>
               <h4 class="font-serif font-bold text-lg text-tinta mt-1 leading-snug group-hover:text-rey transition">${esp.titulo}</h4>
