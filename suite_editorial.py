@@ -39,7 +39,7 @@ CODIGO_INVITACION_REDACCION = str(
 ).strip()
 
 BUCKET_MULTIMEDIA = "multimedia"
-PORTAL_BASE_URL = "https://elmetro-news-9rkg.vercel.app"
+PORTAL_BASE_URL = "https://metropolitanove.com"
 ZONA_CARACAS = timezone(timedelta(hours=-4))
 
 AUTORES_PREDETERMINADOS = [
@@ -1523,7 +1523,7 @@ st.markdown(
           {"Tribuna de Opinión · Columnistas" if solo_opinion else "Escritorio Editorial"}
         </span>
       </div>
-      <a href="https://elmetro-news-9rkg.vercel.app/" target="_blank"
+      <a href="https://metropolitanove.com/" target="_blank"
          style="color:#FEF9C3;text-decoration:none;font-size:12px;font-weight:700;">
         Visitar el sitio ↗
       </a>
