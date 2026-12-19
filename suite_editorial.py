@@ -252,7 +252,8 @@ def verificar_acceso() -> bool:
                             st.rerun()
                         else:
                             st.error("Usuario o contraseña incorrectos.")
-                            with st.expander("🔓 ¿Olvidaste tu contraseña?", expanded=False):
+
+            with st.expander("🔓 ¿Olvidaste tu contraseña?", expanded=False):
                 st.caption(
                     "Ingresa tu correo registrado y te enviaremos un enlace para restablecerla."
                 )
