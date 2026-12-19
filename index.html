@@ -20,8 +20,6 @@
   <meta name="google-site-verification" content="3X2BVT6MkLv01GqXaMmcXPcKwrV0iiav6dtK5M0jF04" />
 
   <script src="https://cdn.tailwindcss.com"></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Merriweather:ital,wght@0,400;0,700;0,900;1,400;1,700&display=swap" rel="stylesheet">
@@ -133,7 +131,7 @@
       <!-- BOTONES EN BARRA SUPERIOR: ESCRITORIO (lg+) -->
       <div class="hidden lg:flex items-center space-x-3 shrink-0">
         <button id="btn-suscripcion-plana" onclick="abrirModalSuscripcion()" class="bg-rey hover:bg-blue-600 text-white font-bold px-3 py-1 rounded text-[11px] tracking-wide transition flex items-center gap-1.5 shadow-sm">
-          <span>📰 Primera Plana · $2/mes</span>
+          <span>📰 Primera Plana · Próximamente</span>
         </button>
 
         <button id="btn-apoyanos" onclick="abrirModalApoyanos()" class="bg-amarillo hover:bg-amber-200 text-marino font-extrabold px-3 py-1 rounded text-[11px] tracking-wide transition flex items-center gap-1 shadow-sm border border-amber-300">
@@ -246,7 +244,7 @@
             <div class="px-3 py-1 text-[10px] font-extrabold uppercase tracking-wider text-slate-400">Primera Plana</div>
             <div class="px-2.5 pt-1 space-y-1.5">
               <button onclick="cerrarMenuDesplegable(); abrirModalSuscripcion();" class="w-full bg-rey hover:bg-blue-600 text-white font-bold px-2.5 py-2 rounded text-[11px] text-center flex items-center justify-center gap-1.5 transition">
-                <span>📰 Recibe la Plana · $2/mes</span>
+                <span>📰 Primera Plana · Próximamente</span>
               </button>
               <button onclick="cerrarMenuDesplegable(); abrirModalApoyanos();" class="w-full bg-slate-100 hover:bg-slate-200 text-marino font-extrabold px-2.5 py-1.5 rounded text-[11px] text-left flex items-center gap-1.5 border border-slate-300 transition">
                 <span>💛 Apóyanos</span>
@@ -503,81 +501,29 @@
     </div>
   </div>
 
-  <!-- MODAL DE SUSCRIPCIÓN PRIMERA PLANA ($2/MES BCV) -->
+  <!-- MODAL DE SUSCRIPCIÓN PRIMERA PLANA (PRÓXIMAMENTE) -->
   <div id="modal-suscripcion" class="hidden fixed inset-0 z-50 bg-marino/75 backdrop-blur-[2px] flex items-center justify-center p-4" onclick="cerrarModalSuscripcionBackdrop(event)">
     <div class="bg-white border-t-4 border-rey max-w-lg w-full rounded shadow-2xl overflow-hidden text-tinta max-h-[92vh] overflow-y-auto">
       <div class="bg-marino text-white px-5 py-4 flex items-center justify-between">
         <div>
-          <span class="inline-block bg-amarillo text-marino text-[10px] font-extrabold uppercase tracking-widest px-2 py-0.5 rounded">Edición Matutina</span>
-          <h3 class="font-serif font-black text-[15px] sm:text-base leading-tight mt-1 whitespace-nowrap">Recibe nuestra Primera Plana en tu correo o WhatsApp</h3>
+          <span class="inline-block bg-amarillo text-marino text-[10px] font-extrabold uppercase tracking-widest px-2 py-0.5 rounded">Próximamente</span>
+          <h3 class="font-serif font-black text-[15px] sm:text-base leading-tight mt-1">Primera Plana de El Metropolitano</h3>
         </div>
         <button onclick="cerrarModalSuscripcion()" aria-label="Cerrar" class="text-slate-300 hover:text-white text-xl font-bold px-2">✕</button>
       </div>
 
       <div class="p-5 space-y-4 text-sm">
         <p class="text-xs sm:text-sm text-slate-600 leading-relaxed">
-          Recibe cada mañana nuestra <strong class="text-marino">Primera Plana diagramada en PDF</strong> con los titulares más importantes y enlaces directos a la web, lista para leer en 3 minutos o imprimir.
+          Estamos afinando el formato de nuestra <strong class="text-marino">Primera Plana matutina</strong> para ofrecerla próximamente por correo y WhatsApp. Mientras tanto, puedes leer todas las noticias del día en la web o apoyarnos de forma independiente.
         </p>
 
-        <div class="grid grid-cols-2 gap-3 text-center pt-1">
-          <div class="border border-slate-200 bg-white rounded p-3 flex flex-col justify-center">
-            <span class="text-[10px] font-extrabold uppercase tracking-wider text-slate-500 block">Plan Mensual</span>
-            <div class="font-serif font-black text-2xl text-marino mt-0.5">$2</div>
-            <span class="text-[10px] text-slate-500">al mes · tasa BCV</span>
-          </div>
-
-          <div class="relative border-2 border-rey bg-amarillo rounded p-3 flex flex-col justify-center shadow-sm">
-            <span class="absolute -top-2.5 left-1/2 -translate-x-1/2 bg-rey text-white text-[9px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded-full whitespace-nowrap">
-              Ahorras $1
-            </span>
-            <span class="text-[10px] font-extrabold uppercase tracking-wider text-marino block mt-1">Plan Trimestral</span>
-            <div class="font-serif font-black text-2xl text-marino mt-0.5">$5</div>
-            <span class="text-[10px] font-semibold text-marino/80">pago único por 3 meses · tasa BCV</span>
-          </div>
-        </div>
-
-        <div class="space-y-2.5">
-          <div class="text-[11px] font-extrabold uppercase tracking-wider text-slate-500">1. Realiza tu pago por cualquiera de estas vías:</div>
-
-          <div class="bg-white border border-slate-200 rounded p-3">
-            <div class="flex items-center justify-between mb-1">
-              <span class="text-[11px] font-extrabold uppercase tracking-wider text-rey">📱 Pago Móvil (Bs. a tasa BCV)</span>
-              <button type="button" onclick="copiarTexto('BBVA Provincial (0108) | 0424-2335155 | C.I.: 29.571.966', 'btn-sus-pm')" id="btn-sus-pm" class="text-[10px] font-bold bg-amarillo hover:bg-amber-200 text-marino px-2 py-0.5 rounded border border-amber-300 transition">
-                Copiar datos
-              </button>
-            </div>
-            <ul class="space-y-0.5 text-xs text-slate-700">
-              <li><strong>Banco:</strong> BBVA Provincial (0108)</li>
-              <li><strong>Teléfono:</strong> 0424-2335155</li>
-              <li><strong>C.I.:</strong> 29.571.966</li>
-            </ul>
-          </div>
-
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-            <div class="bg-amarillo/45 border border-amber-300 rounded p-3">
-              <div class="flex items-center justify-between mb-1">
-                <span class="text-[11px] font-extrabold uppercase tracking-wider text-marino">🟡 Binance ID</span>
-                <button type="button" onclick="copiarTexto('184206982', 'btn-sus-bin')" id="btn-sus-bin" class="text-[10px] font-bold bg-marino hover:bg-slate-800 text-amarillo px-2 py-0.5 rounded transition">
-                  Copiar
-                </button>
-              </div>
-              <div class="text-xs text-slate-800"><strong>ID:</strong> 184206982 (USDT)</div>
-            </div>
-            <a href="https://ko-fi.com/elmetropolitano" target="_blank" rel="noopener noreferrer" class="bg-slate-50 hover:bg-slate-100 border border-slate-300 rounded p-3 flex flex-col justify-center text-center transition">
-              <span class="text-[11px] font-extrabold uppercase tracking-wider text-rey">☕ Tarjeta / PayPal</span>
-              <span class="text-xs font-bold text-marino mt-0.5">Pagar en Ko-fi ↗</span>
-            </a>
-          </div>
-        </div>
-
-        <div class="pt-1 border-t border-slate-200">
-          <div class="text-[11px] font-extrabold uppercase tracking-wider text-slate-500 mb-2">2. Activa tu suscripción enviando tu comprobante:</div>
-          <a href="https://wa.me/584242335155?text=Hola%2C%20quiero%20suscribirme%20a%20la%20Primera%20Plana%20de%20El%20Metropolitano.%0A%0ANombre%3A%20%0ACorreo%3A%20%0ACanal%20preferido%20(Correo%20%2F%20WhatsApp%20%2F%20Ambos)%3A%20%0APlan%20(Mensual%20%242%20%2F%20Trimestral%20%245)%3A%20%0A%0A(Adjunto%20comprobante%20de%20pago)" target="_blank" rel="noopener noreferrer" class="w-full flex items-center justify-center gap-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs sm:text-sm py-3 px-4 rounded shadow transition">
-            <span>📲 Enviar comprobante por WhatsApp</span>
+        <div class="pt-1 border-t border-slate-200 flex flex-col sm:flex-row gap-2.5">
+          <a href="https://wa.me/584242335155?text=Hola%2C%20me%20interesa%20que%20me%20avisen%20cuando%20est%C3%A9%20disponible%20la%20Primera%20Plana%20de%20El%20Metropolitano" target="_blank" rel="noopener noreferrer" class="flex-1 flex items-center justify-center gap-2 bg-rey hover:bg-blue-700 text-white font-bold text-xs sm:text-sm py-2.5 px-4 rounded shadow transition">
+            <span>📲 Pedir aviso por WhatsApp</span>
           </a>
-          <p class="text-[10px] text-slate-500 text-center mt-2">
-            Activación el mismo día. Tu correo y número se registran de forma privada.
-          </p>
+          <button type="button" onclick="cerrarModalSuscripcion(); abrirModalApoyanos();" class="bg-amarillo hover:bg-amber-200 text-marino font-extrabold text-xs sm:text-sm py-2.5 px-4 rounded border border-amber-300 transition">
+            💛 Apóyanos
+          </button>
         </div>
       </div>
     </div>
@@ -607,7 +553,7 @@
           <li><button onclick="filtrarSeccion('Opinión')" class="hover:text-white">Opinión</button></li>
           <li><button onclick="filtrarSeccion('Especiales')" class="hover:text-white">Especiales y Entrevistas</button></li>
           <li><button onclick="filtrarSeccion('Podcast')" class="hover:text-white">Podcast</button></li>
-          <li><button onclick="abrirModalSuscripcion()" class="hover:text-amber-200 font-semibold">Suscripción Primera Plana ($2/mes)</button></li>
+          <li><button onclick="abrirModalSuscripcion()" class="hover:text-amber-200 font-semibold">Primera Plana (Próximamente)</button></li>
           <li><button onclick="abrirModalApoyanos()" class="hover:text-amber-200 font-semibold">Apóyanos (Ko-fi / Pago Móvil / Binance)</button></li>
           <li><a href="/mediakit.html" class="hover:text-amber-200 font-semibold">Media Kit y Tarifas</a></li>
           <li><a href="https://wa.me/584242335155?text=Hola%2C%20me%20interesa%20publicidad%20en%20El%20Metropolitano" target="_blank" rel="noopener noreferrer" class="hover:text-amber-200">Publicidad: +58 424 233 51 55</a></li>
@@ -616,32 +562,11 @@
     </div>
   </footer>
 
-  <!-- BARRA SECRETA DE DESCARGA (SOLO VISIBLE EN ?admin=plana) -->
-  <div id="barra-admin-plana" class="hidden fixed bottom-4 right-4 z-50 bg-marino text-white border-2 border-rey rounded-lg shadow-2xl p-3 flex items-center gap-2">
-    <span class="text-[11px] font-bold uppercase tracking-wider text-amber-200 px-1">Admin Plana:</span>
-    <button type="button" onclick="abrirSelectorManualPlana()" class="bg-slate-800 hover:bg-slate-700 text-white text-xs font-bold px-2.5 py-1.5 rounded border border-slate-600 transition">
-      ✏️ Elegir notas
-    </button>
-    <button type="button" onclick="generarEdicion('pdf')" class="bg-rey hover:bg-blue-600 text-white text-xs font-bold px-3 py-1.5 rounded transition">
-      📄 PDF
-    </button>
-    <button type="button" onclick="generarEdicion('png')" class="bg-amarillo hover:bg-amber-200 text-marino text-xs font-extrabold px-3 py-1.5 rounded transition">
-      🖼️ PNG
-    </button>
-  </div>
-
   <!-- CONEXIÓN SUPABASE -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script>
     const SUPABASE_URL = "https://ozebjrugyqamizxkhxzy.supabase.co";
     const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im96ZWJqcnVneXFhbWl6eGtoeHp5Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYzMDc2MjYsImV4cCI6MjExMTg4MzYyNn0.M-1PKRKW_qAOs0t5AT3bN8uSdNCxLpX7qVNyq6FLnq4";
-
-    const CUPO_NOTAS_PRIMERA_PLANA = 7;
-
-    if (window.pdfjsLib) {
-      window.pdfjsLib.GlobalWorkerOptions.workerSrc =
-        "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
-    }
 
     const supabaseClient = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
     let ARTICULOS_GLOBALES = [];
@@ -670,7 +595,6 @@
 
     function toggleMenuDesplegable(event) {
       if (event) event.stopPropagation();
-      cerrarMenusDescarga();
       const menu = document.getElementById("menu-desplegable");
       const btn = document.getElementById("btn-menu-desplegable");
       if (!menu || !btn) return;
@@ -686,11 +610,6 @@
       if (btn) btn.setAttribute("aria-expanded", "false");
     }
 
-    function cerrarMenusDescarga() {
-      const menuDesk = document.getElementById("menu-descarga-desktop");
-      if (menuDesk) menuDesk.classList.add("hidden");
-    }
-
     function seleccionarDesdeMenu(seccion) {
       cerrarMenuDesplegable();
       filtrarSeccion(seccion);
@@ -700,10 +619,6 @@
       const contenedor = document.getElementById("contenedor-menu-desplegable");
       if (contenedor && !contenedor.contains(event.target)) {
         cerrarMenuDesplegable();
-      }
-      const contenedorDesc = document.getElementById("contenedor-descarga-desktop");
-      if (contenedorDesc && !contenedorDesc.contains(event.target)) {
-        cerrarMenusDescarga();
       }
     });
 
@@ -758,21 +673,6 @@
         .toLowerCase()
         .normalize("NFD")
         .replace(/[\u0300-\u036f]/g, "");
-    }
-
-    function limpiarEtiquetasTexto(txt) {
-      return (txt || "")
-        .replace(/!\[(.*?)\]\((https?:\/\/[^\s)]+)\)/g, "")
-        .replace(/\[(.*?)\]\((https?:\/\/[^\s)]+)\)/g, "$1")
-        .replace(/^##\s+/gm, "")
-        .replace(/^###\s+/gm, "")
-        .replace(/^>\s+/gm, "“")
-        .replace(/(^|\s)>\s*/g, " ")
-        .replace(/\*\*(.*?)\*\*/g, "$1")
-        .replace(/\*(.*?)\*/g, "$1")
-        .replace(/<u>(.*?)<\/u>/gi, "$1")
-        .replace(/\s+/g, " ")
-        .trim();
     }
 
     async function cargarNoticiasDesdeSupabase() {
@@ -1051,619 +951,6 @@
         renderizarTarjetasGrid(filtrados, grid);
       }
       window.scrollTo({ top: 0, behavior: "smooth" });
-    }
-
-    // =========================================================================
-    // REGLAS DE ACTUALIZACIÓN ESCALONADA DE LA PRIMERA PLANA PDF (HORA CARACAS)
-    // =========================================================================
-    function seleccionarEdicionPortadaPDF(articulos) {
-      const MIN_NOTAS = CUPO_NOTAS_PRIMERA_PLANA;
-      const ahora = new Date();
-
-      const partesCcs = new Intl.DateTimeFormat("en-CA", {
-        timeZone: "America/Caracas",
-        year: "numeric",
-        month: "2-digit",
-        day: "2-digit",
-        hour: "2-digit",
-        hour12: false
-      }).formatToParts(ahora);
-
-      const mapa = Object.fromEntries(partesCcs.map(p => [p.type, p.value]));
-      const fechaHoyStr = `${mapa.year}-${mapa.month}-${mapa.day}`;
-      const horaCcs = parseInt(mapa.hour, 10);
-
-      const baseHoy = new Date(`${fechaHoyStr}T12:00:00-04:00`);
-      const baseAyer = new Date(baseHoy.getTime() - 24 * 60 * 60 * 1000);
-      const fechaAyerStr = new Intl.DateTimeFormat("en-CA", {
-        timeZone: "America/Caracas",
-        year: "numeric",
-        month: "2-digit",
-        day: "2-digit"
-      }).format(baseAyer);
-
-      const diaCcsDe = (iso) => new Intl.DateTimeFormat("en-CA", {
-        timeZone: "America/Caracas",
-        year: "numeric",
-        month: "2-digit",
-        day: "2-digit"
-      }).format(new Date(iso));
-
-      const notasHoy = articulos.filter(a => diaCcsDe(a.created_at) === fechaHoyStr);
-      const notasAyer = articulos.filter(a => diaCcsDe(a.created_at) === fechaAyerStr);
-
-      const construirLoteAyer = () => ({
-        fechaObj: baseAyer,
-        fechaISO: fechaAyerStr,
-        articulos: notasAyer.length >= MIN_NOTAS ? notasAyer : articulos.slice(0, Math.max(MIN_NOTAS, 12))
-      });
-
-      if (horaCcs < 10) {
-        return construirLoteAyer();
-      }
-
-      if (notasHoy.length >= MIN_NOTAS) {
-        return {
-          fechaObj: baseHoy,
-          fechaISO: fechaHoyStr,
-          articulos: notasHoy
-        };
-      }
-
-      if (notasHoy.length > 0) {
-        const idsHoy = new Set(notasHoy.map(a => a.id));
-        const complemento = (notasAyer.length > 0 ? notasAyer : articulos)
-          .filter(a => !idsHoy.has(a.id));
-
-        return {
-          fechaObj: baseHoy,
-          fechaISO: fechaHoyStr,
-          articulos: [...notasHoy, ...complemento]
-        };
-      }
-
-      return construirLoteAyer();
-    }
-
-    function obtenerSeleccionManualPlana(fechaISO) {
-      try {
-        const raw = localStorage.getItem(`elmetro_plana_manual_${fechaISO}`);
-        return raw ? JSON.parse(raw) : null;
-      } catch (_) {
-        return null;
-      }
-    }
-
-    function guardarSeleccionManualPlana(fechaISO, seleccion) {
-      try {
-        localStorage.setItem(`elmetro_plana_manual_${fechaISO}`, JSON.stringify(seleccion));
-      } catch (_) {}
-    }
-
-    function limpiarSeleccionManualPlana(fechaISO) {
-      try {
-        localStorage.removeItem(`elmetro_plana_manual_${fechaISO}`);
-      } catch (_) {}
-    }
-
-    function abrirSelectorManualPlana(fechaISO) {
-      const edicion = seleccionarEdicionPortadaPDF(ARTICULOS_GLOBALES);
-      const iso = fechaISO || edicion.fechaISO;
-      const actual = obtenerSeleccionManualPlana(iso) || {};
-      const arts = Array.isArray(ARTICULOS_GLOBALES) ? ARTICULOS_GLOBALES : [];
-
-      const previo = document.getElementById("elmetro-modal-plana");
-      if (previo) previo.remove();
-
-      const opciones = (selectedId) =>
-        `<option value="">-- Automático --</option>` +
-        arts
-          .slice(0, 60)
-          .map((a) => {
-            const sel = String(a.id) === String(selectedId) ? "selected" : "";
-            const badge = a.imagen ? "📷 " : "";
-            const titulo = String(a.titulo || "").replace(/"/g, "&quot;");
-            return `<option value="${a.id}" ${sel}>${badge}${titulo}</option>`;
-          })
-          .join("");
-
-      const breves = actual.brevesIds || [];
-      const infs = actual.inferioresIds || [];
-
-      const modal = document.createElement("div");
-      modal.id = "elmetro-modal-plana";
-      modal.style.cssText =
-        "position:fixed;inset:0;z-index:99999;background:rgba(15,23,42,.65);display:flex;align-items:center;justify-content:center;padding:16px;font-family:system-ui,sans-serif;";
-      modal.innerHTML = `
-        <div style="background:#fff;color:#0f172a;width:100%;max-width:560px;border-radius:10px;padding:18px;box-shadow:0 20px 50px rgba(0,0,0,.35);max-height:90vh;overflow:auto;">
-          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
-            <strong>Curar Primera Plana (${iso})</strong>
-            <button id="elmetro-cerrar-modal" style="border:none;background:#e2e8f0;padding:4px 10px;border-radius:6px;cursor:pointer;">✕</button>
-          </div>
-          <label style="display:block;font-size:12px;font-weight:700;margin-top:8px;">Noticia principal</label>
-          <select id="sel-principal" style="width:100%;padding:6px;margin-top:4px;border:1px solid #cbd5e1;border-radius:6px;">${opciones(actual.principalId)}</select>
-          <label style="display:block;font-size:12px;font-weight:700;margin-top:10px;">3 noticias breves</label>
-          <select id="sel-b0" style="width:100%;padding:6px;margin-top:4px;border:1px solid #cbd5e1;border-radius:6px;">${opciones(breves[0])}</select>
-          <select id="sel-b1" style="width:100%;padding:6px;margin-top:4px;border:1px solid #cbd5e1;border-radius:6px;">${opciones(breves[1])}</select>
-          <select id="sel-b2" style="width:100%;padding:6px;margin-top:4px;border:1px solid #cbd5e1;border-radius:6px;">${opciones(breves[2])}</select>
-          <label style="display:block;font-size:12px;font-weight:700;margin-top:10px;">2 noticias inferiores (con foto)</label>
-          <select id="sel-i0" style="width:100%;padding:6px;margin-top:4px;border:1px solid #cbd5e1;border-radius:6px;">${opciones(infs[0])}</select>
-          <select id="sel-i1" style="width:100%;padding:6px;margin-top:4px;border:1px solid #cbd5e1;border-radius:6px;">${opciones(infs[1])}</select>
-          <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:16px;">
-            <button id="elmetro-limpiar-sel" style="border:1px solid #cbd5e1;background:#f8fafc;padding:8px 12px;border-radius:6px;cursor:pointer;">Automático</button>
-            <button id="elmetro-guardar-sel" style="border:none;background:#1d4ed8;color:#fff;font-weight:700;padding:8px 14px;border-radius:6px;cursor:pointer;">Guardar selección</button>
-          </div>
-        </div>
-      `;
-      document.body.appendChild(modal);
-
-      modal.querySelector("#elmetro-cerrar-modal").onclick = () => modal.remove();
-      modal.querySelector("#elmetro-limpiar-sel").onclick = () => {
-        limpiarSeleccionManualPlana(iso);
-        modal.remove();
-      };
-      modal.querySelector("#elmetro-guardar-sel").onclick = () => {
-        const seleccion = {
-          principalId: modal.querySelector("#sel-principal").value || null,
-          brevesIds: [
-            modal.querySelector("#sel-b0").value,
-            modal.querySelector("#sel-b1").value,
-            modal.querySelector("#sel-b2").value,
-          ].filter(Boolean),
-          inferioresIds: [
-            modal.querySelector("#sel-i0").value,
-            modal.querySelector("#sel-i1").value,
-          ].filter(Boolean),
-        };
-        guardarSeleccionManualPlana(iso, seleccion);
-        modal.remove();
-      };
-    }
-
-    async function cargarImagenParaPDF(url) {
-      if (!url) return null;
-
-      const convertirDesdeSrc = (srcUrl) => new Promise((resolve) => {
-        const img = new Image();
-        img.crossOrigin = "anonymous";
-        const timeout = setTimeout(() => resolve(null), 6500);
-
-        img.onload = () => {
-          clearTimeout(timeout);
-          try {
-            const canvas = document.createElement("canvas");
-            const maxAncho = 1000;
-            const escala = img.naturalWidth > maxAncho ? maxAncho / img.naturalWidth : 1;
-            canvas.width = Math.round(img.naturalWidth * escala);
-            canvas.height = Math.round(img.naturalHeight * escala);
-            const ctx = canvas.getContext("2d");
-            ctx.fillStyle = "#FFFFFF";
-            ctx.fillRect(0, 0, canvas.width, canvas.height);
-            ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-            resolve({
-              dataUrl: canvas.toDataURL("image/jpeg", 0.88),
-              ratio: canvas.naturalHeight / (canvas.naturalWidth || 1)
-            });
-          } catch (e) {
-            resolve(null);
-          }
-        };
-
-        img.onerror = () => {
-          clearTimeout(timeout);
-          resolve(null);
-        };
-
-        img.src = srcUrl;
-      });
-
-      try {
-        const resp = await fetch(url);
-        if (resp.ok) {
-          const blob = await resp.blob();
-          const objUrl = URL.createObjectURL(blob);
-          const resBlob = await convertirDesdeSrc(objUrl);
-          URL.revokeObjectURL(objUrl);
-          if (resBlob) return resBlob;
-        }
-      } catch (e) {}
-
-      const sep = url.includes("?") ? "&" : "?";
-      return await convertirDesdeSrc(`${url}${sep}pdf_t=${Date.now()}`);
-    }
-
-async function construirDocumentoPDF() {
-      const URL_WEB = "https://metropolitanove.com/";
-      const URL_MEDIAKIT = "https://metropolitanove.com/mediakit.html";
-      const URL_WA_ADS =
-        "https://wa.me/584242335155?text=Hola%2C%20quiero%20anunciarme%20en%20la%20Primera%20Plana%20de%20El%20Metropolitano";
-
-      const edicionSeleccionada = seleccionarEdicionPortadaPDF(ARTICULOS_GLOBALES);
-      const fechaObj = edicionSeleccionada.fechaObj;
-      const fechaISO = edicionSeleccionada.fechaISO;
-
-      const mapaArticulos = new Map((ARTICULOS_GLOBALES || []).map((a) => [String(a.id), a]));
-      const manual = obtenerSeleccionManualPlana(fechaISO);
-
-      let principal = null;
-      let tresBreves = [];
-      let dosInferiores = [];
-
-      if (manual) {
-        if (manual.principalId && mapaArticulos.has(String(manual.principalId))) {
-          principal = mapaArticulos.get(String(manual.principalId));
-        }
-        tresBreves = (manual.brevesIds || [])
-          .map((id) => mapaArticulos.get(String(id)))
-          .filter(Boolean)
-          .slice(0, 3);
-        dosInferiores = (manual.inferioresIds || [])
-          .map((id) => mapaArticulos.get(String(id)))
-          .filter(Boolean)
-          .slice(0, 2);
-      }
-
-      const usadosIds = new Set();
-      const listaFallback = edicionSeleccionada.articulos || [];
-
-      if (!principal) {
-        principal =
-          listaFallback.find((a) => a.tipo === "principal" && a.imagen) ||
-          listaFallback.find((a) => a.tipo === "principal") ||
-          listaFallback[0] ||
-          null;
-      }
-      if (principal) usadosIds.add(String(principal.id));
-
-      for (const n of tresBreves) usadosIds.add(String(n.id));
-      for (const n of dosInferiores) usadosIds.add(String(n.id));
-
-      for (const art of listaFallback) {
-        if (tresBreves.length >= 3) break;
-        if (!usadosIds.has(String(art.id))) {
-          tresBreves.push(art);
-          usadosIds.add(String(art.id));
-        }
-      }
-
-      for (const art of listaFallback) {
-        if (dosInferiores.length >= 2) break;
-        if (!usadosIds.has(String(art.id))) {
-          dosInferiores.push(art);
-          usadosIds.add(String(art.id));
-        }
-      }
-
-      let fotoPrincipal = principal ? await cargarImagenParaPDF(principal.imagen) : null;
-      const fotosInf = await Promise.all(
-        dosInferiores.map((n) => cargarImagenParaPDF(n.imagen))
-      );
-
-      if (!fotoPrincipal) {
-        const idxRespaldo = fotosInf.findIndex((f) => Boolean(f));
-        if (idxRespaldo !== -1) {
-          fotoPrincipal = fotosInf[idxRespaldo];
-          fotosInf[idxRespaldo] = null;
-        }
-      }
-
-      const { jsPDF } = window.jspdf;
-      const doc = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
-      const pageW = 210;
-      const pageH = 297;
-      const margin = 7.5;
-      const contentW = pageW - margin * 2;
-
-      const fechaLarga = fechaObj
-        .toLocaleDateString("es-ES", {
-          weekday: "long",
-          day: "numeric",
-          month: "long",
-          year: "numeric",
-          timeZone: "America/Caracas",
-        })
-        .toUpperCase();
-
-      doc.setFillColor(255, 255, 255);
-      doc.rect(0, 0, pageW, pageH, "F");
-
-      // ================================================================
-      // 1. CABECERA DE IMPACTO (ESTILO EL PAÍS / 2001)
-      // ================================================================
-      const yTop = 6.5;
-      doc.setFont("times", "bold");
-      doc.setFontSize(34);
-      doc.setTextColor(15, 23, 42);
-      doc.text("EL METROPOLITANO", pageW / 2, yTop + 13.5, { align: "center" });
-      doc.link(margin, yTop, contentW, 17, { url: URL_WEB });
-
-      const yMeta = yTop + 18.5;
-      doc.setDrawColor(15, 23, 42);
-      doc.setLineWidth(0.75);
-      doc.line(margin, yMeta, pageW - margin, yMeta);
-
-      doc.setFont("helvetica", "bold");
-      doc.setFontSize(6.6);
-      doc.setTextColor(15, 23, 42);
-      doc.text(`${fechaLarga}  ·  CARACAS, VENEZUELA`, margin, yMeta + 4.3);
-      doc.text("metropolitanove.com  ·  @elmetro_ve", pageW - margin, yMeta + 4.3, {
-        align: "right",
-      });
-      doc.setLineWidth(0.3);
-      doc.line(margin, yMeta + 6.3, pageW - margin, yMeta + 6.3);
-
-      // Cintillo superior discreto de publicidad (estilo El Mundo)
-      const yAdTop = yMeta + 8.3;
-      const hAdTop = 7.5;
-      doc.setFillColor(241, 245, 249);
-      doc.setDrawColor(203, 213, 225);
-      doc.setLineWidth(0.3);
-      doc.rect(margin, yAdTop, contentW, hAdTop, "FD");
-      doc.setFont("helvetica", "bold");
-      doc.setFontSize(6.4);
-      doc.setTextColor(71, 85, 105);
-      doc.text(
-        "DISPONIBLE PARA PUBLICIDAD  ·  PAUTA EN PRIMERA PLANA: +58 424 233 51 55",
-        pageW / 2,
-        yAdTop + 5,
-        { align: "center" }
-      );
-      doc.link(margin, yAdTop, contentW, hAdTop, { url: URL_WA_ADS });
-
-      // ================================================================
-      // 2. CUERPO SUPERIOR: APERTURA (TÍTULO GRANDE + FOTO + SUMARIO) + 3 BREVES
-      // ================================================================
-      const yBody = yAdTop + hAdTop + 4.5;
-      const yFoot = 260;
-      const hLow = 72;
-      const yLow = yFoot - hLow - 4.5;
-      const hUpper = yLow - yBody - 4.5;
-
-      const colGap = 4.5;
-      const wSide = 57;
-      const wMain = contentW - wSide - colGap;
-      const xSide = margin + wMain + colGap;
-
-      if (principal) {
-        const titMain = limpiarEtiquetasTexto(principal.titulo || "");
-        const bajMain = limpiarEtiquetasTexto(principal.bajada || "");
-
-        doc.setFont("times", "bold");
-        doc.setFontSize(26);
-        doc.setTextColor(15, 23, 42);
-        const lTit = doc.splitTextToSize(titMain, wMain).slice(0, 3);
-        doc.text(lTit, margin, yBody + 7.2);
-
-        let yCursor = yBody + 7.2 + lTit.length * 9.5 + 2.5;
-        if (fotoPrincipal) {
-          const hImg = 58;
-          doc.addImage(fotoPrincipal.dataUrl, "JPEG", margin, yCursor, wMain, hImg);
-          yCursor += hImg + 5.5;
-        }
-
-        const spaceLeft = yBody + hUpper - yCursor;
-        const maxLinesBaj = Math.max(2, Math.floor(spaceLeft / 4.8));
-        doc.setFont("times", "normal");
-        doc.setFontSize(11.2);
-        doc.setTextColor(51, 65, 85);
-        const lBaj = doc.splitTextToSize(bajMain, wMain).slice(0, maxLinesBaj);
-        doc.text(lBaj, margin, yCursor);
-
-        doc.link(margin, yBody, wMain, hUpper, {
-          url: `${URL_WEB}articulo/${principal.id}`,
-        });
-      }
-
-      doc.setDrawColor(203, 213, 225);
-      doc.setLineWidth(0.35);
-      doc.line(xSide - colGap / 2, yBody, xSide - colGap / 2, yBody + hUpper);
-
-      const countSide = Math.max(1, tresBreves.length);
-      const slotSide = hUpper / countSide;
-      tresBreves.forEach((n, idx) => {
-        const ySlot = yBody + idx * slotSide;
-        if (idx > 0) {
-          doc.setDrawColor(203, 213, 225);
-          doc.setLineWidth(0.3);
-          doc.line(xSide, ySlot - 1.5, xSide + wSide, ySlot - 1.5);
-        }
-
-        doc.setFont("times", "bold");
-        doc.setFontSize(12.8);
-        doc.setTextColor(15, 23, 42);
-        const lT = doc.splitTextToSize(limpiarEtiquetasTexto(n.titulo || ""), wSide).slice(0, 3);
-        doc.text(lT, xSide, ySlot + 4.8);
-
-        const yS = ySlot + 4.8 + lT.length * 5 + 2;
-        const linesLeft = Math.max(2, Math.floor((ySlot + slotSide - 3 - yS) / 4.2));
-        doc.setFont("times", "normal");
-        doc.setFontSize(9.5);
-        doc.setTextColor(71, 85, 105);
-        const lS = doc.splitTextToSize(limpiarEtiquetasTexto(n.bajada || ""), wSide).slice(0, linesLeft);
-        doc.text(lS, xSide, yS);
-
-        doc.link(xSide, ySlot, wSide, slotSide - 1, { url: `${URL_WEB}articulo/${n.id}` });
-      });
-
-      // ================================================================
-      // 3. FRANJA INFERIOR: 2 NOTAS CON FOTO + CUADRO GRIS PUBLICIDAD
-      // ================================================================
-      doc.setDrawColor(15, 23, 42);
-      doc.setLineWidth(0.6);
-      doc.line(margin, yLow - 2.5, pageW - margin, yLow - 2.5);
-
-      const wLow = (contentW - 9) / 3;
-      const hImgLow = 34;
-
-      dosInferiores.forEach((n, i) => {
-        const xL = margin + i * (wLow + 4.5);
-        const img = fotosInf[i];
-        let yT = yLow + 2;
-
-        if (img) {
-          doc.addImage(img.dataUrl, "JPEG", xL, yLow, wLow, hImgLow);
-          yT = yLow + hImgLow + 5.2;
-        }
-
-        doc.setFont("times", "bold");
-        doc.setFontSize(12.8);
-        doc.setTextColor(15, 23, 42);
-        const lT = doc.splitTextToSize(limpiarEtiquetasTexto(n.titulo || ""), wLow).slice(0, 2);
-        doc.text(lT, xL, yT);
-
-        const yB = yT + lT.length * 4.8 + 2;
-        const linesB = Math.max(2, Math.floor((yLow + hLow - yB) / 4.2));
-        doc.setFont("times", "normal");
-        doc.setFontSize(9.5);
-        doc.setTextColor(71, 85, 105);
-        const lB = doc.splitTextToSize(limpiarEtiquetasTexto(n.bajada || ""), wLow).slice(0, linesB);
-        doc.text(lB, xL, yB);
-
-        doc.link(xL, yLow, wLow, hLow, { url: `${URL_WEB}articulo/${n.id}` });
-      });
-
-      const xBox3 = margin + 2 * (wLow + 4.5);
-      doc.setFillColor(241, 245, 249);
-      doc.setDrawColor(203, 213, 225);
-      doc.setLineWidth(0.35);
-      doc.rect(xBox3, yLow, wLow, hLow, "FD");
-      doc.setFont("helvetica", "bold");
-      doc.setFontSize(8.8);
-      doc.setTextColor(71, 85, 105);
-      doc.text("DISPONIBLE PARA", xBox3 + wLow / 2, yLow + hLow / 2 - 2.5, { align: "center" });
-      doc.text("PUBLICIDAD", xBox3 + wLow / 2, yLow + hLow / 2 + 4.5, { align: "center" });
-      doc.link(xBox3, yLow, wLow, hLow, { url: URL_MEDIAKIT });
-
-      // ================================================================
-      // 4. FALDÓN INFERIOR EN FONDO GRIS DISCRETO
-      // ================================================================
-      const hFoot = 29;
-      doc.setFillColor(241, 245, 249);
-      doc.setDrawColor(203, 213, 225);
-      doc.setLineWidth(0.5);
-      doc.rect(margin, yFoot, contentW, hFoot, "FD");
-
-      doc.setFont("helvetica", "bold");
-      doc.setFontSize(6.5);
-      doc.setTextColor(71, 85, 105);
-      doc.text("DISPONIBLE PARA PUBLICIDAD  ·  FALDÓN DE PRIMERA PLANA", pageW / 2, yFoot + 7.2, {
-        align: "center",
-      });
-
-      doc.setFont("times", "bold");
-      doc.setFontSize(14.5);
-      doc.setTextColor(15, 23, 42);
-      doc.text("Anuncia tu marca, empresa o servicio en El Metropolitano", pageW / 2, yFoot + 16.5, {
-        align: "center",
-      });
-
-      doc.setFont("helvetica", "bold");
-      doc.setFontSize(7.5);
-      doc.setTextColor(29, 78, 216);
-      doc.text(
-        "Media Kit: metropolitanove.com/mediakit.html  ·  WhatsApp: +58 424 233 51 55",
-        pageW / 2,
-        yFoot + 25.2,
-        { align: "center" }
-      );
-
-      doc.link(margin, yFoot, contentW * 0.55, hFoot, { url: URL_WA_ADS });
-      doc.link(margin + contentW * 0.55, yFoot, contentW * 0.45, hFoot, { url: URL_MEDIAKIT });
-
-      return { doc, fechaISO };
-    }
-
-    async function renderizarPrimeraPlanaBlobPNG() {
-      const { doc, fechaISO } = await construirDocumentoPDF();
-      const nombreBase = `El_Metropolitano_Primera_Plana_${fechaISO}`;
-
-      const pdfBytes = doc.output("arraybuffer");
-      const pdfDoc = await window.pdfjsLib.getDocument({ data: pdfBytes }).promise;
-      const pagina = await pdfDoc.getPage(1);
-
-      const viewport = pagina.getViewport({ scale: 2.6 });
-      const canvas = document.createElement("canvas");
-      canvas.width = Math.round(viewport.width);
-      canvas.height = Math.round(viewport.height);
-      const ctx = canvas.getContext("2d");
-
-      await pagina.render({ canvasContext: ctx, viewport }).promise;
-
-      const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/png"));
-      return { blob, nombreBase };
-    }
-
-    function descargarBlobComoArchivo(blob, nombreArchivo) {
-      if (!blob) return;
-      const urlObj = URL.createObjectURL(blob);
-      const enlace = document.createElement("a");
-      enlace.href = urlObj;
-      enlace.download = nombreArchivo;
-      document.body.appendChild(enlace);
-      enlace.click();
-      document.body.removeChild(enlace);
-      URL.revokeObjectURL(urlObj);
-    }
-
-    async function generarEdicion(formato = "pdf") {
-      if (!ARTICULOS_GLOBALES.length) {
-        alert("Aún se están cargando las noticias de la edición. Intenta en unos segundos.");
-        return;
-      }
-
-      try {
-        if (formato === "png") {
-          const { blob, nombreBase } = await renderizarPrimeraPlanaBlobPNG();
-          descargarBlobComoArchivo(blob, `${nombreBase}.png`);
-        } else {
-          const { doc, fechaISO } = await construirDocumentoPDF();
-          doc.save(`El_Metropolitano_Primera_Plana_${fechaISO}.pdf`);
-        }
-      } catch (error) {
-        console.error("Error generando la edición:", error);
-        alert("Ocurrió un inconveniente al generar el archivo. Intenta nuevamente.");
-      }
-    }
-
-    async function compartirPrimeraPlana() {
-      if (!ARTICULOS_GLOBALES.length) {
-        alert("Aún se están cargando las noticias de la edición. Intenta en unos segundos.");
-        return;
-      }
-
-      try {
-        const { blob, nombreBase } = await renderizarPrimeraPlanaBlobPNG();
-        if (!blob) throw new Error("No se pudo generar la imagen");
-
-        const archivoImagen = new File([blob], `${nombreBase}.png`, { type: "image/png" });
-        const textoCompartir = "Primera Plana de El Metropolitano 📰 Lee la edición completa en: https://metropolitanove.com/ · @elmetro_ve";
-
-        if (navigator.canShare && navigator.canShare({ files: [archivoImagen] })) {
-          await navigator.share({
-            title: "Primera Plana — El Metropolitano",
-            text: textoCompartir,
-            files: [archivoImagen]
-          });
-        } else {
-          descargarBlobComoArchivo(blob, `${nombreBase}.png`);
-          const urlWa = `https://wa.me/?text=${encodeURIComponent(textoCompartir)}`;
-          window.open(urlWa, "_blank", "noopener,noreferrer");
-        }
-      } catch (error) {
-        if (error && error.name !== "AbortError") {
-          console.error("Error al compartir primera plana:", error);
-          alert("No se pudo abrir el menú de compartir. Puedes descargar la imagen PNG y enviarla manualmente.");
-        }
-      }
-    }
-
-    function generarEdicionPDF() {
-      return generarEdicion("pdf");
-    }
-
-    if (new URLSearchParams(window.location.search).get("admin") === "plana") {
-      const barraAdmin = document.getElementById("barra-admin-plana");
-      if (barraAdmin) barraAdmin.classList.remove("hidden");
     }
 
     document.getElementById("fecha-actual").textContent = formatearFechaOrtografica(new Date());
