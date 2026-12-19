@@ -132,37 +132,10 @@
 
       <!-- BOTONES EN BARRA SUPERIOR: ESCRITORIO (lg+) -->
       <div class="hidden lg:flex items-center space-x-3 shrink-0">
-        <!-- BOTÓN DESPLEGABLE PDF / IMAGEN / COMPARTIR -->
-        <div id="contenedor-descarga-desktop" class="relative">
-          <button id="btn-descargar-pdf" onclick="toggleMenuDescarga('menu-descarga-desktop', event)" class="bg-rey hover:bg-blue-600 text-white font-bold px-3 py-1 rounded text-[11px] tracking-wide transition flex items-center gap-1.5 shadow-sm">
-            <span>📥 Descarga El Periódico aquí</span>
-            <span class="text-[10px]">▾</span>
-          </button>
-          <div id="menu-descarga-desktop" class="hidden absolute right-0 mt-1.5 w-64 bg-white border-2 border-marino rounded shadow-xl z-50 py-1.5 text-tinta">
-            <div class="px-3 py-1 text-[9px] font-extrabold uppercase tracking-wider text-slate-400">Primera Plana</div>
-            <button onclick="cerrarMenusDescarga(); generarEdicion('pdf');" class="w-full text-left px-3 py-2 hover:bg-slate-100 transition flex items-start gap-2">
-              <span class="text-sm leading-none">📄</span>
-              <div>
-                <div class="text-xs font-extrabold text-marino">Descargar en PDF</div>
-                <div class="text-[10px] text-slate-500">Con enlaces interactivos a la web</div>
-              </div>
-            </button>
-            <button onclick="cerrarMenusDescarga(); generarEdicion('png');" class="w-full text-left px-3 py-2 hover:bg-slate-100 transition flex items-start gap-2 border-t border-slate-100">
-              <span class="text-sm leading-none">🖼️</span>
-              <div>
-                <div class="text-xs font-extrabold text-rey">Descargar como Imagen</div>
-                <div class="text-[10px] text-slate-500">PNG en alta nitidez</div>
-              </div>
-            </button>
-            <button onclick="cerrarMenusDescarga(); compartirPrimeraPlana();" class="w-full text-left px-3 py-2 bg-amber-50/70 hover:bg-amarillo transition flex items-start gap-2 border-t border-slate-200">
-              <span class="text-sm leading-none">📲</span>
-              <div>
-                <div class="text-xs font-extrabold text-marino">Compartir Primera Plana</div>
-                <div class="text-[10px] text-slate-600">Enviar imagen por WhatsApp o redes</div>
-              </div>
-            </button>
-          </div>
-        </div>
+        <!-- BOTÓN SUSCRIPCIÓN PRIMERA PLANA ($2/MES BCV) -->
+        <button id="btn-suscripcion-plana" onclick="abrirModalSuscripcion()" class="bg-rey hover:bg-blue-600 text-white font-bold px-3 py-1 rounded text-[11px] tracking-wide transition flex items-center gap-1.5 shadow-sm">
+          <span>📰 Primera Plana · $2/mes</span>
+        </button>
 
         <button id="btn-apoyanos" onclick="abrirModalApoyanos()" class="bg-amarillo hover:bg-amber-200 text-marino font-extrabold px-3 py-1 rounded text-[11px] tracking-wide transition flex items-center gap-1 shadow-sm border border-amber-300">
           <span>💛 Apóyanos</span>
@@ -275,16 +248,8 @@
             <div class="my-1.5 border-t border-slate-200"></div>
             <div class="px-3 py-1 text-[10px] font-extrabold uppercase tracking-wider text-slate-400">Primera Plana</div>
             <div class="px-2.5 pt-1 space-y-1.5">
-              <div class="grid grid-cols-2 gap-1.5">
-                <button onclick="cerrarMenuDesplegable(); generarEdicion('pdf');" class="bg-rey hover:bg-blue-600 text-white font-bold px-2 py-1.5 rounded text-[11px] text-center transition">
-                  📄 PDF
-                </button>
-                <button onclick="cerrarMenuDesplegable(); generarEdicion('png');" class="bg-marino hover:bg-slate-800 text-white font-bold px-2 py-1.5 rounded text-[11px] text-center transition">
-                  🖼️ Imagen
-                </button>
-              </div>
-              <button onclick="cerrarMenuDesplegable(); compartirPrimeraPlana();" class="w-full bg-amarillo hover:bg-amber-200 text-marino font-extrabold px-2.5 py-1.5 rounded text-[11px] text-center flex items-center justify-center gap-1.5 border border-amber-400 transition">
-                <span>📲 Compartir Primera Plana</span>
+              <button onclick="cerrarMenuDesplegable(); abrirModalSuscripcion();" class="w-full bg-rey hover:bg-blue-600 text-white font-bold px-2.5 py-2 rounded text-[11px] text-center flex items-center justify-center gap-1.5 transition">
+                <span>📰 Recibe la Plana · $2/mes</span>
               </button>
               <button onclick="cerrarMenuDesplegable(); abrirModalApoyanos();" class="w-full bg-slate-100 hover:bg-slate-200 text-marino font-extrabold px-2.5 py-1.5 rounded text-[11px] text-left flex items-center gap-1.5 border border-slate-300 transition">
                 <span>💛 Apóyanos</span>
@@ -555,6 +520,82 @@
     </div>
   </div>
 
+  <!-- MODAL DE SUSCRIPCIÓN PRIMERA PLANA ($2/MES BCV) -->
+  <div id="modal-suscripcion" class="hidden fixed inset-0 z-50 bg-marino/75 backdrop-blur-[2px] flex items-center justify-center p-4" onclick="cerrarModalSuscripcionBackdrop(event)">
+    <div class="bg-white border-t-4 border-rey max-w-lg w-full rounded shadow-2xl overflow-hidden text-tinta max-h-[92vh] overflow-y-auto">
+      <div class="bg-marino text-white px-5 py-4 flex items-center justify-between">
+        <div>
+          <span class="inline-block bg-amarillo text-marino text-[10px] font-extrabold uppercase tracking-widest px-2 py-0.5 rounded">Edición Matutina</span>
+          <h3 class="font-serif font-black text-xl mt-1">Primera Plana en tu Correo o WhatsApp</h3>
+        </div>
+        <button onclick="cerrarModalSuscripcion()" aria-label="Cerrar" class="text-slate-300 hover:text-white text-xl font-bold px-2">✕</button>
+      </div>
+
+      <div class="p-5 space-y-4 text-sm">
+        <p class="text-xs sm:text-sm text-slate-600 leading-relaxed">
+          Recibe cada mañana nuestra <strong class="text-marino">Primera Plana diagramada en PDF</strong> con los titulares más importantes y enlaces directos a la web, lista para leer en 3 minutos o imprimir.
+        </p>
+
+        <div class="grid grid-cols-2 gap-3 text-center">
+          <div class="border-2 border-rey bg-blue-50/40 rounded p-3">
+            <span class="text-[10px] font-extrabold uppercase tracking-wider text-rey block">Plan Mensual</span>
+            <div class="font-serif font-black text-2xl text-marino mt-0.5">$2</div>
+            <span class="text-[10px] text-slate-500">al mes · tasa BCV</span>
+          </div>
+          <div class="border border-slate-200 bg-amarillo/30 rounded p-3">
+            <span class="text-[10px] font-extrabold uppercase tracking-wider text-marino block">Plan Trimestral</span>
+            <div class="font-serif font-black text-2xl text-marino mt-0.5">$5</div>
+            <span class="text-[10px] text-slate-600">3 meses · ahorras $1</span>
+          </div>
+        </div>
+
+        <div class="space-y-2.5">
+          <div class="text-[11px] font-extrabold uppercase tracking-wider text-slate-500">1. Realiza tu pago por cualquiera de estas vías:</div>
+
+          <div class="bg-white border border-slate-200 rounded p-3">
+            <div class="flex items-center justify-between mb-1">
+              <span class="text-[11px] font-extrabold uppercase tracking-wider text-rey">📱 Pago Móvil (Bs. a tasa BCV)</span>
+              <button type="button" onclick="copiarTexto('BBVA Provincial (0108) | 0424-2335155 | C.I.: 29.571.966', 'btn-sus-pm')" id="btn-sus-pm" class="text-[10px] font-bold bg-amarillo hover:bg-amber-200 text-marino px-2 py-0.5 rounded border border-amber-300 transition">
+                Copiar datos
+              </button>
+            </div>
+            <ul class="space-y-0.5 text-xs text-slate-700">
+              <li><strong>Banco:</strong> BBVA Provincial (0108)</li>
+              <li><strong>Teléfono:</strong> 0424-2335155</li>
+              <li><strong>C.I.:</strong> 29.571.966</li>
+            </ul>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <div class="bg-amarillo/45 border border-amber-300 rounded p-3">
+              <div class="flex items-center justify-between mb-1">
+                <span class="text-[11px] font-extrabold uppercase tracking-wider text-marino">🟡 Binance ID</span>
+                <button type="button" onclick="copiarTexto('184206982', 'btn-sus-bin')" id="btn-sus-bin" class="text-[10px] font-bold bg-marino hover:bg-slate-800 text-amarillo px-2 py-0.5 rounded transition">
+                  Copiar
+                </button>
+              </div>
+              <div class="text-xs text-slate-800"><strong>ID:</strong> 184206982 (USDT)</div>
+            </div>
+            <a href="https://ko-fi.com/elmetropolitano" target="_blank" rel="noopener noreferrer" class="bg-slate-50 hover:bg-slate-100 border border-slate-300 rounded p-3 flex flex-col justify-center text-center transition">
+              <span class="text-[11px] font-extrabold uppercase tracking-wider text-rey">☕ Tarjeta / PayPal</span>
+              <span class="text-xs font-bold text-marino mt-0.5">Pagar en Ko-fi ↗</span>
+            </a>
+          </div>
+        </div>
+
+        <div class="pt-1 border-t border-slate-200">
+          <div class="text-[11px] font-extrabold uppercase tracking-wider text-slate-500 mb-2">2. Activa tu suscripción enviando tu comprobante:</div>
+          <a href="https://wa.me/584129064070?text=Hola%2C%20quiero%20suscribirme%20a%20la%20Primera%20Plana%20de%20El%20Metropolitano.%0A%0ANombre%3A%20%0ACorreo%3A%20%0ACanal%20preferido%20(Correo%20%2F%20WhatsApp%20%2F%20Ambos)%3A%20%0APlan%20(Mensual%20%242%20%2F%20Trimestral%20%245)%3A%20%0A%0A(Adjunto%20comprobante%20de%20pago)" target="_blank" rel="noopener noreferrer" class="w-full flex items-center justify-center gap-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs sm:text-sm py-3 px-4 rounded shadow transition">
+            <span>📲 Enviar comprobante por WhatsApp</span>
+          </a>
+          <p class="text-[10px] text-slate-500 text-center mt-2">
+            Activación el mismo día. Tu correo y número se registran de forma privada.
+          </p>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- FOOTER -->
   <footer class="bg-marino text-white mt-16 border-t-4 border-rey">
     <div class="max-w-7xl mx-auto px-4 py-12 grid grid-cols-1 md:grid-cols-4 gap-8">
@@ -579,9 +620,7 @@
           <li><button onclick="filtrarSeccion('Opinión')" class="hover:text-white">Opinión</button></li>
           <li><button onclick="filtrarSeccion('Especiales')" class="hover:text-white">Especiales y Entrevistas</button></li>
           <li><button onclick="filtrarSeccion('Podcast')" class="hover:text-white">Podcast</button></li>
-          <li><button onclick="generarEdicion('pdf')" class="hover:text-amber-200 font-semibold">Descarga El Periódico (PDF)</button></li>
-          <li><button onclick="generarEdicion('png')" class="hover:text-amber-200 font-semibold">Descarga El Periódico (Imagen)</button></li>
-          <li><button onclick="compartirPrimeraPlana()" class="hover:text-amber-200 font-semibold">Compartir Primera Plana</button></li>
+          <li><button onclick="abrirModalSuscripcion()" class="hover:text-amber-200 font-semibold">Suscripción Primera Plana ($2/mes)</button></li>
           <li><button onclick="abrirModalApoyanos()" class="hover:text-amber-200 font-semibold">Apóyanos (Ko-fi / Pago Móvil / Binance)</button></li>
           <li><a href="/mediakit.html" class="hover:text-amber-200 font-semibold">Media Kit y Tarifas</a></li>
           <li><a href="https://wa.me/584129064070?text=Hola%2C%20me%20interesa%20publicidad%20en%20El%20Metropolitano" target="_blank" rel="noopener noreferrer" class="hover:text-amber-200">Publicidad: +58 412 906 40 70</a></li>
@@ -690,6 +729,22 @@
     function cerrarModalApoyanosBackdrop(event) {
       if (event.target && event.target.id === "modal-apoyanos") {
         cerrarModalApoyanos();
+      }
+    }
+
+    function abrirModalSuscripcion() {
+      const modal = document.getElementById("modal-suscripcion");
+      if (modal) modal.classList.remove("hidden");
+    }
+
+    function cerrarModalSuscripcion() {
+      const modal = document.getElementById("modal-suscripcion");
+      if (modal) modal.classList.add("hidden");
+    }
+
+    function cerrarModalSuscripcionBackdrop(event) {
+      if (event.target && event.target.id === "modal-suscripcion") {
+        cerrarModalSuscripcion();
       }
     }
 
@@ -1673,15 +1728,6 @@
         return;
       }
 
-      const btnPdf = document.getElementById("btn-descargar-pdf");
-      const textoOriginalBtn = btnPdf ? btnPdf.innerHTML : "";
-      if (btnPdf) {
-        btnPdf.disabled = true;
-        btnPdf.innerHTML = formato === "png"
-          ? "<span>⏳ Generando imagen PNG...</span>"
-          : "<span>⏳ Diagramando PDF...</span>";
-      }
-
       try {
         if (formato === "png") {
           const { blob, nombreBase } = await renderizarPrimeraPlanaBlobPNG();
@@ -1693,11 +1739,6 @@
       } catch (error) {
         console.error("Error generando la edición:", error);
         alert("Ocurrió un inconveniente al generar el archivo. Intenta nuevamente.");
-      } finally {
-        if (btnPdf) {
-          btnPdf.disabled = false;
-          btnPdf.innerHTML = textoOriginalBtn;
-        }
       }
     }
 
@@ -1705,13 +1746,6 @@
       if (!ARTICULOS_GLOBALES.length) {
         alert("Aún se están cargando las noticias de la edición. Intenta en unos segundos.");
         return;
-      }
-
-      const btnPdf = document.getElementById("btn-descargar-pdf");
-      const textoOriginalBtn = btnPdf ? btnPdf.innerHTML : "";
-      if (btnPdf) {
-        btnPdf.disabled = true;
-        btnPdf.innerHTML = "<span>⏳ Preparando para compartir...</span>";
       }
 
       try {
@@ -1736,11 +1770,6 @@
         if (error && error.name !== "AbortError") {
           console.error("Error al compartir primera plana:", error);
           alert("No se pudo abrir el menú de compartir. Puedes descargar la imagen PNG y enviarla manualmente.");
-        }
-      } finally {
-        if (btnPdf) {
-          btnPdf.disabled = false;
-          btnPdf.innerHTML = textoOriginalBtn;
         }
       }
     }
