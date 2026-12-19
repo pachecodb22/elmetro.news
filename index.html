@@ -47,7 +47,7 @@
     body { color: #111827; background-color: #FFFFFF; -webkit-font-smoothing: antialiased; }
     .double-rule { border-top: 3px solid #0F172A; border-bottom: 1px solid #0F172A; height: 6px; }
 
-    /* BARRA DE NAVEGACIÓN DINÁMICA (ESTILO EL UNIVERSAL + COLORES EL METROPOLITANO) */
+    /* BARRA DE NAVEGACIÓN DINÁMICA (BLANCO + CONTRASTE AZUL) */
     .metro-nav-link {
       position: relative;
       display: inline-flex;
@@ -55,10 +55,10 @@
       height: 100%;
       padding: 0 16px;
       font-size: 14px;
-      font-weight: 700;
+      font-weight: 800;
       letter-spacing: 0.04em;
       text-transform: uppercase;
-      color: #F8FAFC;
+      color: #0F172A;
       white-space: nowrap;
       transition: background-color 0.2s ease, color 0.2s ease;
     }
@@ -69,13 +69,13 @@
       bottom: 0;
       width: 0;
       height: 3px;
-      background-color: #60A5FA;
+      background-color: #1D4ED8;
       transition: width 0.25s ease, left 0.25s ease;
     }
     .metro-nav-link:hover,
     .metro-nav-link.activa {
-      background-color: rgba(29, 78, 216, 0.35);
-      color: #FFFFFF;
+      background-color: rgba(29, 78, 216, 0.08);
+      color: #1D4ED8;
     }
     .metro-nav-link:hover::after,
     .metro-nav-link.activa::after {
@@ -214,7 +214,7 @@
     </div>
 
     <!-- BARRA DE SECCIONES HORIZONTAL COMPLETA + BUSCADOR EN ESCRITORIO (lg+) -->
-    <nav class="hidden lg:block bg-marino border-b-[3px] border-rey sticky top-0 z-30 shadow-md">
+    <nav class="hidden lg:block bg-white border-y-2 border-marino sticky top-0 z-30 shadow-sm">
       <div class="max-w-7xl mx-auto flex items-center justify-between gap-4 h-[52px] px-2">
         <div id="nav-secciones-desktop" class="flex items-center h-full overflow-x-auto">
           <button onclick="filtrarSeccion('Venezuela')" data-seccion="Venezuela" class="metro-nav-link">Venezuela</button>
@@ -233,12 +233,12 @@
             id="input-buscador-desktop"
             oninput="buscarNoticias(this.value)"
             placeholder="Buscar noticias..."
-            class="w-full pl-9 pr-7 py-1.5 text-sm border border-white/25 rounded-full focus:outline-none focus:border-rey focus:bg-white focus:text-marino focus:placeholder:text-slate-400 bg-white/10 text-white placeholder:text-slate-300 transition"
+            class="w-full pl-9 pr-7 py-1.5 text-sm border border-marino/25 rounded-full focus:outline-none focus:border-rey bg-white text-marino placeholder:text-slate-500 transition shadow-sm"
           />
-          <svg class="w-4 h-4 text-slate-300 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <svg class="w-4 h-4 text-marino/60 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-4.35-4.35m0 0A7.5 7.5 0 103.5 10.5a7.5 7.5 0 0013.15 6.15z"/>
           </svg>
-          <button id="btn-limpiar-busqueda-desktop" onclick="limpiarBusqueda(); filtrarSeccion('Todas');" class="hidden absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-300 hover:text-rey text-xs font-bold">✕</button>
+          <button id="btn-limpiar-busqueda-desktop" onclick="limpiarBusqueda(); filtrarSeccion('Todas');" class="hidden absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-500 hover:text-rey text-xs font-bold">✕</button>
         </div>
       </div>
     </nav>
@@ -304,9 +304,9 @@
             id="input-buscador"
             oninput="buscarNoticias(this.value)"
             placeholder="Buscar noticias..."
-            class="w-full pl-8 pr-7 py-1 text-xs border border-slate-300 rounded focus:outline-none focus:border-rey bg-slate-50 focus:bg-white transition"
+            class="w-full pl-8 pr-7 py-1 text-xs border border-marino/25 rounded focus:outline-none focus:border-rey bg-white transition"
           />
-          <svg class="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <svg class="w-3.5 h-3.5 text-marino/60 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-4.35-4.35m0 0A7.5 7.5 0 103.5 10.5a7.5 7.5 0 0013.15 6.15z"/>
           </svg>
           <button id="btn-limpiar-busqueda" onclick="limpiarBusqueda()" class="hidden absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-tinta text-xs font-bold">✕</button>
