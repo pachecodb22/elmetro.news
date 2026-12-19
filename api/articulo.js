@@ -142,10 +142,8 @@ export default async function handler(req, res) {
     const seccionesMenu = ["Venezuela", "Internacional", "Deportes", "Cultura", "Opinión", "Especiales", "Podcast"];
     const navItemsHtml = seccionesMenu.map(sec => {
       const activa = (art.seccion || "").toLowerCase() === sec.toLowerCase();
-      const clases = activa
-        ? "px-2.5 py-1 rounded text-white bg-rey transition"
-        : "px-2.5 py-1 rounded text-tinta hover:text-rey transition";
-      return `<li><a href="/?sec=${encodeURIComponent(sec)}" class="${clases}">${sec}</a></li>`;
+      const clases = activa ? "metro-nav-link activa" : "metro-nav-link";
+      return `<a href="/?sec=${encodeURIComponent(sec)}" class="${clases}">${sec}</a>`;
     }).join("");
 
     const bloquePublicitarioHtml = SCRIPT_RED_PUBLICITARIA.trim()
@@ -235,6 +233,50 @@ export default async function handler(req, res) {
   </script>
   <style>
     body { color: #111827; background-color: #FFFFFF; -webkit-font-smoothing: antialiased; }
+
+    /* BARRA DE NAVEGACIÓN DINÁMICA (BLANCO + CONTRASTE AZUL) */
+    .metro-nav-scroll {
+      scrollbar-width: none;
+    }
+    .metro-nav-scroll::-webkit-scrollbar {
+      display: none;
+    }
+    .metro-nav-link {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      height: 100%;
+      padding: 0 16px;
+      font-size: 14px;
+      font-weight: 800;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      color: #0F172A;
+      white-space: nowrap;
+      text-decoration: none;
+      transition: background-color 0.2s ease, color 0.2s ease;
+    }
+    .metro-nav-link::after {
+      content: "";
+      position: absolute;
+      left: 50%;
+      bottom: 0;
+      width: 0;
+      height: 3px;
+      background-color: #1D4ED8;
+      transition: width 0.25s ease, left 0.25s ease;
+    }
+    .metro-nav-link:hover,
+    .metro-nav-link.activa {
+      background-color: rgba(29, 78, 216, 0.08);
+      color: #1D4ED8;
+    }
+    .metro-nav-link:hover::after,
+    .metro-nav-link.activa::after {
+      width: 100%;
+      left: 0;
+    }
+
     @keyframes tickerDesplazar {
       0% { transform: translateX(0); }
       100% { transform: translateX(-50%); }
@@ -317,12 +359,12 @@ export default async function handler(req, res) {
 
     </div>
 
-    <!-- BARRA DE SECCIONES -->
-    <nav class="border-y-2 border-marino bg-white sticky top-0 z-30">
-      <div class="max-w-7xl mx-auto flex items-center justify-between py-2 px-2">
-        <ul class="flex items-center space-x-1 sm:space-x-2 md:space-x-4 overflow-x-auto w-full text-sm font-bold tracking-tight whitespace-nowrap pb-1 md:pb-0">
+    <!-- BARRA DE SECCIONES DINÁMICA -->
+    <nav class="bg-white border-y-2 border-marino sticky top-0 z-30 shadow-sm">
+      <div class="max-w-7xl mx-auto flex items-center justify-between h-[52px] px-2">
+        <div class="metro-nav-scroll flex items-center h-full overflow-x-auto w-full">
           ${navItemsHtml}
-        </ul>
+        </div>
       </div>
     </nav>
 
