@@ -132,7 +132,6 @@
 
       <!-- BOTONES EN BARRA SUPERIOR: ESCRITORIO (lg+) -->
       <div class="hidden lg:flex items-center space-x-3 shrink-0">
-        <!-- BOTÓN SUSCRIPCIÓN PRIMERA PLANA ($2/MES BCV) -->
         <button id="btn-suscripcion-plana" onclick="abrirModalSuscripcion()" class="bg-rey hover:bg-blue-600 text-white font-bold px-3 py-1 rounded text-[11px] tracking-wide transition flex items-center gap-1.5 shadow-sm">
           <span>📰 Primera Plana · $2/mes</span>
         </button>
@@ -199,7 +198,6 @@
           <button onclick="filtrarSeccion('Podcast')" data-seccion="Podcast" class="metro-nav-link">Podcast</button>
         </div>
 
-        <!-- CAJA DE BÚSQUEDA ESCRITORIO -->
         <div class="relative w-64 shrink-0">
           <input
             type="search"
@@ -219,7 +217,6 @@
     <!-- NAVEGACIÓN MÓVIL / TABLET (OCULTA EN ESCRITORIO lg+) -->
     <nav class="block lg:hidden border-y-2 border-marino bg-white sticky top-0 z-30">
       <div class="max-w-7xl mx-auto flex items-center justify-between gap-2 py-2 px-2">
-        <!-- MENÚ DESPLEGABLE DE SECCIONES Y BOTONES -->
         <div id="contenedor-menu-desplegable" class="relative shrink-0">
           <button
             type="button"
@@ -262,7 +259,6 @@
           </div>
         </div>
 
-        <!-- CAJA DE BÚSQUEDA MÓVIL / TABLET -->
         <div class="relative flex-1 max-w-xs">
           <input
             type="search"
@@ -295,7 +291,6 @@
 
   <!-- CONTENIDO PRINCIPAL -->
   <main class="max-w-7xl mx-auto px-4 py-4">
-    <!-- VISTA DE SECCIÓN O RESULTADOS DE BÚSQUEDA -->
     <section id="vista-seccion" class="hidden mb-12">
       <div class="flex flex-wrap items-center justify-between gap-2 border-b-2 border-rey pb-2 mb-6">
         <div>
@@ -315,7 +310,6 @@
         </div>
 
         <aside class="lg:col-span-4 flex flex-col justify-between gap-6">
-          <!-- BLOQUE 1: NOTICIAS AL MINUTO (MÁXIMO 5 NOTAS) -->
           <div>
             <div class="flex items-center justify-between border-b-2 border-marino pb-1.5 mb-4">
               <h3 class="font-sans font-extrabold uppercase tracking-wider text-sm text-marino flex items-center gap-2">
@@ -327,7 +321,6 @@
             <div id="lista-diarismo" class="divide-y divide-slate-200 space-y-4"></div>
           </div>
 
-          <!-- BLOQUE 2: AVISO DE APOYO DIRECTO DE LECTORES -->
           <div id="apoyo-sidebar-entre-bloques" class="bg-slate-50 border-l-4 border-rey border-y border-r border-slate-200 rounded-r p-5 shadow-sm">
             <span class="inline-block bg-amarillo text-marino text-[10px] font-extrabold uppercase tracking-widest px-2 py-0.5 rounded border border-amber-300">
               💛 Apóyanos
@@ -339,13 +332,11 @@
               No recibimos financiamiento que no sea de nuestros lectores y anunciantes. Si te gusta nuestro trabajo, apóyanos para que podamos seguir haciendo periodismo sin barreras.
             </p>
 
-            <!-- BOTÓN PRINCIPAL KO-FI -->
             <a href="https://ko-fi.com/elmetropolitano" target="_blank" rel="noopener noreferrer" class="mt-3.5 w-full flex items-center justify-center gap-1.5 bg-rey hover:bg-blue-700 text-white font-bold text-xs py-2.5 px-3 rounded shadow-sm transition">
               <span>☕ Apoyar en Ko-fi</span>
               <span>↗</span>
             </a>
 
-            <!-- DESPLEGABLES DE PAGO MÓVIL Y BINANCE -->
             <div class="mt-2.5 grid grid-cols-2 gap-2">
               <details class="col-span-1">
                 <summary class="cursor-pointer w-full text-center bg-amarillo hover:bg-amber-200 text-marino font-extrabold text-[11px] py-1.5 px-2 rounded border border-amber-300 transition select-none">
@@ -376,7 +367,6 @@
             </div>
           </div>
 
-          <!-- BLOQUE 3: ESPACIO PUBLICITARIO (MISMO TAMAÑO QUE ANTERIOR DESCARGA PDF) -->
           <a id="ad-sidebar-principal" href="/mediakit.html" class="block bg-marino hover:bg-slate-900 text-white p-5 border-t-4 border-rey transition group">
             <span class="text-[11px] font-bold uppercase tracking-widest text-amber-200">Espacio Publicitario</span>
             <h4 class="font-serif font-bold text-lg mt-1 leading-snug group-hover:text-amber-200 transition">Anuncia tu marca aquí</h4>
@@ -390,7 +380,6 @@
         </aside>
       </section>
 
-      <!-- FRANJA OPINIÓN Y PODCAST -->
       <section id="podcast-section" class="my-10 bg-amarillo border-y-2 border-marino px-6 py-8">
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
           <div class="lg:col-span-8">
@@ -412,7 +401,6 @@
         </div>
       </section>
 
-      <!-- ESPECIALES -->
       <section class="my-10">
         <div class="double-rule mb-4"></div>
         <div class="flex items-center justify-between mb-6">
@@ -425,7 +413,6 @@
         <div id="grid-especiales" class="grid grid-cols-1 md:grid-cols-3 gap-8"></div>
       </section>
 
-      <!-- COLUMNAS TEMÁTICAS -->
       <section class="my-12 pt-8 border-t-2 border-marino grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-8">
         <div>
           <h4 class="font-sans font-extrabold uppercase tracking-wider text-sm text-rey border-b-2 border-rey pb-1.5 mb-4">Venezuela</h4>
@@ -447,7 +434,7 @@
     </div>
   </main>
 
-  <!-- MODAL DE APOYO A LECTORES (KO-FI + DESPLEGABLE PAGO MÓVIL / BINANCE) -->
+  <!-- MODAL DE APOYO A LECTORES -->
   <div id="modal-apoyanos" class="hidden fixed inset-0 z-50 bg-marino/75 backdrop-blur-[2px] flex items-center justify-center p-4" onclick="cerrarModalApoyanosBackdrop(event)">
     <div class="bg-white border-t-4 border-rey max-w-lg w-full rounded shadow-2xl overflow-hidden text-tinta">
       <div class="bg-marino text-white px-5 py-4 flex items-center justify-between">
@@ -463,13 +450,11 @@
           <strong class="text-marino">El Metropolitano es un medio 100% independiente.</strong> No recibimos financiamiento que no sea de nuestros lectores y anunciantes. Si te gusta nuestro trabajo, apóyanos para que podamos seguir haciendo periodismo sin barreras.
         </p>
 
-        <!-- BOTÓN PRINCIPAL INTERNACIONAL: KO-FI -->
         <a href="https://ko-fi.com/elmetropolitano" target="_blank" rel="noopener noreferrer" class="w-full flex items-center justify-center gap-2 bg-rey hover:bg-blue-700 text-white font-bold text-sm py-3 px-4 rounded shadow transition">
           <span>☕ Apoyar en Ko-fi (PayPal / Tarjeta)</span>
           <span>↗</span>
         </a>
 
-        <!-- DESPLEGABLE DISCRETO: PAGO MÓVIL Y BINANCE ID -->
         <details class="border border-slate-200 rounded bg-slate-50/70 p-3.5 group">
           <summary class="cursor-pointer text-xs font-extrabold text-marino hover:text-rey transition flex items-center justify-between select-none">
             <span>💳 Aportar desde Venezuela (Pago Móvil Bs. o Binance ID)</span>
@@ -477,7 +462,6 @@
           </summary>
 
           <div class="mt-3 pt-3 border-t border-slate-200 space-y-3">
-            <!-- BLOQUE PAGO MÓVIL -->
             <div class="bg-white border border-slate-200 rounded p-3">
               <div class="flex items-center justify-between mb-1.5">
                 <span class="text-[11px] font-extrabold uppercase tracking-wider text-rey">📱 Pago Móvil (Bs.)</span>
@@ -492,7 +476,6 @@
               </ul>
             </div>
 
-            <!-- BLOQUE BINANCE -->
             <div class="bg-amarillo/45 border border-amber-300 rounded p-3">
               <div class="flex items-center justify-between mb-1.5">
                 <span class="text-[11px] font-extrabold uppercase tracking-wider text-marino">🟡 Binance Pay / USDT</span>
@@ -537,14 +520,12 @@
         </p>
 
         <div class="grid grid-cols-2 gap-3 text-center pt-1">
-          <!-- PLAN MENSUAL (SECUNDARIO, SOBRIO) -->
           <div class="border border-slate-200 bg-white rounded p-3 flex flex-col justify-center">
             <span class="text-[10px] font-extrabold uppercase tracking-wider text-slate-500 block">Plan Mensual</span>
             <div class="font-serif font-black text-2xl text-marino mt-0.5">$2</div>
             <span class="text-[10px] text-slate-500">al mes · tasa BCV</span>
           </div>
 
-          <!-- PLAN TRIMESTRAL (DESTACADO / RECOMENDADO) -->
           <div class="relative border-2 border-rey bg-amarillo rounded p-3 flex flex-col justify-center shadow-sm">
             <span class="absolute -top-2.5 left-1/2 -translate-x-1/2 bg-rey text-white text-[9px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded-full whitespace-nowrap">
               Ahorras $1
@@ -638,6 +619,9 @@
   <!-- BARRA SECRETA DE DESCARGA (SOLO VISIBLE EN ?admin=plana) -->
   <div id="barra-admin-plana" class="hidden fixed bottom-4 right-4 z-50 bg-marino text-white border-2 border-rey rounded-lg shadow-2xl p-3 flex items-center gap-2">
     <span class="text-[11px] font-bold uppercase tracking-wider text-amber-200 px-1">Admin Plana:</span>
+    <button type="button" onclick="abrirSelectorManualPlana()" class="bg-slate-800 hover:bg-slate-700 text-white text-xs font-bold px-2.5 py-1.5 rounded border border-slate-600 transition">
+      ✏️ Elegir notas
+    </button>
     <button type="button" onclick="generarEdicion('pdf')" class="bg-rey hover:bg-blue-600 text-white text-xs font-bold px-3 py-1.5 rounded transition">
       📄 PDF
     </button>
@@ -652,8 +636,6 @@
     const SUPABASE_URL = "https://ozebjrugyqamizxkhxzy.supabase.co";
     const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im96ZWJqcnVneXFhbWl6eGtoeHp5Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYzMDc2MjYsImV4cCI6MjExMTg4MzYyNn0.M-1PKRKW_qAOs0t5AT3bN8uSdNCxLpX7qVNyq6FLnq4";
 
-    // La Primera Plana diagramada ocupa exactamente 7 notas:
-    // 1 apertura principal + 3 titulares en cintillo + 1 secundaria con foto + 2-3 notas columna derecha
     const CUPO_NOTAS_PRIMERA_PLANA = 7;
 
     if (window.pdfjsLib) {
@@ -702,14 +684,6 @@
       const btn = document.getElementById("btn-menu-desplegable");
       if (menu) menu.classList.add("hidden");
       if (btn) btn.setAttribute("aria-expanded", "false");
-    }
-
-    function toggleMenuDescarga(menuId, event) {
-      if (event) event.stopPropagation();
-      cerrarMenuDesplegable();
-      const menu = document.getElementById(menuId);
-      if (!menu) return;
-      menu.classList.toggle("hidden");
     }
 
     function cerrarMenusDescarga() {
@@ -1151,6 +1125,101 @@
       return construirLoteAyer();
     }
 
+    function obtenerSeleccionManualPlana(fechaISO) {
+      try {
+        const raw = localStorage.getItem(`elmetro_plana_manual_${fechaISO}`);
+        return raw ? JSON.parse(raw) : null;
+      } catch (_) {
+        return null;
+      }
+    }
+
+    function guardarSeleccionManualPlana(fechaISO, seleccion) {
+      try {
+        localStorage.setItem(`elmetro_plana_manual_${fechaISO}`, JSON.stringify(seleccion));
+      } catch (_) {}
+    }
+
+    function limpiarSeleccionManualPlana(fechaISO) {
+      try {
+        localStorage.removeItem(`elmetro_plana_manual_${fechaISO}`);
+      } catch (_) {}
+    }
+
+    function abrirSelectorManualPlana(fechaISO) {
+      const edicion = seleccionarEdicionPortadaPDF(ARTICULOS_GLOBALES);
+      const iso = fechaISO || edicion.fechaISO;
+      const actual = obtenerSeleccionManualPlana(iso) || {};
+      const arts = Array.isArray(ARTICULOS_GLOBALES) ? ARTICULOS_GLOBALES : [];
+
+      const previo = document.getElementById("elmetro-modal-plana");
+      if (previo) previo.remove();
+
+      const opciones = (selectedId) =>
+        `<option value="">-- Automático --</option>` +
+        arts
+          .slice(0, 60)
+          .map((a) => {
+            const sel = String(a.id) === String(selectedId) ? "selected" : "";
+            const badge = a.imagen ? "📷 " : "";
+            const titulo = String(a.titulo || "").replace(/"/g, "&quot;");
+            return `<option value="${a.id}" ${sel}>${badge}${titulo}</option>`;
+          })
+          .join("");
+
+      const breves = actual.brevesIds || [];
+      const infs = actual.inferioresIds || [];
+
+      const modal = document.createElement("div");
+      modal.id = "elmetro-modal-plana";
+      modal.style.cssText =
+        "position:fixed;inset:0;z-index:99999;background:rgba(15,23,42,.65);display:flex;align-items:center;justify-content:center;padding:16px;font-family:system-ui,sans-serif;";
+      modal.innerHTML = `
+        <div style="background:#fff;color:#0f172a;width:100%;max-width:560px;border-radius:10px;padding:18px;box-shadow:0 20px 50px rgba(0,0,0,.35);max-height:90vh;overflow:auto;">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+            <strong>Curar Primera Plana (${iso})</strong>
+            <button id="elmetro-cerrar-modal" style="border:none;background:#e2e8f0;padding:4px 10px;border-radius:6px;cursor:pointer;">✕</button>
+          </div>
+          <label style="display:block;font-size:12px;font-weight:700;margin-top:8px;">Noticia principal</label>
+          <select id="sel-principal" style="width:100%;padding:6px;margin-top:4px;border:1px solid #cbd5e1;border-radius:6px;">${opciones(actual.principalId)}</select>
+          <label style="display:block;font-size:12px;font-weight:700;margin-top:10px;">3 noticias breves</label>
+          <select id="sel-b0" style="width:100%;padding:6px;margin-top:4px;border:1px solid #cbd5e1;border-radius:6px;">${opciones(breves[0])}</select>
+          <select id="sel-b1" style="width:100%;padding:6px;margin-top:4px;border:1px solid #cbd5e1;border-radius:6px;">${opciones(breves[1])}</select>
+          <select id="sel-b2" style="width:100%;padding:6px;margin-top:4px;border:1px solid #cbd5e1;border-radius:6px;">${opciones(breves[2])}</select>
+          <label style="display:block;font-size:12px;font-weight:700;margin-top:10px;">2 noticias inferiores (con foto)</label>
+          <select id="sel-i0" style="width:100%;padding:6px;margin-top:4px;border:1px solid #cbd5e1;border-radius:6px;">${opciones(infs[0])}</select>
+          <select id="sel-i1" style="width:100%;padding:6px;margin-top:4px;border:1px solid #cbd5e1;border-radius:6px;">${opciones(infs[1])}</select>
+          <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:16px;">
+            <button id="elmetro-limpiar-sel" style="border:1px solid #cbd5e1;background:#f8fafc;padding:8px 12px;border-radius:6px;cursor:pointer;">Automático</button>
+            <button id="elmetro-guardar-sel" style="border:none;background:#1d4ed8;color:#fff;font-weight:700;padding:8px 14px;border-radius:6px;cursor:pointer;">Guardar selección</button>
+          </div>
+        </div>
+      `;
+      document.body.appendChild(modal);
+
+      modal.querySelector("#elmetro-cerrar-modal").onclick = () => modal.remove();
+      modal.querySelector("#elmetro-limpiar-sel").onclick = () => {
+        limpiarSeleccionManualPlana(iso);
+        modal.remove();
+      };
+      modal.querySelector("#elmetro-guardar-sel").onclick = () => {
+        const seleccion = {
+          principalId: modal.querySelector("#sel-principal").value || null,
+          brevesIds: [
+            modal.querySelector("#sel-b0").value,
+            modal.querySelector("#sel-b1").value,
+            modal.querySelector("#sel-b2").value,
+          ].filter(Boolean),
+          inferioresIds: [
+            modal.querySelector("#sel-i0").value,
+            modal.querySelector("#sel-i1").value,
+          ].filter(Boolean),
+        };
+        guardarSeleccionManualPlana(iso, seleccion);
+        modal.remove();
+      };
+    }
+
     async function cargarImagenParaPDF(url) {
       if (!url) return null;
 
@@ -1210,43 +1279,73 @@
         "https://wa.me/584242335155?text=Hola%2C%20quiero%20anunciarme%20en%20la%20Primera%20Plana%20de%20El%20Metropolitano";
 
       const edicionSeleccionada = seleccionarEdicionPortadaPDF(ARTICULOS_GLOBALES);
-      const listaEdicion = edicionSeleccionada.articulos;
       const fechaObj = edicionSeleccionada.fechaObj;
       const fechaISO = edicionSeleccionada.fechaISO;
 
+      const mapaArticulos = new Map((ARTICULOS_GLOBALES || []).map((a) => [String(a.id), a]));
+      const manual = obtenerSeleccionManualPlana(fechaISO);
+
+      let principal = null;
+      let tresBreves = [];
+      let dosInferiores = [];
+
+      if (manual) {
+        if (manual.principalId && mapaArticulos.has(String(manual.principalId))) {
+          principal = mapaArticulos.get(String(manual.principalId));
+        }
+        tresBreves = (manual.brevesIds || [])
+          .map((id) => mapaArticulos.get(String(id)))
+          .filter(Boolean)
+          .slice(0, 3);
+        dosInferiores = (manual.inferioresIds || [])
+          .map((id) => mapaArticulos.get(String(id)))
+          .filter(Boolean)
+          .slice(0, 2);
+      }
+
       const usadosIds = new Set();
+      const listaFallback = edicionSeleccionada.articulos || [];
 
-      // 1. Principal (prioriza foto)
-      const principal =
-        listaEdicion.find((a) => a.tipo === "principal" && a.imagen) ||
-        listaEdicion.find((a) => a.tipo === "principal") ||
-        listaEdicion[0];
-      if (principal) usadosIds.add(principal.id);
+      if (!principal) {
+        principal =
+          listaFallback.find((a) => a.tipo === "principal" && a.imagen) ||
+          listaFallback.find((a) => a.tipo === "principal") ||
+          listaFallback[0] ||
+          null;
+      }
+      if (principal) usadosIds.add(String(principal.id));
 
-      // 2. Tres notas breves en franja media
-      const tresBreves = [];
-      for (const art of listaEdicion) {
+      for (const n of tresBreves) usadosIds.add(String(n.id));
+      for (const n of dosInferiores) usadosIds.add(String(n.id));
+
+      for (const art of listaFallback) {
         if (tresBreves.length >= 3) break;
-        if (!usadosIds.has(art.id)) {
+        if (!usadosIds.has(String(art.id))) {
           tresBreves.push(art);
-          usadosIds.add(art.id);
+          usadosIds.add(String(art.id));
         }
       }
 
-      // 3. Dos notas inferiores con apoyo visual
-      const dosInferiores = [];
-      for (const art of listaEdicion) {
+      for (const art of listaFallback) {
         if (dosInferiores.length >= 2) break;
-        if (!usadosIds.has(art.id)) {
+        if (!usadosIds.has(String(art.id))) {
           dosInferiores.push(art);
-          usadosIds.add(art.id);
+          usadosIds.add(String(art.id));
         }
       }
 
-      const fotoPrincipal = principal ? await cargarImagenParaPDF(principal.imagen) : null;
+      let fotoPrincipal = principal ? await cargarImagenParaPDF(principal.imagen) : null;
       const fotosInf = await Promise.all(
         dosInferiores.map((n) => cargarImagenParaPDF(n.imagen))
       );
+
+      if (!fotoPrincipal) {
+        const idxRespaldo = fotosInf.findIndex((f) => Boolean(f));
+        if (idxRespaldo !== -1) {
+          fotoPrincipal = fotosInf[idxRespaldo];
+          fotosInf[idxRespaldo] = null;
+        }
+      }
 
       const { jsPDF } = window.jspdf;
       const doc = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
@@ -1269,7 +1368,7 @@
       doc.rect(0, 0, pageW, pageH, "F");
 
       // ================================================================
-      // 1. CABEZOTE CENTRADO + "ANÚNCIATE CON NOSOTROS" A LOS LADOS
+      // 1. CABEZOTE CENTRADO + BANNERS GRISES "ANÚNCIATE CON NOSOTROS"
       // ================================================================
       const yTop = 8;
       const hHead = 23;
@@ -1279,20 +1378,22 @@
       const wCenter = contentW - (wAd + gap) * 2;
 
       const dibujarPautaLateral = (xBox) => {
-        doc.setFillColor(15, 23, 42);
-        doc.rect(xBox, yTop, wAd, hHead, "F");
-        doc.setFillColor(29, 78, 216);
-        doc.rect(xBox, yTop, wAd, 2.2, "F");
+        doc.setFillColor(241, 245, 249);
+        doc.setDrawColor(203, 213, 225);
+        doc.setLineWidth(0.45);
+        doc.rect(xBox, yTop, wAd, hHead, "FD");
+        doc.setFillColor(100, 116, 139);
+        doc.rect(xBox, yTop, wAd, 1.8, "F");
 
         doc.setFont("helvetica", "bold");
-        doc.setFontSize(6.6);
-        doc.setTextColor(255, 255, 255);
-        doc.text("ANÚNCIATE", xBox + wAd / 2, yTop + 10.5, { align: "center" });
-        doc.text("CON NOSOTROS", xBox + wAd / 2, yTop + 15.5, { align: "center" });
+        doc.setFontSize(6.5);
+        doc.setTextColor(15, 23, 42);
+        doc.text("ANÚNCIATE", xBox + wAd / 2, yTop + 10.2, { align: "center" });
+        doc.text("CON NOSOTROS", xBox + wAd / 2, yTop + 15.2, { align: "center" });
 
-        doc.setFontSize(5.2);
-        doc.setTextColor(254, 240, 138);
-        doc.text("WHATSAPP →", xBox + wAd / 2, yTop + 20.5, { align: "center" });
+        doc.setFontSize(5.3);
+        doc.setTextColor(29, 78, 216);
+        doc.text("WHATSAPP >", xBox + wAd / 2, yTop + 20.6, { align: "center" });
         doc.link(xBox, yTop, wAd, hHead, { url: URL_WA_ADS });
       };
 
@@ -1325,7 +1426,6 @@
         { align: "center" }
       );
 
-      // Cintillo de fecha
       const yMeta = yTop + hHead + 4;
       doc.setDrawColor(15, 23, 42);
       doc.setLineWidth(0.5);
@@ -1341,6 +1441,8 @@
       // 2. APERTURA PRINCIPAL (IZQ TEXTO / DER FOTO; O TITULAR GRANDE)
       // ================================================================
       const yMain = yMeta + 8;
+      let yStrip = 136;
+
       if (principal) {
         const titMain = principal.titulo || "";
         const bajMain = limpiarEtiquetasTexto(principal.bajada || "");
@@ -1388,22 +1490,31 @@
           doc.link(margin, yMain - 2, contentW, hImg + 2, {
             url: `${URL_WEB}articulo/${principal.id}`,
           });
+          yStrip = Math.max(122, yMain + hImg + 10);
         } else {
           doc.setFont("times", "bold");
-          doc.setFontSize(24);
+          doc.setFontSize(22);
           doc.setTextColor(15, 23, 42);
           const lTit = doc.splitTextToSize(titMain, contentW).slice(0, 3);
-          doc.text(lTit, margin, yMain + 10);
-          doc.link(margin, yMain - 2, contentW, 42, {
+          doc.text(lTit, margin, yMain + 9);
+
+          const yBaj = yMain + 9 + lTit.length * 8.2 + 2;
+          doc.setFont("times", "normal");
+          doc.setFontSize(9.5);
+          doc.setTextColor(51, 65, 85);
+          const lBaj = doc.splitTextToSize(bajMain, contentW).slice(0, 3);
+          doc.text(lBaj, margin, yBaj);
+
+          doc.link(margin, yMain - 2, contentW, 44, {
             url: `${URL_WEB}articulo/${principal.id}`,
           });
+          yStrip = yBaj + lBaj.length * 4.2 + 12;
         }
       }
 
       // ================================================================
       // 3. TIRA DE 3 NOTAS BREVES
       // ================================================================
-      const yStrip = 136;
       doc.setDrawColor(15, 23, 42);
       doc.setLineWidth(0.5);
       doc.line(margin, yStrip - 4, pageW - margin, yStrip - 4);
@@ -1432,7 +1543,7 @@
       // ================================================================
       // 4. FILA INFERIOR: 2 NOTAS + MÓDULO PODCAST
       // ================================================================
-      const yLow = 168;
+      const yLow = Math.max(162, yStrip + 32);
       doc.setDrawColor(15, 23, 42);
       doc.setLineWidth(0.5);
       doc.line(margin, yLow - 3, pageW - margin, yLow - 3);
