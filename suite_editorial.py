@@ -252,6 +252,32 @@ def verificar_acceso() -> bool:
                             st.rerun()
                         else:
                             st.error("Usuario o contraseña incorrectos.")
+                            with st.expander("🔓 ¿Olvidaste tu contraseña?", expanded=False):
+                st.caption(
+                    "Ingresa tu correo registrado y te enviaremos un enlace para restablecerla."
+                )
+                with st.form("form_recuperar_clave"):
+                    email_rec = st.text_input(
+                        "Correo electrónico de tu cuenta",
+                        placeholder="nombre@correo.com",
+                        key="rec_email_input",
+                    ).strip().lower()
+                    enviar_rec = st.form_submit_button(
+                        "Enviar enlace de recuperación",
+                        use_container_width=True,
+                    )
+                    if enviar_rec:
+                        if not email_rec or "@" not in email_rec:
+                            st.warning("Ingresa un correo electrónico válido.")
+                        else:
+                            try:
+                                sb_rec = crear_cliente_auth_sesion()
+                                sb_rec.auth.reset_password_for_email(email_rec)
+                                st.success(
+                                    "✅ Si ese correo está registrado, recibirás un enlace en tu bandeja de entrada (revisa también Spam)."
+                                )
+                            except Exception as exc:
+                                st.error(f"No se pudo enviar el correo de recuperación: {exc}")
 
         with tab_registro:
             with st.form("form_registro_redactor"):
