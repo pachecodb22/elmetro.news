@@ -102,6 +102,27 @@ def es_usuario_columnista() -> bool:
     return (st.session_state.get("rol_sistema") or "").strip().lower() == "columnista"
 
 
+def es_usuario_admin() -> bool:
+    return (st.session_state.get("rol_sistema") or "").strip().lower() == "admin"
+
+
+def es_usuario_editor() -> bool:
+    return (st.session_state.get("rol_sistema") or "").strip().lower() in ("editor", "redactor")
+
+
+def es_dueno_articulo(art: dict | None) -> bool:
+    """Devuelve True si el usuario actual es quien creó el artículo originalmente."""
+    if not art:
+        return False
+    uid_actual = str(st.session_state.get("user_id") or "").strip()
+    uid_art = str(art.get("user_id") or "").strip()
+    if uid_actual and uid_art:
+        return uid_actual == uid_art
+    nombre_actual = (st.session_state.get("nombre_redactor") or "").strip().lower()
+    autor_art = (art.get("autor") or "").strip().lower()
+    return bool(nombre_actual and autor_art and nombre_actual == autor_art)
+
+
 def parsear_fecha_iso(iso_str: str | None) -> datetime | None:
     if not iso_str:
         return None
@@ -167,7 +188,7 @@ def verificar_acceso() -> bool:
                                 rol_sistema = (
                                     "columnista"
                                     if "columnista" in cargo_editorial.lower()
-                                    else "admin"
+                                    else "editor"
                                 )
 
                                 try:
@@ -216,7 +237,7 @@ def verificar_acceso() -> bool:
                         datos_usuario = usuarios.get(identificador)
                         if datos_usuario and hmac.compare_digest(clave, str(datos_usuario.get("clave", ""))):
                             cargo_local = datos_usuario.get("rol", "Redactor")
-                            rol_local = "columnista" if "columnista" in cargo_local.lower() else "admin"
+                            rol_local = "columnista" if "columnista" in cargo_local.lower() else "editor"
                             st.session_state["autenticado"] = True
                             st.session_state["user_id"] = None
                             st.session_state["usuario_actual"] = identificador
@@ -297,7 +318,7 @@ def verificar_acceso() -> bool:
                             )
                             user = res_signup.user
                             session = res_signup.session
-                            rol_sistema_reg = "columnista" if reg_rol == "Columnista" else "admin"
+                            rol_sistema_reg = "columnista" if reg_rol == "Columnista" else "editor"
 
                             if user:
                                 try:
@@ -633,7 +654,7 @@ def guardar_perfil_autor(bio_texto: str, foto_url: str) -> bool:
             {
                 "user_id": uid,
                 "email": st.session_state.get("usuario_actual", ""),
-                "rol": st.session_state.get("rol_sistema", "admin"),
+                "rol": st.session_state.get("rol_sistema", "editor"),
                 "nombre_firma": st.session_state.get("nombre_redactor", ""),
                 "cargo_firma": st.session_state.get("rol_redactor", ""),
                 "bio": bio_limpia or None,
@@ -727,10 +748,18 @@ def actualizar_articulo(articulo_id, payload: dict) -> dict | None:
         return None
 
 
-def eliminar_articulo(articulo_id) -> bool:
+def eliminar_articulo(articulo_id, articulo_ref: dict | None = None) -> bool:
     if es_usuario_columnista():
         st.error("Los perfiles de columnista no tienen permisos para eliminar entradas.")
         return False
+
+    if not es_usuario_admin():
+        if articulo_ref is None:
+            articulo_ref = cargar_articulo_completo(articulo_id)
+        if not es_dueno_articulo(articulo_ref):
+            st.error("Solo puedes eliminar tus propias entradas.")
+            return False
+
     try:
         supabase = obtener_cliente_supabase()
         supabase.table("articulos").delete().eq("id", articulo_id).execute()
@@ -956,7 +985,7 @@ def render_editor_quill_wordpress(scope: str, html_inicial: str) -> str:
 
     with c_img_btn:
         with st.popover("🖼️ Insertar foto con pie de foto", use_container_width=True):
-            st.caption("Sube una imagen a Supabase y agrégala al cuerpo con su leyenda:")
+            st.caption("Sube una imagen a Cloudflare R2 y agrégala al cuerpo con su leyenda:")
             foto_subida = st.file_uploader(
                 "Archivo (JPG, PNG, WebP)",
                 type=["png", "jpg", "jpeg", "webp"],
@@ -1111,9 +1140,9 @@ def render_formulario_wordpress(articulo_existente: dict | None = None, articulo
                 use_container_width=True,
             )
 
-            if es_edicion and not solo_opinion:
+            if es_edicion and not solo_opinion and (es_usuario_admin() or es_dueno_articulo(articulo_existente)):
                 if st.button("Mover a la papelera", key=f"wp_btn_del_{scope}", use_container_width=True):
-                    if eliminar_articulo(art_id):
+                    if eliminar_articulo(art_id, articulo_existente):
                         limpiar_estado_editor(scope)
                         st.session_state["wp_flash_msg"] = "🗑️ Entrada eliminada correctamente."
                         st.session_state["wp_vista_activa"] = "Todas las entradas"
@@ -1170,18 +1199,32 @@ def render_formulario_wordpress(articulo_existente: dict | None = None, articulo
 
         with st.container(border=True):
             st.markdown("#### Autoría")
-            autor = selector_autor_wordpress(
-                autor_actual=(articulo_existente.get("autor") or "") if es_edicion else "",
-                scope=scope,
-                articulos=articulos,
-            )
-            rol_por_defecto = "Columnista" if solo_opinion else st.session_state.get("rol_redactor", "Redactor")
-            rol_autor = st.text_input(
-                "Cargo o descripción breve del autor",
-                value=(articulo_existente.get("rol_autor") or "") if es_edicion else rol_por_defecto,
-                placeholder="Ej. Economista / Profesor universitario / Columnista",
-                key=f"wp_rol_{scope}",
-            )
+            if es_edicion and not es_usuario_admin() and not es_dueno_articulo(articulo_existente):
+                autor = st.text_input(
+                    "Autor original (protegido)",
+                    value=(articulo_existente.get("autor") or ""),
+                    disabled=True,
+                    key=f"wp_autor_prot_{scope}",
+                ).strip()
+                rol_autor = st.text_input(
+                    "Cargo del autor original",
+                    value=(articulo_existente.get("rol_autor") or ""),
+                    disabled=True,
+                    key=f"wp_rol_prot_{scope}",
+                )
+            else:
+                autor = selector_autor_wordpress(
+                    autor_actual=(articulo_existente.get("autor") or "") if es_edicion else "",
+                    scope=scope,
+                    articulos=articulos,
+                )
+                rol_por_defecto = "Columnista" if solo_opinion else st.session_state.get("rol_redactor", "Redactor")
+                rol_autor = st.text_input(
+                    "Cargo o descripción breve del autor",
+                    value=(articulo_existente.get("rol_autor") or "") if es_edicion else rol_por_defecto,
+                    placeholder="Ej. Economista / Profesor universitario / Columnista",
+                    key=f"wp_rol_{scope}",
+                )
 
             bio_perfil = (st.session_state.get("bio_redactor") or "").strip()
             foto_perfil = (st.session_state.get("foto_redactor") or "").strip()
@@ -1273,6 +1316,14 @@ def render_formulario_wordpress(articulo_existente: dict | None = None, articulo
 
                 activar_bio_final = bool(mostrar_bio and (bio_para_guardar or foto_para_guardar))
 
+                # Al editar, siempre conservar el autor original si no es admin
+                if es_edicion and not es_usuario_admin():
+                    autor_final = (articulo_existente.get("autor") or autor).strip()
+                    rol_autor_final = (articulo_existente.get("rol_autor") or rol_autor).strip() or None
+                else:
+                    autor_final = autor.strip()
+                    rol_autor_final = rol_autor.strip() or None
+
                 payload = {
                     "titulo": titulo.strip(),
                     "antetitulo": antetitulo.strip() or None,
@@ -1280,8 +1331,8 @@ def render_formulario_wordpress(articulo_existente: dict | None = None, articulo
                     "cuerpo": cuerpo_limpio,
                     "seccion": seccion_final,
                     "tipo": tipo_final,
-                    "autor": autor.strip(),
-                    "rol_autor": rol_autor.strip() or None,
+                    "autor": autor_final,
+                    "rol_autor": rol_autor_final,
                     "imagen_url": imagen_final or None,
                     "audio_url": audio_final or None,
                     "publicado": publicado,
