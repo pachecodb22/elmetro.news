@@ -1351,7 +1351,7 @@
       const doc = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
       const pageW = 210;
       const pageH = 297;
-      const margin = 9;
+      const margin = 8.5;
       const contentW = pageW - margin * 2;
 
       const fechaLarga = fechaObj
@@ -1368,52 +1368,45 @@
       doc.rect(0, 0, pageW, pageH, "F");
 
       // ================================================================
-      // 1. CABEZOTE CENTRADO + BANNERS GRISES "ANÚNCIATE CON NOSOTROS"
+      // 1. CABEZOTE CENTRADO + BANNERS LATERALES SIN BORDE
       // ================================================================
-      const yTop = 8;
-      const hHead = 23;
-      const wAd = 34;
+      const yTop = 7.5;
+      const hHead = 21.5;
+      const wAd = 28;
       const gap = 3;
       const xCenter = margin + wAd + gap;
       const wCenter = contentW - (wAd + gap) * 2;
 
-      const dibujarPautaLateral = (xBox) => {
-        doc.setFillColor(241, 245, 249);
-        doc.setDrawColor(203, 213, 225);
-        doc.setLineWidth(0.45);
-        doc.rect(xBox, yTop, wAd, hHead, "FD");
-        doc.setFillColor(100, 116, 139);
-        doc.rect(xBox, yTop, wAd, 1.8, "F");
+      const dibujarPautaSinBorde = (xBox) => {
+        doc.setFont("helvetica", "normal");
+        doc.setFontSize(5.2);
+        doc.setTextColor(148, 163, 184);
+        doc.text("PAUTA", xBox + wAd / 2, yTop + 11, { align: "center" });
 
         doc.setFont("helvetica", "bold");
-        doc.setFontSize(6.5);
-        doc.setTextColor(15, 23, 42);
-        doc.text("ANÚNCIATE", xBox + wAd / 2, yTop + 10.2, { align: "center" });
-        doc.text("CON NOSOTROS", xBox + wAd / 2, yTop + 15.2, { align: "center" });
-
-        doc.setFontSize(5.3);
-        doc.setTextColor(29, 78, 216);
-        doc.text("WHATSAPP >", xBox + wAd / 2, yTop + 20.6, { align: "center" });
-        doc.link(xBox, yTop, wAd, hHead, { url: URL_WA_ADS });
+        doc.setFontSize(5.8);
+        doc.setTextColor(100, 116, 139);
+        doc.text("WhatsApp >", xBox + wAd / 2, yTop + 16.5, { align: "center" });
+        doc.link(xBox, yTop + 2, wAd, hHead - 4, { url: URL_WA_ADS });
       };
 
-      dibujarPautaLateral(margin);
-      dibujarPautaLateral(pageW - margin - wAd);
+      dibujarPautaSinBorde(margin);
+      dibujarPautaSinBorde(pageW - margin - wAd);
 
       doc.setFont("helvetica", "bold");
-      doc.setFontSize(5.5);
+      doc.setFontSize(5.4);
       doc.setTextColor(100, 116, 139);
       doc.text(
         "EDICIÓN DIGITAL IMPRIMIBLE · CARACAS, VENEZUELA",
         xCenter + wCenter / 2,
-        yTop + 4,
+        yTop + 3.5,
         { align: "center" }
       );
 
       doc.setFont("times", "bold");
-      doc.setFontSize(22.5);
+      doc.setFontSize(26);
       doc.setTextColor(15, 23, 42);
-      doc.text("EL METROPOLITANO", xCenter + wCenter / 2, yTop + 14.5, { align: "center" });
+      doc.text("EL METROPOLITANO", xCenter + wCenter / 2, yTop + 14.8, { align: "center" });
       doc.link(xCenter, yTop, wCenter, hHead, { url: URL_WEB });
 
       doc.setFont("helvetica", "bold");
@@ -1422,191 +1415,186 @@
       doc.text(
         "PERIODISMO EN PROFUNDIDAD · DIARISMO Y ANÁLISIS",
         xCenter + wCenter / 2,
-        yTop + 21,
+        yTop + 20.6,
         { align: "center" }
       );
 
-      const yMeta = yTop + hHead + 4;
+      const yMeta = yTop + hHead + 3.5;
       doc.setDrawColor(15, 23, 42);
-      doc.setLineWidth(0.5);
-      doc.line(margin, yMeta - 3, pageW - margin, yMeta - 3);
+      doc.setLineWidth(0.55);
+      doc.line(margin, yMeta - 2.6, pageW - margin, yMeta - 2.6);
       doc.setFont("helvetica", "bold");
-      doc.setFontSize(6.2);
+      doc.setFontSize(6.3);
       doc.setTextColor(15, 23, 42);
       doc.text(fechaLarga, margin, yMeta + 1.2);
       doc.text("@ELMETRO_VE", pageW - margin, yMeta + 1.2, { align: "right" });
-      doc.line(margin, yMeta + 3.4, pageW - margin, yMeta + 3.4);
+      doc.line(margin, yMeta + 3.2, pageW - margin, yMeta + 3.2);
 
       // ================================================================
-      // 2. APERTURA PRINCIPAL (IZQ TEXTO / DER FOTO; O TITULAR GRANDE)
+      // 2. APERTURA PRINCIPAL (SOLO TÍTULO, SUMARIO E IMAGEN)
       // ================================================================
-      const yMain = yMeta + 8;
-      let yStrip = 136;
+      const yMain = yMeta + 7;
+      let yStrip = 128;
 
       if (principal) {
         const titMain = principal.titulo || "";
         const bajMain = limpiarEtiquetasTexto(principal.bajada || "");
 
-        doc.setFont("helvetica", "bold");
-        doc.setFontSize(7);
-        doc.setTextColor(29, 78, 216);
-        doc.text((principal.seccion || "VENEZUELA").toUpperCase(), margin, yMain);
-
         if (fotoPrincipal) {
-          const wTxt = 86;
-          const gapM = 5;
+          const wTxt = 83;
+          const gapM = 4.5;
           const wImg = contentW - wTxt - gapM;
-          const hImg = 66;
+          const hImg = 76;
 
           doc.setFont("times", "bold");
-          doc.setFontSize(17);
+          doc.setFontSize(21);
           doc.setTextColor(15, 23, 42);
-          const lTit = doc.splitTextToSize(titMain, wTxt).slice(0, 5);
-          doc.text(lTit, margin, yMain + 7);
+          const lTit = doc.splitTextToSize(titMain, wTxt).slice(0, 4);
+          doc.text(lTit, margin, yMain + 6);
 
-          const yAut = yMain + 7 + lTit.length * 5.8 + 2;
-          doc.setFont("helvetica", "bold");
-          doc.setFontSize(5.8);
-          doc.setTextColor(100, 116, 139);
-          doc.text(`POR ${(principal.autor || "REDACCIÓN").toUpperCase()}`, margin, yAut);
-
+          const yBaj = yMain + 6 + lTit.length * 7.2 + 3.5;
           doc.setFont("times", "normal");
-          doc.setFontSize(8.8);
+          doc.setFontSize(9.6);
           doc.setTextColor(51, 65, 85);
           const lBaj = doc.splitTextToSize(bajMain, wTxt).slice(0, 9);
-          doc.text(lBaj, margin, yAut + 5);
+          doc.text(lBaj, margin, yBaj);
 
           doc.setDrawColor(15, 23, 42);
-          doc.setLineWidth(0.3);
-          doc.rect(margin + wTxt + gapM, yMain - 1, wImg, hImg);
+          doc.setLineWidth(0.35);
+          doc.rect(margin + wTxt + gapM, yMain - 1.5, wImg, hImg);
           doc.addImage(
             fotoPrincipal.dataUrl,
             "JPEG",
             margin + wTxt + gapM + 0.3,
-            yMain - 0.7,
+            yMain - 1.2,
             wImg - 0.6,
             hImg - 0.6
           );
           doc.link(margin, yMain - 2, contentW, hImg + 2, {
             url: `${URL_WEB}articulo/${principal.id}`,
           });
-          yStrip = Math.max(122, yMain + hImg + 10);
+          yStrip = yMain + hImg + 7;
         } else {
           doc.setFont("times", "bold");
-          doc.setFontSize(22);
+          doc.setFontSize(24.5);
           doc.setTextColor(15, 23, 42);
           const lTit = doc.splitTextToSize(titMain, contentW).slice(0, 3);
-          doc.text(lTit, margin, yMain + 9);
+          doc.text(lTit, margin, yMain + 8);
 
-          const yBaj = yMain + 9 + lTit.length * 8.2 + 2;
+          const yBaj = yMain + 8 + lTit.length * 8.8 + 3;
           doc.setFont("times", "normal");
-          doc.setFontSize(9.5);
+          doc.setFontSize(10.2);
           doc.setTextColor(51, 65, 85);
-          const lBaj = doc.splitTextToSize(bajMain, contentW).slice(0, 3);
+          const lBaj = doc.splitTextToSize(bajMain, contentW).slice(0, 4);
           doc.text(lBaj, margin, yBaj);
 
-          doc.link(margin, yMain - 2, contentW, 44, {
+          doc.link(margin, yMain - 2, contentW, 48, {
             url: `${URL_WEB}articulo/${principal.id}`,
           });
-          yStrip = yBaj + lBaj.length * 4.2 + 12;
+          yStrip = yBaj + lBaj.length * 4.5 + 9;
         }
       }
 
       // ================================================================
-      // 3. TIRA DE 3 NOTAS BREVES
+      // 3. TIRA DE 3 NOTAS BREVES (SOLO TÍTULO Y SUMARIO)
       // ================================================================
       doc.setDrawColor(15, 23, 42);
-      doc.setLineWidth(0.5);
-      doc.line(margin, yStrip - 4, pageW - margin, yStrip - 4);
+      doc.setLineWidth(0.55);
+      doc.line(margin, yStrip - 3.5, pageW - margin, yStrip - 3.5);
 
       const wStrip = (contentW - 10) / 3;
+      let maxStripH = 26;
       tresBreves.forEach((n, i) => {
         const xS = margin + i * (wStrip + 5);
         if (i > 0) {
           doc.setDrawColor(203, 213, 225);
           doc.setLineWidth(0.3);
-          doc.line(xS - 2.5, yStrip - 2, xS - 2.5, yStrip + 24);
+          doc.line(xS - 2.5, yStrip - 1.5, xS - 2.5, yStrip + 31);
         }
-        doc.setFont("helvetica", "bold");
-        doc.setFontSize(6.2);
-        doc.setTextColor(29, 78, 216);
-        doc.text((n.seccion || "INTERNACIONAL").toUpperCase(), xS, yStrip + 1);
 
         doc.setFont("times", "bold");
-        doc.setFontSize(10.5);
+        doc.setFontSize(12.5);
         doc.setTextColor(15, 23, 42);
         const lT = doc.splitTextToSize(n.titulo || "", wStrip).slice(0, 3);
-        doc.text(lT, xS, yStrip + 7);
-        doc.link(xS, yStrip - 2, wStrip, 27, { url: `${URL_WEB}articulo/${n.id}` });
+        doc.text(lT, xS, yStrip + 3.5);
+
+        const ySum = yStrip + 3.5 + lT.length * 4.9 + 2;
+        doc.setFont("times", "normal");
+        doc.setFontSize(8.2);
+        doc.setTextColor(71, 85, 105);
+        const lS = doc.splitTextToSize(limpiarEtiquetasTexto(n.bajada || ""), wStrip).slice(0, 3);
+        doc.text(lS, xS, ySum);
+
+        maxStripH = Math.max(maxStripH, ySum - yStrip + lS.length * 3.5 + 2);
+        doc.link(xS, yStrip - 1.5, wStrip, maxStripH + 2, { url: `${URL_WEB}articulo/${n.id}` });
       });
 
       // ================================================================
-      // 4. FILA INFERIOR: 2 NOTAS + MÓDULO PODCAST
+      // 4. FILA INFERIOR: 2 NOTAS (IMAGEN + TÍTULO + SUMARIO) + PODCAST
       // ================================================================
-      const yLow = Math.max(162, yStrip + 32);
+      const yLow = yStrip + maxStripH + 6;
+      const yFoot = 252;
+      const hLow = Math.max(74, yFoot - yLow - 6);
+
       doc.setDrawColor(15, 23, 42);
-      doc.setLineWidth(0.5);
+      doc.setLineWidth(0.55);
       doc.line(margin, yLow - 3, pageW - margin, yLow - 3);
 
       const wLow = (contentW - 10) / 3;
+      const hImgLow = Math.min(39, hLow * 0.5);
+
       dosInferiores.forEach((n, i) => {
         const xL = margin + i * (wLow + 5);
         const img = fotosInf[i];
 
-        doc.setFont("helvetica", "bold");
-        doc.setFontSize(6);
-        doc.setTextColor(29, 78, 216);
-        doc.text((n.seccion || "ACTUALIDAD").toUpperCase(), xL, yLow + 2);
-
         if (img) {
-          doc.addImage(img.dataUrl, "JPEG", xL, yLow + 4, wLow, 31);
+          doc.addImage(img.dataUrl, "JPEG", xL, yLow + 1, wLow, hImgLow);
         }
-        const yT = yLow + (img ? 40 : 8);
+        const yT = yLow + (img ? hImgLow + 7.5 : 5);
         doc.setFont("times", "bold");
-        doc.setFontSize(10.2);
+        doc.setFontSize(12);
         doc.setTextColor(15, 23, 42);
         const lT = doc.splitTextToSize(n.titulo || "", wLow).slice(0, 3);
         doc.text(lT, xL, yT);
 
         doc.setFont("times", "normal");
-        doc.setFontSize(7.8);
+        doc.setFontSize(8.5);
         doc.setTextColor(71, 85, 105);
         const lB = doc.splitTextToSize(limpiarEtiquetasTexto(n.bajada || ""), wLow).slice(0, 5);
-        doc.text(lB, xL, yT + lT.length * 3.8 + 2);
+        doc.text(lB, xL, yT + lT.length * 4.5 + 2.5);
 
-        doc.link(xL, yLow, wLow, 74, { url: `${URL_WEB}articulo/${n.id}` });
+        doc.link(xL, yLow, wLow, hLow, { url: `${URL_WEB}articulo/${n.id}` });
       });
 
       const xPod = margin + 2 * (wLow + 5);
       doc.setFillColor(248, 250, 252);
       doc.setDrawColor(15, 23, 42);
       doc.setLineWidth(0.4);
-      doc.rect(xPod, yLow, wLow, 74, "FD");
+      doc.rect(xPod, yLow, wLow, hLow, "FD");
       doc.setFillColor(15, 23, 42);
-      doc.rect(xPod, yLow, wLow, 6.5, "F");
+      doc.rect(xPod, yLow, wLow, 7, "F");
       doc.setFont("helvetica", "bold");
-      doc.setFontSize(5.5);
+      doc.setFontSize(5.8);
       doc.setTextColor(255, 255, 255);
-      doc.text("PODCAST · EL METROPOLITANO", xPod + wLow / 2, yLow + 4.3, { align: "center" });
+      doc.text("PODCAST · EL METROPOLITANO", xPod + wLow / 2, yLow + 4.6, { align: "center" });
 
       doc.setFont("times", "bold");
-      doc.setFontSize(11.5);
+      doc.setFontSize(12.8);
       doc.setTextColor(15, 23, 42);
-      doc.text("Escucha el podcast", xPod + wLow / 2, yLow + 24, { align: "center" });
-      doc.text("de El Metropolitano", xPod + wLow / 2, yLow + 29.5, { align: "center" });
+      doc.text("Escucha el podcast", xPod + wLow / 2, yLow + hLow * 0.35, { align: "center" });
+      doc.text("de El Metropolitano", xPod + wLow / 2, yLow + hLow * 0.35 + 6, { align: "center" });
 
       doc.setFillColor(29, 78, 216);
-      doc.roundedRect(xPod + 7, yLow + 52, wLow - 14, 9, 1.2, 1.2, "F");
+      doc.roundedRect(xPod + 7, yLow + hLow - 15, wLow - 14, 9.5, 1.2, 1.2, "F");
       doc.setFont("helvetica", "bold");
-      doc.setFontSize(6.5);
+      doc.setFontSize(6.8);
       doc.setTextColor(255, 255, 255);
-      doc.text("ESCUCHAR EPISODIOS", xPod + wLow / 2, yLow + 58, { align: "center" });
-      doc.link(xPod, yLow, wLow, 74, { url: URL_WEB });
+      doc.text("ESCUCHAR EPISODIOS", xPod + wLow / 2, yLow + hLow - 8.5, { align: "center" });
+      doc.link(xPod, yLow, wLow, hLow, { url: URL_WEB });
 
       // ================================================================
       // 5. FALDÓN INFERIOR COMERCIAL
       // ================================================================
-      const yFoot = 250;
       const hFoot = 31;
       doc.setFillColor(15, 23, 42);
       doc.rect(margin, yFoot, contentW, hFoot, "F");
@@ -1625,7 +1613,7 @@
       );
 
       doc.setFont("times", "bold");
-      doc.setFontSize(14);
+      doc.setFontSize(14.5);
       doc.setTextColor(255, 255, 255);
       doc.text(
         "Anuncia tu marca, empresa o servicio en El Metropolitano",
