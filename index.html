@@ -536,16 +536,22 @@
           Recibe cada mañana nuestra <strong class="text-marino">Primera Plana diagramada en PDF</strong> con los titulares más importantes y enlaces directos a la web, lista para leer en 3 minutos o imprimir.
         </p>
 
-        <div class="grid grid-cols-2 gap-3 text-center">
-          <div class="border-2 border-rey bg-blue-50/40 rounded p-3">
-            <span class="text-[10px] font-extrabold uppercase tracking-wider text-rey block">Plan Mensual</span>
+        <div class="grid grid-cols-2 gap-3 text-center pt-1">
+          <!-- PLAN MENSUAL (SECUNDARIO, SOBRIO) -->
+          <div class="border border-slate-200 bg-white rounded p-3 flex flex-col justify-center">
+            <span class="text-[10px] font-extrabold uppercase tracking-wider text-slate-500 block">Plan Mensual</span>
             <div class="font-serif font-black text-2xl text-marino mt-0.5">$2</div>
             <span class="text-[10px] text-slate-500">al mes · tasa BCV</span>
           </div>
-          <div class="border border-slate-200 bg-amarillo/30 rounded p-3">
-            <span class="text-[10px] font-extrabold uppercase tracking-wider text-marino block">Plan Trimestral</span>
+
+          <!-- PLAN TRIMESTRAL (DESTACADO / RECOMENDADO) -->
+          <div class="relative border-2 border-rey bg-amarillo rounded p-3 flex flex-col justify-center shadow-sm">
+            <span class="absolute -top-2.5 left-1/2 -translate-x-1/2 bg-rey text-white text-[9px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded-full whitespace-nowrap">
+              Recomendado · -$1
+            </span>
+            <span class="text-[10px] font-extrabold uppercase tracking-wider text-marino block mt-1">Plan Trimestral</span>
             <div class="font-serif font-black text-2xl text-marino mt-0.5">$5</div>
-            <span class="text-[10px] text-slate-600">3 meses · ahorras $1</span>
+            <span class="text-[10px] font-semibold text-marino/80">3 meses · tasa BCV</span>
           </div>
         </div>
 
