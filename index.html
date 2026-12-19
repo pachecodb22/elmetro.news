@@ -793,6 +793,7 @@
         .replace(/^##\s+/gm, "")
         .replace(/^###\s+/gm, "")
         .replace(/^>\s+/gm, "“")
+        .replace(/(^|\s)>\s*/g, " ")
         .replace(/\*\*(.*?)\*\*/g, "$1")
         .replace(/\*(.*?)\*/g, "$1")
         .replace(/<u>(.*?)<\/u>/gi, "$1")
@@ -1354,56 +1355,53 @@
       doc.setLineWidth(0.35);
       doc.line(xDer - gapCols / 2, yBodyTop, xDer - gapCols / 2, yBodyBot);
 
-      // --- BLOQUE IZQUIERDO SUPERIOR: APERTURA PRINCIPAL (CON O SIN FOTO) ---
+      // --- BLOQUE IZQUIERDO SUPERIOR: APERTURA PRINCIPAL (SIN RÓTULO DE SECCIÓN, EN MAYÚSCULAS) ---
       let yDivIzq = 191.5;
       let principalSinFoto = false;
 
       if (principal) {
-        let yP = yBodyTop + 3;
+        let yP = yBodyTop + 4.5;
         const fotoP = fotosMap[principal.id];
         const tieneFotoP = Boolean(fotoP);
         principalSinFoto = !tieneFotoP;
 
-        doc.setFont("helvetica", "bold");
-        doc.setFontSize(7.5);
-        doc.setTextColor(29, 78, 216);
-        doc.text((principal.antetitulo || principal.seccion).toUpperCase(), margin, yP);
-        yP += 7;
-
-        // Titular más grande cuando no hay foto para dominar la apertura
+        const tituloMayus = (principal.titulo || "").toUpperCase();
         doc.setFont("times", "bold");
-        doc.setFontSize(tieneFotoP ? 22 : 32);
+        doc.setFontSize(tieneFotoP ? 20.5 : 27);
         doc.setTextColor(15, 23, 42);
-        const altoLineaTit = tieneFotoP ? 7.8 : 11.2;
-        const lTitP = doc.splitTextToSize(principal.titulo, wIzq).slice(0, tieneFotoP ? 3 : 4);
+        const altoLineaTit = tieneFotoP ? 7.4 : 9.8;
+        const lTitP = doc.splitTextToSize(tituloMayus, wIzq).slice(0, tieneFotoP ? 3 : 4);
         doc.text(lTitP, margin, yP);
-        yP += lTitP.length * altoLineaTit + 2;
+        yP += lTitP.length * altoLineaTit + 3.5;
 
         if (tieneFotoP) {
-          const hFotoP = 68;
+          const hFotoP = 66;
           doc.setDrawColor(15, 23, 42);
           doc.setLineWidth(0.25);
           doc.rect(margin, yP, wIzq, hFotoP);
           doc.addImage(fotoP.dataUrl, "JPEG", margin + 0.25, yP + 0.25, wIzq - 0.5, hFotoP - 0.5);
-          yP += hFotoP + 4;
+          yP += hFotoP + 4.5;
         } else {
           // Filete editorial sutil en lugar de bloque/recuadro azul
+          doc.setDrawColor(29, 78, 216);
+          doc.setLineWidth(0.9);
+          doc.line(margin, yP, margin + 36, yP);
           doc.setDrawColor(15, 23, 42);
-          doc.setLineWidth(0.6);
-          doc.line(margin, yP, margin + wIzq, yP);
+          doc.setLineWidth(0.35);
+          doc.line(margin + 36, yP, margin + wIzq, yP);
           yP += 5.5;
         }
 
         // Bajada / sumario
         doc.setFont("times", "italic");
-        doc.setFontSize(tieneFotoP ? 9.5 : 11);
+        doc.setFontSize(tieneFotoP ? 9.4 : 10.6);
         doc.setTextColor(30, 41, 59);
         const lBajP = doc.splitTextToSize(
           limpiarEtiquetasTexto(principal.bajada || ""),
           wIzq
         ).slice(0, tieneFotoP ? 3 : 4);
         doc.text(lBajP, margin, yP);
-        yP += lBajP.length * (tieneFotoP ? 4 : 4.6) + 3.5;
+        yP += lBajP.length * (tieneFotoP ? 4 : 4.5) + 3.5;
 
         // Extracto a 2 columnas aprovechando el espacio vertical disponible
         const wSubCol = (wIzq - 4) / 2;
@@ -1412,7 +1410,7 @@
         const maxLineasCol = Math.max(5, Math.floor((pisoApertura - yP) / 3.65));
 
         doc.setFont("times", "normal");
-        doc.setFontSize(tieneFotoP ? 8.2 : 8.9);
+        doc.setFontSize(tieneFotoP ? 8.2 : 8.8);
         doc.setTextColor(51, 65, 85);
         const todasLineas = doc.splitTextToSize(cuerpoTxt, wSubCol);
         doc.text(todasLineas.slice(0, maxLineasCol), margin, yP);
@@ -1479,106 +1477,112 @@
         doc.link(margin, yDivIzq, wIzq, yBodyBot - yDivIzq, { url: `${URL_WEB}articulo/${secInferior.id}` });
       }
 
-      // --- COLUMNA DERECHA: 3 NOTAS + AVISO SOBRIO TIPO PERIÓDICO ---
-      let yR = yBodyTop + 3;
+      // --- COLUMNA DERECHA: 3 NOTAS CON MAYOR AIRE ---
+      let yR = yBodyTop + 3.5;
       colDerecha.forEach((notaR, idx) => {
         if (idx > 0) {
           doc.setDrawColor(203, 213, 225);
           doc.setLineWidth(0.3);
-          doc.line(xDer, yR - 2.5, xDer + wDer, yR - 2.5);
-          yR += 2;
+          doc.line(xDer, yR - 3.5, xDer + wDer, yR - 3.5);
+          yR += 3;
         }
         doc.setFont("helvetica", "bold");
         doc.setFontSize(6.1);
         doc.setTextColor(29, 78, 216);
         doc.text(notaR.seccion.toUpperCase(), xDer, yR);
-        yR += 3.8;
+        yR += 4.2;
 
         doc.setFont("times", "bold");
-        doc.setFontSize(10.2);
+        doc.setFontSize(10.3);
         doc.setTextColor(15, 23, 42);
         const lTitR = doc.splitTextToSize(notaR.titulo, wDer).slice(0, 3);
         doc.text(lTitR, xDer, yR);
-        yR += lTitR.length * 4 + 1;
+        yR += lTitR.length * 4.15 + 1.4;
 
         doc.setFont("times", "normal");
         doc.setFontSize(7.7);
         doc.setTextColor(51, 65, 85);
-        const lBajR = doc.splitTextToSize(limpiarEtiquetasTexto(notaR.bajada || ""), wDer).slice(0, 5);
+        const lBajR = doc.splitTextToSize(limpiarEtiquetasTexto(notaR.bajada || ""), wDer).slice(0, 4);
         doc.text(lBajR, xDer, yR);
-        yR += lBajR.length * 3.25 + 4.5;
+        yR += lBajR.length * 3.35 + 6.5;
 
         doc.link(xDer, yR - 28, wDer, 28, { url: `${URL_WEB}articulo/${notaR.id}` });
       });
 
-      // ESPACIO PUBLICITARIO VERTICAL SOBRIO (SIN AMARILLO CHILLÓN)
+      // ESPACIO PUBLICITARIO VERTICAL CON PRESENCIA COMERCIAL (COLUMNA DERECHA)
       const yAdVert = 191.5;
       const hAdVert = yBodyBot - yAdVert;
-      doc.setFillColor(248, 250, 252);
-      doc.setDrawColor(15, 23, 42);
-      doc.setLineWidth(0.45);
-      doc.rect(xDer, yAdVert, wDer, hAdVert, "FD");
+      doc.setFillColor(15, 23, 42);
+      doc.rect(xDer, yAdVert, wDer, hAdVert, "F");
 
-      doc.setDrawColor(29, 78, 216);
-      doc.setLineWidth(0.25);
-      doc.rect(xDer + 1.5, yAdVert + 1.5, wDer - 3, hAdVert - 3);
-
+      doc.setFillColor(29, 78, 216);
+      doc.rect(xDer, yAdVert, wDer, 9.5, "F");
       doc.setFont("helvetica", "bold");
-      doc.setFontSize(5.8);
-      doc.setTextColor(100, 116, 139);
-      doc.text("PUBLICIDAD · PRIMERA PLANA", xDer + wDer / 2, yAdVert + 7.5, { align: "center" });
-
-      doc.setDrawColor(203, 213, 225);
-      doc.line(xDer + 8, yAdVert + 10, xDer + wDer - 8, yAdVert + 10);
+      doc.setFontSize(6);
+      doc.setTextColor(255, 255, 255);
+      doc.text("PAUTA EN PORTADA", xDer + wDer / 2, yAdVert + 6.2, { align: "center" });
 
       doc.setFont("times", "bold");
-      doc.setFontSize(11.5);
-      doc.setTextColor(15, 23, 42);
-      doc.text("Anuncia tu marca", xDer + wDer / 2, yAdVert + 21, { align: "center" });
-      doc.setTextColor(29, 78, 216);
-      doc.text("en nuestra portada", xDer + wDer / 2, yAdVert + 26.5, { align: "center" });
-
-      doc.setFont("helvetica", "normal");
-      doc.setFontSize(6.8);
-      doc.setTextColor(71, 85, 105);
-      doc.text("Presencia directa ante", xDer + wDer / 2, yAdVert + 36, { align: "center" });
-      doc.text("nuestros suscriptores de", xDer + wDer / 2, yAdVert + 39.5, { align: "center" });
-      doc.text("correo y WhatsApp.", xDer + wDer / 2, yAdVert + 43, { align: "center" });
-
-      doc.setFillColor(15, 23, 42);
-      doc.roundedRect(xDer + 6, yAdVert + 49, wDer - 12, 8, 1, 1, "F");
-      doc.setFont("helvetica", "bold");
-      doc.setFontSize(6.5);
+      doc.setFontSize(12.2);
       doc.setTextColor(255, 255, 255);
-      doc.text("VER MEDIA KIT →", xDer + wDer / 2, yAdVert + 54.2, { align: "center" });
+      doc.text("Su marca frente", xDer + wDer / 2, yAdVert + 19.5, { align: "center" });
+      doc.setTextColor(254, 240, 138);
+      doc.text("a quien decide", xDer + wDer / 2, yAdVert + 25.2, { align: "center" });
+
+      doc.setDrawColor(71, 85, 105);
+      doc.setLineWidth(0.3);
+      doc.line(xDer + 7, yAdVert + 29, xDer + wDer - 7, yAdVert + 29);
+
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(6.6);
+      doc.setTextColor(226, 232, 240);
+      doc.text("✓  PDF diario por correo", xDer + 5.5, yAdVert + 35.5);
+      doc.text("✓  Difusión en WhatsApp", xDer + 5.5, yAdVert + 40.5);
+      doc.text("✓  Enlace directo a su web", xDer + 5.5, yAdVert + 45.5);
+
+      doc.setFillColor(29, 78, 216);
+      doc.roundedRect(xDer + 5, yAdVert + 51, wDer - 10, 8.2, 1.2, 1.2, "F");
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(6.4);
+      doc.setTextColor(255, 255, 255);
+      doc.text("SOLICITAR TARIFARIO →", xDer + wDer / 2, yAdVert + 56.3, { align: "center" });
 
       doc.link(xDer, yAdVert, wDer, hAdVert, { url: URL_MEDIAKIT });
 
       // ================================================================
-      // 4. FALDÓN PUBLICITARIO INFERIOR (A TODO LO ANCHO)
+      // 4. FALDÓN PUBLICITARIO INFERIOR (ESTILO AVISO COMERCIAL DE PRENSA)
       // ================================================================
       const yAd = 260;
       const hAd = 23.5;
       doc.setFillColor(15, 23, 42);
       doc.rect(margin, yAd, contentW, hAd, "F");
-      doc.setDrawColor(147, 197, 253);
-      doc.setLineWidth(0.35);
-      doc.rect(margin + 1.2, yAd + 1.2, contentW - 2.4, hAd - 2.4);
+
+      doc.setFillColor(29, 78, 216);
+      doc.rect(margin, yAd, 6.5, hAd, "F");
+      doc.setFillColor(254, 240, 138);
+      doc.rect(margin + 6.5, yAd, contentW - 6.5, 1.4, "F");
 
       doc.setFont("helvetica", "bold");
-      doc.setFontSize(6.8);
-      doc.setTextColor(147, 197, 253);
-      doc.text("FALDÓN EXCLUSIVO  ·  ESPACIO PUBLICITARIO DISPONIBLE", pageW / 2, yAd + 6.5, { align: "center" });
+      doc.setFontSize(6.5);
+      doc.setTextColor(254, 240, 138);
+      doc.text("ESPACIO COMERCIAL DISPONIBLE  ·  EDICIÓN MATUTINA", margin + 12, yAd + 7.2);
 
       doc.setFont("times", "bold");
-      doc.setFontSize(12.2);
+      doc.setFontSize(13.2);
       doc.setTextColor(255, 255, 255);
-      doc.text("Impacta a nuestra audiencia cada mañana en PDF y WhatsApp", pageW / 2, yAd + 13, { align: "center" });
+      doc.text("Posicione su empresa en la primera plana de El Metropolitano", margin + 12, yAd + 14.3);
 
       doc.setFont("helvetica", "bold");
-      doc.setFontSize(7.1);
-      doc.setTextColor(226, 232, 240);
-      doc.text("metropolitanove.com/mediakit.html   ·   WhatsApp Comercial: +58 424 233 51 55", pageW / 2, yAd + 18.8, { align: "center" });
+      doc.setFontSize(7);
+      doc.setTextColor(191, 219, 254);
+      doc.text("Media Kit: metropolitanove.com/mediakit.html", margin + 12, yAd + 20.1);
+
+      doc.setFillColor(29, 78, 216);
+      doc.roundedRect(pageW - margin - 57, yAd + 6.2, 52, 11.2, 1.5, 1.5, "F");
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(6.7);
+      doc.setTextColor(255, 255, 255);
+      doc.text("WA: +58 424 233 51 55", pageW - margin - 31, yAd + 13.1, { align: "center" });
 
       doc.link(margin, yAd, contentW, hAd, { url: URL_MEDIAKIT });
 
