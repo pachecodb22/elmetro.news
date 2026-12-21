@@ -312,7 +312,7 @@
             <div class="flex items-center justify-between border-b-2 border-marino pb-1.5 mb-4">
               <h3 class="font-sans font-extrabold uppercase tracking-wider text-sm text-marino flex items-center gap-2">
                 <span class="w-2.5 h-2.5 bg-rey inline-block"></span>
-                Noticias · Al Minuto
+                Lo Último
               </h3>
               <span class="text-[11px] font-semibold text-rey uppercase">Hoy</span>
             </div>
@@ -412,21 +412,44 @@
       </section>
 
       <section class="my-12 pt-8 border-t-2 border-marino grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-8">
-        <div>
-          <h4 class="font-sans font-extrabold uppercase tracking-wider text-sm text-rey border-b-2 border-rey pb-1.5 mb-4">Venezuela</h4>
-          <div id="col-venezuela" class="space-y-4 divide-y divide-slate-200"></div>
+        <div class="flex flex-col justify-between">
+          <div>
+            <h4 class="font-sans font-extrabold uppercase tracking-wider text-sm text-rey border-b-2 border-rey pb-1.5 mb-4">Venezuela</h4>
+            <div id="col-venezuela" class="space-y-4 divide-y divide-slate-200"></div>
+          </div>
+          <button type="button" onclick="filtrarSeccion('Venezuela')" class="mt-5 pt-3 border-t border-slate-200 text-left text-xs font-extrabold uppercase tracking-wider text-rey hover:text-marino transition">
+            Más noticias →
+          </button>
         </div>
-        <div>
-          <h4 class="font-sans font-extrabold uppercase tracking-wider text-sm text-rey border-b-2 border-rey pb-1.5 mb-4">Internacional</h4>
-          <div id="col-internacional" class="space-y-4 divide-y divide-slate-200"></div>
+
+        <div class="flex flex-col justify-between">
+          <div>
+            <h4 class="font-sans font-extrabold uppercase tracking-wider text-sm text-rey border-b-2 border-rey pb-1.5 mb-4">Internacional</h4>
+            <div id="col-internacional" class="space-y-4 divide-y divide-slate-200"></div>
+          </div>
+          <button type="button" onclick="filtrarSeccion('Internacional')" class="mt-5 pt-3 border-t border-slate-200 text-left text-xs font-extrabold uppercase tracking-wider text-rey hover:text-marino transition">
+            Más noticias →
+          </button>
         </div>
-        <div>
-          <h4 class="font-sans font-extrabold uppercase tracking-wider text-sm text-rey border-b-2 border-rey pb-1.5 mb-4">Deportes</h4>
-          <div id="col-deportes" class="space-y-4 divide-y divide-slate-200"></div>
+
+        <div class="flex flex-col justify-between">
+          <div>
+            <h4 class="font-sans font-extrabold uppercase tracking-wider text-sm text-rey border-b-2 border-rey pb-1.5 mb-4">Deportes</h4>
+            <div id="col-deportes" class="space-y-4 divide-y divide-slate-200"></div>
+          </div>
+          <button type="button" onclick="filtrarSeccion('Deportes')" class="mt-5 pt-3 border-t border-slate-200 text-left text-xs font-extrabold uppercase tracking-wider text-rey hover:text-marino transition">
+            Más noticias →
+          </button>
         </div>
-        <div>
-          <h4 class="font-sans font-extrabold uppercase tracking-wider text-sm text-rey border-b-2 border-rey pb-1.5 mb-4">Cultura</h4>
-          <div id="col-cultura" class="space-y-4 divide-y divide-slate-200"></div>
+
+        <div class="flex flex-col justify-between">
+          <div>
+            <h4 class="font-sans font-extrabold uppercase tracking-wider text-sm text-rey border-b-2 border-rey pb-1.5 mb-4">Cultura</h4>
+            <div id="col-cultura" class="space-y-4 divide-y divide-slate-200"></div>
+          </div>
+          <button type="button" onclick="filtrarSeccion('Cultura')" class="mt-5 pt-3 border-t border-slate-200 text-left text-xs font-extrabold uppercase tracking-wider text-rey hover:text-marino transition">
+            Más noticias →
+          </button>
         </div>
       </section>
     </div>
@@ -864,10 +887,7 @@
       document.getElementById("lista-diarismo").innerHTML = diarismo.map(art => `
         <article class="pt-3 first:pt-0 cursor-pointer group">
           <a href="/articulo/${art.id}" class="block">
-            <div class="flex items-center gap-2 text-[11px] font-bold">
-              <span class="text-rey">${art.hora}</span><span class="text-slate-300">|</span>
-              <span class="uppercase tracking-wider text-slate-500">${art.seccion}</span>
-            </div>
+            <div class="text-[11px] font-bold uppercase tracking-wider text-rey">${art.seccion}</div>
             <h4 class="font-serif font-bold text-sm text-tinta mt-1 group-hover:text-rey transition leading-snug">${art.titulo}</h4>
             <p class="text-xs text-slate-500 mt-1 line-clamp-2">${art.bajada}</p>
           </a>
