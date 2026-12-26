@@ -19,6 +19,13 @@ function escapeHtml(str) {
     .replace(/'/g, "&#39;");
 }
 
+function escapeJsonLd(obj) {
+  return JSON.stringify(obj)
+    .replace(/</g, "\\u003c")
+    .replace(/>/g, "\\u003e")
+    .replace(/&/g, "\\u0026");
+}
+
 function formatearFechaOrtografica(fechaObj, timeZone) {
   const optsDia = timeZone ? { weekday: "long", timeZone } : { weekday: "long" };
   const optsMes = timeZone ? { month: "long", timeZone } : { month: "long" };
@@ -106,6 +113,7 @@ export default async function handler(req, res) {
     if (!Array.isArray(datos) || datos.length === 0) {
       return res.status(404).send(`
         <!DOCTYPE html><html lang="es"><head><meta charset="UTF-8"><title>Noticia no encontrada · El Metropolitano</title>
+        <meta name="robots" content="noindex, nofollow" />
         <link rel="icon" type="image/svg+xml" href="${FAVICON_SVG_DATA_URI}" />
         <link rel="apple-touch-icon" href="${FAVICON_SVG_DATA_URI}" />
         </head>
@@ -118,15 +126,56 @@ export default async function handler(req, res) {
 
     const art = datos[0];
     const urlCanonica = `${SITE_URL}/articulo/${art.id}`;
-    const tituloEsc = escapeHtml(art.titulo);
-    const bajadaEsc = escapeHtml(art.bajada);
-    const seccionEsc = escapeHtml(art.seccion || "Actualidad");
-    const autorEsc = escapeHtml(art.autor || "Redacción El Metropolitano");
+    const tituloPlano = String(art.titulo || "El Metropolitano").trim();
+    const bajadaPlana = String(art.bajada || tituloPlano).trim();
+    const seccionPlana = String(art.seccion || "Actualidad").trim();
+    const autorPlano = String(art.autor || "Redacción El Metropolitano").trim();
+
+    const tituloEsc = escapeHtml(tituloPlano);
+    const bajadaEsc = escapeHtml(bajadaPlana);
+    const seccionEsc = escapeHtml(seccionPlana);
+    const autorEsc = escapeHtml(autorPlano);
     const fuenteEsc = escapeHtml(art.fuente || "El Metropolitano");
-    const imagenMeta = art.imagen_url ? escapeHtml(art.imagen_url) : `${SITE_URL}/og-default.png`;
+    const imagenAbsoluta = art.imagen_url ? String(art.imagen_url).trim() : `${SITE_URL}/og-default.jpeg`;
+    const imagenMeta = escapeHtml(imagenAbsoluta);
+
+    const fechaPubObj = new Date(art.created_at || Date.now());
+    const fechaModObj = new Date(art.updated_at || art.created_at || Date.now());
+    const fechaPubIso = fechaPubObj.toISOString();
+    const fechaModIso = fechaModObj.toISOString();
 
     const fechaActualCabecera = formatearFechaOrtografica(new Date(), "America/Caracas");
-    const fechaPublicacion = formatearFechaOrtografica(new Date(art.created_at), "America/Caracas");
+    const fechaPublicacion = formatearFechaOrtografica(fechaPubObj, "America/Caracas");
+
+    const esRedaccion = /redacci[oó]n/i.test(autorPlano);
+    const schemaNewsArticle = {
+      "@context": "https://schema.org",
+      "@type": "NewsArticle",
+      mainEntityOfPage: {
+        "@type": "WebPage",
+        "@id": urlCanonica
+      },
+      headline: tituloPlano,
+      description: bajadaPlana,
+      image: [imagenAbsoluta],
+      datePublished: fechaPubIso,
+      dateModified: fechaModIso,
+      articleSection: seccionPlana,
+      inLanguage: "es-VE",
+      author: {
+        "@type": esRedaccion ? "Organization" : "Person",
+        name: autorPlano
+      },
+      publisher: {
+        "@type": "Organization",
+        name: "El Metropolitano",
+        url: SITE_URL,
+        logo: {
+          "@type": "ImageObject",
+          url: `${SITE_URL}/og-default.jpeg`
+        }
+      }
+    };
 
     const listaTicker = Array.isArray(ultimas) && ultimas.length > 0 ? ultimas : [art];
     const itemsTickerHtml = listaTicker.map(t => `
@@ -189,6 +238,7 @@ export default async function handler(req, res) {
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>${tituloEsc} — El Metropolitano</title>
   <meta name="description" content="${bajadaEsc}" />
+  <meta name="robots" content="index, follow, max-image-preview:large" />
   <link rel="canonical" href="${urlCanonica}" />
 
   <!-- Favicon Monograma El Metropolitano -->
@@ -198,16 +248,23 @@ export default async function handler(req, res) {
   <!-- Open Graph / WhatsApp / Facebook -->
   <meta property="og:type" content="article" />
   <meta property="og:site_name" content="El Metropolitano" />
+  <meta property="og:locale" content="es_VE" />
   <meta property="og:title" content="${tituloEsc}" />
   <meta property="og:description" content="${bajadaEsc}" />
   <meta property="og:url" content="${urlCanonica}" />
-  ${art.imagen_url ? `<meta property="og:image" content="${imagenMeta}" />` : ""}
+  <meta property="og:image" content="${imagenMeta}" />
+  <meta property="article:section" content="${seccionEsc}" />
+  <meta property="article:published_time" content="${fechaPubIso}" />
+  <meta property="article:modified_time" content="${fechaModIso}" />
 
   <!-- Twitter / X -->
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:title" content="${tituloEsc}" />
   <meta name="twitter:description" content="${bajadaEsc}" />
-  ${art.imagen_url ? `<meta name="twitter:image" content="${imagenMeta}" />` : ""}
+  <meta name="twitter:image" content="${imagenMeta}" />
+
+  <!-- Datos estructurados NewsArticle -->
+  <script type="application/ld+json">${escapeJsonLd(schemaNewsArticle)}</script>
 
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
