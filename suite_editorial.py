@@ -1226,7 +1226,9 @@ def render_formulario_wordpress(articulo_existente: dict | None = None, articulo
 
         with st.container(border=True):
             st.markdown("#### Autoría")
-            if es_edicion and not es_usuario_admin() and not es_dueno_articulo(articulo_existente):
+            puede_reasignar_firma = (not es_edicion) or es_usuario_admin()
+
+            if not puede_reasignar_firma:
                 autor = st.text_input(
                     "Autor original (protegido)",
                     value=(articulo_existente.get("autor") or ""),
@@ -1253,24 +1255,53 @@ def render_formulario_wordpress(articulo_existente: dict | None = None, articulo
                     key=f"wp_rol_{scope}",
                 )
 
-            bio_perfil = (st.session_state.get("bio_redactor") or "").strip()
-            foto_perfil = (st.session_state.get("foto_redactor") or "").strip()
+            bio_sesion = (st.session_state.get("bio_redactor") or "").strip()
+            foto_sesion = (st.session_state.get("foto_redactor") or "").strip()
 
-            if solo_opinion:
-                mostrar_bio = True
-                if bio_perfil or foto_perfil:
-                    st.caption("🪪 Tu foto y biografía de perfil aparecerán automáticamente al final de la columna.")
-                else:
-                    st.caption("💡 Agrega tu foto y reseña en la barra lateral (**🪪 Mi biografía y foto**) para que aparezcan en tus columnas.")
-            else:
-                valor_defecto_bio = bool(articulo_existente.get("mostrar_bio")) if es_edicion else False
+            if es_edicion:
+                bio_art_actual = (articulo_existente.get("bio_autor") or "").strip()
+                foto_art_actual = (articulo_existente.get("foto_autor") or "").strip()
                 mostrar_bio = st.toggle(
-                    "Mostrar mi biografía y foto al final",
-                    value=valor_defecto_bio,
+                    "Mostrar biografía y foto del autor al final",
+                    value=bool(articulo_existente.get("mostrar_bio")),
                     key=f"wp_mostrar_bio_{scope}",
                 )
-                if mostrar_bio and not bio_perfil and not foto_perfil:
-                    st.caption("⚠️ Configura tu bio o foto en la barra lateral (**🪪 Mi biografía y foto**).")
+                if es_usuario_admin():
+                    bio_art_edit = st.text_area(
+                        "Biografía del autor en esta nota",
+                        value=bio_art_actual,
+                        height=75,
+                        key=f"wp_bio_art_{scope}",
+                    ).strip()
+                    foto_art_edit = st.text_input(
+                        "URL de foto del autor en esta nota",
+                        value=foto_art_actual,
+                        key=f"wp_foto_art_{scope}",
+                    ).strip()
+                else:
+                    bio_art_edit = bio_art_actual
+                    foto_art_edit = foto_art_actual
+                    if bio_art_actual or foto_art_actual:
+                        st.caption("🪪 Se conservan la biografía y foto originales de esta nota.")
+            else:
+                if solo_opinion:
+                    mostrar_bio = True
+                    bio_art_edit = bio_sesion
+                    foto_art_edit = foto_sesion
+                    if bio_sesion or foto_sesion:
+                        st.caption("🪪 Tu foto y biografía de perfil aparecerán automáticamente al final de la columna.")
+                    else:
+                        st.caption("💡 Agrega tu foto y reseña en la barra lateral (**🪪 Mi biografía y foto**).")
+                else:
+                    mostrar_bio = st.toggle(
+                        "Mostrar mi biografía y foto al final",
+                        value=False,
+                        key=f"wp_mostrar_bio_{scope}",
+                    )
+                    bio_art_edit = bio_sesion
+                    foto_art_edit = foto_sesion
+                    if mostrar_bio and not bio_sesion and not foto_sesion:
+                        st.caption("⚠️ Configura tu bio o foto en la barra lateral (**🪪 Mi biografía y foto**).")
 
         with st.container(border=True):
             st.markdown("#### Imagen destacada (opcional)")
@@ -1333,23 +1364,26 @@ def render_formulario_wordpress(articulo_existente: dict | None = None, articulo
                 seccion_final = "Opinión" if solo_opinion else seccion
                 tipo_final = "opinion" if solo_opinion else tipo
 
-                bio_para_guardar = (st.session_state.get("bio_redactor") or "").strip()
-                foto_para_guardar = (st.session_state.get("foto_redactor") or "").strip()
+                if es_edicion:
+                    if es_usuario_admin():
+                        autor_final = autor.strip()
+                        rol_autor_final = rol_autor.strip() or None
+                        bio_para_guardar = bio_art_edit.strip()
+                        foto_para_guardar = foto_art_edit.strip()
+                    else:
+                        # Nunca sobrescribir firma, cargo, bio ni foto de otro autor al editar
+                        autor_final = (articulo_existente.get("autor") or autor).strip()
+                        rol_autor_final = (articulo_existente.get("rol_autor") or rol_autor).strip() or None
+                        bio_para_guardar = (articulo_existente.get("bio_autor") or "").strip()
+                        foto_para_guardar = (articulo_existente.get("foto_autor") or "").strip()
 
-                if es_edicion and not bio_para_guardar:
-                    bio_para_guardar = (articulo_existente.get("bio_autor") or "").strip()
-                if es_edicion and not foto_para_guardar:
-                    foto_para_guardar = (articulo_existente.get("foto_autor") or "").strip()
-
-                activar_bio_final = bool(mostrar_bio and (bio_para_guardar or foto_para_guardar))
-
-                # Al editar, siempre conservar el autor original si no es admin
-                if es_edicion and not es_usuario_admin():
-                    autor_final = (articulo_existente.get("autor") or autor).strip()
-                    rol_autor_final = (articulo_existente.get("rol_autor") or rol_autor).strip() or None
+                    activar_bio_final = bool(mostrar_bio and (bio_para_guardar or foto_para_guardar))
                 else:
                     autor_final = autor.strip()
                     rol_autor_final = rol_autor.strip() or None
+                    bio_para_guardar = bio_sesion
+                    foto_para_guardar = foto_sesion
+                    activar_bio_final = bool(mostrar_bio and (bio_para_guardar or foto_para_guardar))
 
                 payload = {
                     "titulo": titulo.strip(),
