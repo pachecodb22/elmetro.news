@@ -1076,6 +1076,35 @@ def limpiar_estado_editor(scope: str | None = None):
 
 
 # ==============================================================================
+# AYUDA SEO: CONTADOR DE CARACTERES PARA TITULAR Y BAJADA
+# ==============================================================================
+def render_contador_seo(texto: str, min_ideal: int, max_ideal: int, etiqueta: str, key_prefix: str):
+    n = len((texto or "").strip())
+    if n == 0:
+        color = "#64748B"
+        estado = f"Ideal para Google: {min_ideal}–{max_ideal} caracteres"
+    elif n < min_ideal:
+        color = "#D97706"
+        estado = "Un poco corto (puedes añadir contexto)"
+    elif n <= max_ideal:
+        color = "#15803D"
+        estado = "Longitud óptima para Google"
+    else:
+        color = "#DC2626"
+        estado = "Se puede cortar en resultados de búsqueda"
+
+    st.markdown(
+        f"""
+        <div id="{key_prefix}_seo" style="display:flex;justify-content:space-between;font-size:12px;margin-top:-8px;margin-bottom:8px;">
+          <span style="color:{color};font-weight:500;">{etiqueta}: {estado}</span>
+          <span style="color:{color};font-weight:700;">{n} / {max_ideal}</span>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+
+
+# ==============================================================================
 # FORMULARIO UNIFICADO (NUEVA ENTRADA Y EDICIÓN)
 # ==============================================================================
 def render_formulario_wordpress(articulo_existente: dict | None = None, articulos: list[dict] | None = None):
@@ -1122,6 +1151,7 @@ def render_formulario_wordpress(articulo_existente: dict | None = None, articulo
             placeholder="Escribe aquí el título de tu columna..." if solo_opinion else "Escribe aquí el titular de la noticia...",
             key=f"wp_titulo_{scope}",
         )
+        render_contador_seo(titulo, 50, 60, "SEO titular", f"seo_tit_{scope}")
 
         bajada = st.text_area(
             "Sumario / Bajada (resumen que aparece debajo del titular y en portada)",
@@ -1130,11 +1160,18 @@ def render_formulario_wordpress(articulo_existente: dict | None = None, articulo
             placeholder="Escribe una síntesis breve de 2 o 3 líneas antes del cuerpo del texto...",
             key=f"wp_bajada_{scope}",
         )
+        render_contador_seo(bajada, 120, 155, "SEO bajada", f"seo_baj_{scope}")
 
         html_editor = render_editor_quill_wordpress(
             scope=scope,
             html_inicial=formato_metro_a_quill_html(articulo_existente.get("cuerpo") or "") if es_edicion else "",
         )
+
+        texto_plano_calc = quill_html_a_formato_metro(html_editor).strip()
+        palabras_calc = len([p for p in texto_plano_calc.split() if p])
+        minutos_calc = max(1, round(palabras_calc / 200)) if palabras_calc else 0
+        if palabras_calc:
+            st.caption(f"📝 {palabras_calc} palabras · ~{minutos_calc} min de lectura estimada")
 
     with col_inspector:
         with st.container(border=True):
@@ -1371,7 +1408,6 @@ def render_formulario_wordpress(articulo_existente: dict | None = None, articulo
                         bio_para_guardar = bio_art_edit.strip()
                         foto_para_guardar = foto_art_edit.strip()
                     else:
-                        # Nunca sobrescribir firma, cargo, bio ni foto de otro autor al editar
                         autor_final = (articulo_existente.get("autor") or autor).strip()
                         rol_autor_final = (articulo_existente.get("rol_autor") or rol_autor).strip() or None
                         bio_para_guardar = (articulo_existente.get("bio_autor") or "").strip()
