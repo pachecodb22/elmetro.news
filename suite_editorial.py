@@ -1298,9 +1298,10 @@ def render_formulario_wordpress(articulo_existente: dict | None = None, articulo
             if es_edicion:
                 bio_art_actual = (articulo_existente.get("bio_autor") or "").strip()
                 foto_art_actual = (articulo_existente.get("foto_autor") or "").strip()
+                mostrar_bio_def = bool(articulo_existente.get("mostrar_bio"))
                 mostrar_bio = st.toggle(
                     "Mostrar biografía y foto del autor al final",
-                    value=bool(articulo_existente.get("mostrar_bio")),
+                    value=mostrar_bio_def,
                     key=f"wp_mostrar_bio_{scope}",
                 )
                 if es_usuario_admin():
@@ -1402,18 +1403,25 @@ def render_formulario_wordpress(articulo_existente: dict | None = None, articulo
                 tipo_final = "opinion" if solo_opinion else tipo
 
                 if es_edicion:
+                    bio_original = (articulo_existente.get("bio_autor") or "").strip()
+                    foto_original = (articulo_existente.get("foto_autor") or "").strip()
+                    mostrar_bio_original = bool(articulo_existente.get("mostrar_bio"))
+
                     if es_usuario_admin():
                         autor_final = autor.strip()
                         rol_autor_final = rol_autor.strip() or None
-                        bio_para_guardar = bio_art_edit.strip()
-                        foto_para_guardar = foto_art_edit.strip()
+                        bio_para_guardar = (bio_art_edit or bio_original).strip()
+                        foto_para_guardar = (foto_art_edit or foto_original).strip()
+                        activar_bio_final = bool(mostrar_bio and (bio_para_guardar or foto_para_guardar))
                     else:
+                        # Autoría y bio/foto del autor original protegidas al editar notas ajenas
                         autor_final = (articulo_existente.get("autor") or autor).strip()
                         rol_autor_final = (articulo_existente.get("rol_autor") or rol_autor).strip() or None
-                        bio_para_guardar = (articulo_existente.get("bio_autor") or "").strip()
-                        foto_para_guardar = (articulo_existente.get("foto_autor") or "").strip()
-
-                    activar_bio_final = bool(mostrar_bio and (bio_para_guardar or foto_para_guardar))
+                        bio_para_guardar = bio_original
+                        foto_para_guardar = foto_original
+                        activar_bio_final = (
+                            mostrar_bio_original if (bio_original or foto_original) else False
+                        )
                 else:
                     autor_final = autor.strip()
                     rol_autor_final = rol_autor.strip() or None
@@ -1434,8 +1442,8 @@ def render_formulario_wordpress(articulo_existente: dict | None = None, articulo
                     "audio_url": audio_final or None,
                     "publicado": publicado,
                     "mostrar_bio": activar_bio_final,
-                    "bio_autor": bio_para_guardar if activar_bio_final else None,
-                    "foto_autor": foto_para_guardar if activar_bio_final else None,
+                    "bio_autor": bio_para_guardar or None,
+                    "foto_autor": foto_para_guardar or None,
                 }
 
                 if st.session_state.get("user_id") and not es_edicion:
