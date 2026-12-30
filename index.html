@@ -319,6 +319,61 @@
             <div id="lista-diarismo" class="divide-y divide-slate-200 space-y-4"></div>
           </div>
 
+          <!-- RECUADRO DESTACADO: #FromTheVault -->
+          <div id="bloque-from-the-vault" class="bg-marino text-white border-t-4 border-rey rounded p-5 shadow-md">
+            <div class="flex items-center justify-between gap-2 mb-3">
+              <span class="inline-block bg-amarillo text-marino text-[10px] font-extrabold uppercase tracking-widest px-2 py-0.5 rounded">
+                #FromTheVault
+              </span>
+              <span class="text-[10px] font-bold uppercase tracking-widest text-amber-200">
+                Estreno · 3 de enero
+              </span>
+            </div>
+
+            <!-- Cabecera fija del entrevistador -->
+            <div class="flex items-center gap-3 pb-3 border-b border-white/15">
+              <img
+                id="foto-entrevistador-vault"
+                src="/assets/jesus-pinero.jpg"
+                alt="Jesús Piñero"
+                onerror="this.style.display='none'; document.getElementById('avatar-vault-fallback').classList.remove('hidden');"
+                class="w-12 h-12 rounded-full object-cover border-2 border-amarillo shrink-0 bg-slate-800"
+              />
+              <div
+                id="avatar-vault-fallback"
+                class="hidden w-12 h-12 rounded-full bg-rey text-white font-serif font-black text-sm flex items-center justify-center border-2 border-amarillo shrink-0"
+              >
+                JP
+              </div>
+              <div class="min-w-0">
+                <div class="text-[10px] uppercase tracking-widest text-amber-200 font-bold">Entrevistas</div>
+                <h3 class="font-serif font-black text-base leading-tight text-white truncate">Jesús Piñero</h3>
+              </div>
+            </div>
+
+            <div id="contenido-from-the-vault" class="mt-3.5">
+              <div class="bg-white/5 border border-white/10 rounded p-3.5">
+                <div class="text-[10px] font-extrabold uppercase tracking-widest text-amber-200">
+                  Próximo estreno · 3 de enero
+                </div>
+                <h4 class="font-serif font-bold text-sm text-white mt-1 leading-snug">
+                  #FromTheVault llega a El Metropolitano
+                </h4>
+                <p class="text-xs text-slate-300 mt-1.5 leading-relaxed">
+                  Serie de entrevistas y artículos de archivo conducida por Jesús Piñero.
+                </p>
+              </div>
+            </div>
+
+            <button
+              type="button"
+              onclick="filtrarSeccion('Especiales')"
+              class="mt-4 w-full bg-rey hover:bg-blue-600 text-white text-[11px] font-extrabold uppercase tracking-wider py-2 px-3 rounded transition"
+            >
+              Ver archivo en Especiales →
+            </button>
+          </div>
+
           <div id="apoyo-sidebar-entre-bloques" class="bg-slate-50 border-l-4 border-rey border-y border-r border-slate-200 rounded-r p-5 shadow-sm">
             <span class="inline-block bg-amarillo text-marino text-[10px] font-extrabold uppercase tracking-widest px-2 py-0.5 rounded border border-amber-300">
               💛 Apóyanos
@@ -837,6 +892,14 @@
         a.tipo === "especial" || a.seccion === "Especiales" ||
         a.seccion === "Podcast";
 
+      const esFromTheVault = (a) => {
+        const txt = normalizarTexto(`${a.antetitulo || ""} ${a.titulo || ""}`);
+        return txt.includes("from the vault") || txt.includes("fromthevault");
+      };
+
+      const entregasVault = lista.filter(esFromTheVault);
+      const vaultActual = entregasVault[0];
+
       const principal = lista.find(a => a.tipo === "principal") || lista[0];
       if (principal) {
         usadosCabecera.add(principal.id);
@@ -873,14 +936,15 @@
           <span class="text-[11px] text-slate-400 mt-3 block">${art.autor}</span>
         </article>`).join("");
 
+      // LO ÚLTIMO: 3 noticias (excluyendo #FromTheVault y formatos especiales)
       let diarismo = lista
-        .filter(a => !usadosCabecera.has(a.id) && !esFormatoEspecial(a))
-        .slice(0, 5);
+        .filter(a => !usadosCabecera.has(a.id) && !esFormatoEspecial(a) && !esFromTheVault(a))
+        .slice(0, 3);
 
-      if (diarismo.length < 5) {
+      if (diarismo.length < 3) {
         const extraDia = lista
-          .filter(a => !usadosCabecera.has(a.id) && !diarismo.some(d => d.id === a.id))
-          .slice(0, 5 - diarismo.length);
+          .filter(a => !usadosCabecera.has(a.id) && !diarismo.some(d => d.id === a.id) && !esFromTheVault(a))
+          .slice(0, 3 - diarismo.length);
         diarismo = [...diarismo, ...extraDia];
       }
 
@@ -892,6 +956,48 @@
             <p class="text-xs text-slate-500 mt-1 line-clamp-2">${art.bajada}</p>
           </a>
         </article>`).join("");
+
+      // RENDERIZADO DINÁMICO DE #FromTheVault
+      const contVault = document.getElementById("contenido-from-the-vault");
+      const imgVault = document.getElementById("foto-entrevistador-vault");
+      if (contVault) {
+        if (vaultActual) {
+          const fotoAutorVault = vaultActual.foto_autor || vaultActual.foto_entrevistador;
+          if (imgVault && fotoAutorVault) {
+            imgVault.src = fotoAutorVault;
+            imgVault.style.display = "block";
+          }
+
+          contVault.innerHTML = `
+            <a href="/articulo/${vaultActual.id}" class="block group">
+              ${vaultActual.imagen ? `<div class="overflow-hidden rounded mb-3 bg-slate-800"><img src="${vaultActual.imagen}" alt="${vaultActual.titulo}" loading="lazy" class="w-full h-36 object-cover group-hover:scale-[1.03] transition duration-500" /></div>` : ''}
+              <h4 class="font-serif font-bold text-sm text-white group-hover:text-amber-200 transition leading-snug">
+                ${vaultActual.titulo}
+              </h4>
+              <p class="text-[11px] text-slate-300 mt-1.5 line-clamp-2 leading-relaxed">
+                ${vaultActual.bajada || ''}
+              </p>
+              <span class="mt-2.5 block text-[11px] font-semibold text-amber-200">
+                Entrevista: Jesús Piñero · ${vaultActual.fecha}
+              </span>
+            </a>
+          `;
+        } else {
+          contVault.innerHTML = `
+            <div class="bg-white/5 border border-white/10 rounded p-3.5">
+              <div class="text-[10px] font-extrabold uppercase tracking-widest text-amber-200">
+                Próximo estreno · 3 de enero
+              </div>
+              <h4 class="font-serif font-bold text-sm text-white mt-1 leading-snug">
+                #FromTheVault llega a El Metropolitano
+              </h4>
+              <p class="text-xs text-slate-300 mt-1.5 leading-relaxed">
+                Serie de entrevistas y artículos de archivo conducida por Jesús Piñero.
+              </p>
+            </div>
+          `;
+        }
+      }
 
       const opiniones = lista.filter(a => a.tipo === "opinion" || a.seccion === "Opinión").slice(0, 3);
       document.getElementById("grid-opinion").innerHTML = opiniones.map(op => `
