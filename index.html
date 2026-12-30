@@ -349,13 +349,13 @@
               </div>
             </div>
 
-            <button
-              type="button"
-              onclick="filtrarFromTheVault()"
-              class="mt-4 w-full bg-rey hover:bg-blue-600 text-white text-[11px] font-extrabold uppercase tracking-wider py-2 px-3 rounded transition"
+            <a
+              href="/fromthevault"
+              onclick="event.preventDefault(); filtrarSeccion('FromTheVault');"
+              class="mt-4 block w-full text-center bg-rey hover:bg-blue-600 text-white text-[11px] font-extrabold uppercase tracking-wider py-2 px-3 rounded transition"
             >
               Ver toda la serie →
-            </button>
+            </a>
           </div>
 
           <div>
@@ -748,6 +748,11 @@
         .replace(/[\u0300-\u036f]/g, "");
     }
 
+    function esArticuloFromTheVault(a) {
+      const txt = normalizarTexto(`${a.antetitulo || ""} ${a.titulo || ""}`);
+      return txt.includes("from the vault") || txt.includes("fromthevault");
+    }
+
     async function cargarNoticiasDesdeSupabase() {
       try {
         const paramsUrl = new URLSearchParams(window.location.search);
@@ -777,9 +782,15 @@
           }));
           renderizarPortada();
 
+          const ruta = window.location.pathname.replace(/\/+$/, "") || "/";
+          if (ruta === "/fromthevault") {
+            filtrarSeccion("FromTheVault", { pushUrl: false });
+            return;
+          }
+
           const secInicial = paramsUrl.get("sec");
           if (secInicial) {
-            filtrarSeccion(secInicial);
+            filtrarSeccion(secInicial, { pushUrl: false });
           }
         }
       } catch (err) {
@@ -887,12 +898,7 @@
         a.tipo === "especial" || a.seccion === "Especiales" ||
         a.seccion === "Podcast";
 
-      const esFromTheVault = (a) => {
-        const txt = normalizarTexto(`${a.antetitulo || ""} ${a.titulo || ""}`);
-        return txt.includes("from the vault") || txt.includes("fromthevault");
-      };
-
-      const entregasVault = lista.filter(esFromTheVault);
+      const entregasVault = lista.filter(esArticuloFromTheVault);
       const vaultActual = entregasVault[0];
 
       const principal = lista.find(a => a.tipo === "principal") || lista[0];
@@ -933,12 +939,12 @@
 
       // LO ÚLTIMO: 3 noticias (excluyendo #FromTheVault y formatos especiales)
       let diarismo = lista
-        .filter(a => !usadosCabecera.has(a.id) && !esFormatoEspecial(a) && !esFromTheVault(a))
+        .filter(a => !usadosCabecera.has(a.id) && !esFormatoEspecial(a) && !esArticuloFromTheVault(a))
         .slice(0, 3);
 
       if (diarismo.length < 3) {
         const extraDia = lista
-          .filter(a => !usadosCabecera.has(a.id) && !diarismo.some(d => d.id === a.id) && !esFromTheVault(a))
+          .filter(a => !usadosCabecera.has(a.id) && !diarismo.some(d => d.id === a.id) && !esArticuloFromTheVault(a))
           .slice(0, 3 - diarismo.length);
         diarismo = [...diarismo, ...extraDia];
       }
@@ -1038,65 +1044,78 @@
       });
     }
 
-    function esArticuloFromTheVault(a) {
-      const txt = normalizarTexto(`${a.antetitulo || ""} ${a.titulo || ""}`);
-      return txt.includes("from the vault") || txt.includes("fromthevault");
-    }
-
     function filtrarFromTheVault() {
-      document.querySelectorAll(".metro-nav-link").forEach(btn => {
-        btn.classList.toggle("activa", btn.dataset.seccion === "Especiales");
-      });
-
-      limpiarBusqueda();
-      document.getElementById("vista-portada").classList.add("hidden");
-      document.getElementById("vista-seccion").classList.remove("hidden");
-      document.getElementById("titulo-seccion-activa").textContent = "#FromTheVault";
-
-      const sub = document.getElementById("subtitulo-seccion-activa");
-      sub.textContent = "Serie de entrevistas y artículos por Jesús Piñero";
-      sub.classList.remove("hidden");
-
-      const filtrados = ARTICULOS_GLOBALES.filter(esArticuloFromTheVault);
-      const grid = document.getElementById("grid-seccion-filtrada");
-
-      if (filtrados.length === 0) {
-        grid.innerHTML = `<p class="text-slate-500 col-span-3 py-8">Estreno el 3 de enero. Aún no hay entregas de <strong>#FromTheVault</strong> publicadas.</p>`;
-      } else {
-        renderizarTarjetasGrid(filtrados, grid);
-      }
-      window.scrollTo({ top: 0, behavior: "smooth" });
+      filtrarSeccion("FromTheVault");
     }
 
-    function filtrarSeccion(seccion) {
+    function filtrarSeccion(seccion, opciones = {}) {
+      const { pushUrl = true } = opciones;
+      const esVault = normalizarTexto(seccion) === "fromthevault";
+
       document.querySelectorAll(".metro-nav-link").forEach(btn => {
-        const esActiva = btn.dataset.seccion && btn.dataset.seccion.toLowerCase() === seccion.toLowerCase();
+        const objetivo = esVault ? "Especiales" : seccion;
+        const esActiva = btn.dataset.seccion && btn.dataset.seccion.toLowerCase() === objetivo.toLowerCase();
         btn.classList.toggle("activa", Boolean(esActiva));
       });
 
       limpiarBusqueda();
       const vistaPortada = document.getElementById("vista-portada");
       const vistaSeccion = document.getElementById("vista-seccion");
+      const sub = document.getElementById("subtitulo-seccion-activa");
 
       if (seccion === "Todas") {
-        vistaPortada.classList.remove("hidden"); vistaSeccion.classList.add("hidden");
-        window.history.replaceState({}, "", "/");
-        window.scrollTo({ top: 0, behavior: "smooth" }); return;
+        vistaPortada.classList.remove("hidden");
+        vistaSeccion.classList.add("hidden");
+        if (pushUrl) window.history.replaceState({}, "", "/");
+        window.scrollTo({ top: 0, behavior: "smooth" });
+        return;
       }
 
-      vistaPortada.classList.add("hidden"); vistaSeccion.classList.remove("hidden");
-      document.getElementById("titulo-seccion-activa").textContent = seccion;
+      vistaPortada.classList.add("hidden");
+      vistaSeccion.classList.remove("hidden");
 
-      const filtrados = ARTICULOS_GLOBALES.filter(a => a.seccion.toLowerCase() === seccion.toLowerCase());
       const grid = document.getElementById("grid-seccion-filtrada");
 
-      if (filtrados.length === 0) {
-        grid.innerHTML = `<p class="text-slate-500 col-span-3 py-8">Aún no hay publicaciones cargadas en <strong>${seccion}</strong>. Publica la primera desde tu Suite Editorial.</p>`;
+      if (esVault) {
+        document.getElementById("titulo-seccion-activa").textContent = "#FromTheVault";
+        sub.textContent = "Serie de entrevistas y artículos por Jesús Piñero";
+        sub.classList.remove("hidden");
+        if (pushUrl && window.location.pathname !== "/fromthevault") {
+          window.history.pushState({ seccion: "FromTheVault" }, "", "/fromthevault");
+        }
+
+        const filtrados = ARTICULOS_GLOBALES.filter(esArticuloFromTheVault);
+        if (filtrados.length === 0) {
+          grid.innerHTML = `<p class="text-slate-500 col-span-3 py-8">Estreno el 3 de enero. Aún no hay entregas de <strong>#FromTheVault</strong> publicadas.</p>`;
+        } else {
+          renderizarTarjetasGrid(filtrados, grid);
+        }
       } else {
-        renderizarTarjetasGrid(filtrados, grid);
+        sub.classList.add("hidden");
+        document.getElementById("titulo-seccion-activa").textContent = seccion;
+        if (pushUrl && window.location.pathname !== "/") {
+          window.history.replaceState({}, "", "/");
+        }
+
+        const filtrados = ARTICULOS_GLOBALES.filter(a => a.seccion.toLowerCase() === seccion.toLowerCase());
+        if (filtrados.length === 0) {
+          grid.innerHTML = `<p class="text-slate-500 col-span-3 py-8">Aún no hay publicaciones cargadas en <strong>${seccion}</strong>. Publica la primera desde tu Suite Editorial.</p>`;
+        } else {
+          renderizarTarjetasGrid(filtrados, grid);
+        }
       }
+
       window.scrollTo({ top: 0, behavior: "smooth" });
     }
+
+    window.addEventListener("popstate", () => {
+      const ruta = window.location.pathname.replace(/\/+$/, "") || "/";
+      if (ruta === "/fromthevault") {
+        filtrarSeccion("FromTheVault", { pushUrl: false });
+      } else {
+        filtrarSeccion("Todas", { pushUrl: false });
+      }
+    });
 
     document.getElementById("fecha-actual").textContent = formatearFechaOrtografica(new Date());
     cargarNoticiasDesdeSupabase();
