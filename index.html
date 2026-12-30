@@ -360,6 +360,7 @@
               </div>
             </div>
 
+            <button
               type="button"
               onclick="filtrarFromTheVault()"
               class="mt-4 w-full bg-rey hover:bg-blue-600 text-white text-[11px] font-extrabold uppercase tracking-wider py-2 px-3 rounded transition"
@@ -1066,6 +1067,7 @@
       }
       window.scrollTo({ top: 0, behavior: "smooth" });
     }
+
     function filtrarSeccion(seccion) {
       document.querySelectorAll(".metro-nav-link").forEach(btn => {
         const esActiva = btn.dataset.seccion && btn.dataset.seccion.toLowerCase() === seccion.toLowerCase();
