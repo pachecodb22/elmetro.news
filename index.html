@@ -366,6 +366,12 @@
               class="mt-4 w-full bg-rey hover:bg-blue-600 text-white text-[11px] font-extrabold uppercase tracking-wider py-2 px-3 rounded transition"
             >
               Ver archivo en Especiales →
+            <button
+              type="button"
+              onclick="filtrarFromTheVault()"
+              class="mt-4 w-full bg-rey hover:bg-blue-600 text-white text-[11px] font-extrabold uppercase tracking-wider py-2 px-3 rounded transition"
+            >
+              Ver archivo de #FromTheVault →
             </button>
           </div>
 
@@ -1038,6 +1044,35 @@
       });
     }
 
+    function esArticuloFromTheVault(a) {
+      const txt = normalizarTexto(`${a.antetitulo || ""} ${a.titulo || ""}`);
+      return txt.includes("from the vault") || txt.includes("fromthevault");
+    }
+
+    function filtrarFromTheVault() {
+      document.querySelectorAll(".metro-nav-link").forEach(btn => {
+        btn.classList.toggle("activa", btn.dataset.seccion === "Especiales");
+      });
+
+      limpiarBusqueda();
+      document.getElementById("vista-portada").classList.add("hidden");
+      document.getElementById("vista-seccion").classList.remove("hidden");
+      document.getElementById("titulo-seccion-activa").textContent = "#FromTheVault";
+
+      const sub = document.getElementById("subtitulo-seccion-activa");
+      sub.textContent = "Serie de entrevistas y artículos por Jesús Piñero";
+      sub.classList.remove("hidden");
+
+      const filtrados = ARTICULOS_GLOBALES.filter(esArticuloFromTheVault);
+      const grid = document.getElementById("grid-seccion-filtrada");
+
+      if (filtrados.length === 0) {
+        grid.innerHTML = `<p class="text-slate-500 col-span-3 py-8">Estreno el 3 de enero. Aún no hay entregas de <strong>#FromTheVault</strong> publicadas.</p>`;
+      } else {
+        renderizarTarjetasGrid(filtrados, grid);
+      }
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
     function filtrarSeccion(seccion) {
       document.querySelectorAll(".metro-nav-link").forEach(btn => {
         const esActiva = btn.dataset.seccion && btn.dataset.seccion.toLowerCase() === seccion.toLowerCase();
