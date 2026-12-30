@@ -1,5 +1,7 @@
 {
   "rewrites": [
+    { "source": "/fromthevault", "destination": "/index.html" },
+    { "source": "/fromthevault/", "destination": "/index.html" },
     { "source": "/articulo/:id", "destination": "/api/articulo?id=:id" },
     { "source": "/sitemap.xml", "destination": "/api/sitemap" },
     { "source": "/favicon.ico", "destination": "/favicon.svg" }
