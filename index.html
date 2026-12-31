@@ -749,10 +749,10 @@
     }
 
     function esArticuloFromTheVault(a) {
+      const sec = normalizarTexto(a.seccion || "");
       const txt = normalizarTexto(`${a.antetitulo || ""} ${a.titulo || ""}`);
-      return txt.includes("from the vault") || txt.includes("fromthevault");
+      return sec === "fromthevault" || sec === "from the vault" || txt.includes("from the vault") || txt.includes("fromthevault");
     }
-
     async function cargarNoticiasDesdeSupabase() {
       try {
         const paramsUrl = new URLSearchParams(window.location.search);
@@ -766,6 +766,7 @@
           .from("articulos")
           .select("*")
           .eq("publicado", true)
+          .lte("created_at", new Date().toISOString())
           .order("created_at", { ascending: false });
 
         if (error) throw error;
