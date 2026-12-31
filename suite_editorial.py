@@ -56,6 +56,7 @@ SECCIONES_DISPONIBLES = [
     "Opinión",
     "Especiales",
     "Podcast",
+    "FromTheVault",
 ]
 
 TIPOS_ARTICULO = [
@@ -134,6 +135,16 @@ def parsear_fecha_iso(iso_str: str | None) -> datetime | None:
         return dt.astimezone(ZONA_CARACAS)
     except Exception:
         return None
+
+
+def esta_programado(art: dict | None) -> bool:
+    """Devuelve True si el artículo está marcado como publicado pero su fecha aún no llega."""
+    if not art or not art.get("publicado"):
+        return False
+    dt = parsear_fecha_iso(art.get("created_at"))
+    if not dt:
+        return False
+    return dt > datetime.now(ZONA_CARACAS)
 
 
 # ==============================================================================
@@ -427,6 +438,14 @@ st.markdown(
     .wp-badge-pub {
         background: #DCFCE7;
         color: #166534;
+        padding: 2px 8px;
+        border-radius: 999px;
+        font-size: 11px;
+        font-weight: 700;
+    }
+    .wp-badge-prog {
+        background: #DBEAFE;
+        color: #1E40AF;
         padding: 2px 8px;
         border-radius: 999px;
         font-size: 11px;
@@ -1181,22 +1200,65 @@ def render_formulario_wordpress(articulo_existente: dict | None = None, articulo
                 value=bool(articulo_existente.get("publicado", True)) if es_edicion else True,
                 key=f"wp_pub_{scope}",
             )
-            estado_txt = "Visible para todos los lectores" if publicado else "Guardada como borrador privado"
+
+            ahora_ccs = datetime.now(ZONA_CARACAS)
+            dt_existente = parsear_fecha_iso(articulo_existente.get("created_at")) if es_edicion else None
+            es_prog_inicial = bool(
+                es_edicion
+                and articulo_existente.get("publicado")
+                and dt_existente
+                and dt_existente > ahora_ccs
+            )
+
+            programar = False
+            fecha_prog_iso = None
+
+            if publicado:
+                programar = st.toggle(
+                    "🕒 Programar publicación",
+                    value=es_prog_inicial,
+                    key=f"wp_prog_{scope}",
+                )
+                if programar:
+                    base_dt = (
+                        dt_existente
+                        if (dt_existente and dt_existente > ahora_ccs)
+                        else (ahora_ccs + timedelta(hours=1))
+                    )
+                    c_fp1, c_fp2 = st.columns(2)
+                    with c_fp1:
+                        fecha_sel = st.date_input(
+                            "Fecha (VE)",
+                            value=base_dt.date(),
+                            key=f"wp_prog_fecha_{scope}",
+                        )
+                    with c_fp2:
+                        hora_sel = st.time_input(
+                            "Hora (VE)",
+                            value=base_dt.time().replace(second=0, microsecond=0),
+                            key=f"wp_prog_hora_{scope}",
+                        )
+                    dt_prog_ccs = datetime.combine(fecha_sel, hora_sel).replace(tzinfo=ZONA_CARACAS)
+                    fecha_prog_iso = dt_prog_ccs.astimezone(timezone.utc).isoformat()
+                    estado_txt = (
+                        f"Programada para el {dt_prog_ccs.strftime('%d/%m/%Y a las %H:%M')} (hora de Venezuela)"
+                    )
+                else:
+                    estado_txt = "Visible para todos los lectores"
+            else:
+                estado_txt = "Guardada como borrador privado"
+
             st.caption(f"Estado: **{estado_txt}**")
 
-            texto_boton = (
-                "💾 Actualizar columna"
-                if (es_edicion and solo_opinion)
-                else (
-                    "💾 Actualizar entrada"
-                    if es_edicion
-                    else (
-                        "🚀 Publicar columna"
-                        if (publicado and solo_opinion)
-                        else ("🚀 Publicar entrada" if publicado else "📝 Guardar borrador")
-                    )
-                )
-            )
+            if es_edicion:
+                texto_boton = "💾 Actualizar columna" if solo_opinion else "💾 Actualizar entrada"
+            elif not publicado:
+                texto_boton = "📝 Guardar borrador"
+            elif programar:
+                texto_boton = "🕒 Programar publicación"
+            else:
+                texto_boton = "🚀 Publicar columna" if solo_opinion else "🚀 Publicar entrada"
+
             guardar_click = st.button(
                 texto_boton,
                 type="primary",
@@ -1212,7 +1274,7 @@ def render_formulario_wordpress(articulo_existente: dict | None = None, articulo
                         st.session_state["wp_vista_activa"] = "Todas las entradas"
                         st.rerun()
 
-        if es_edicion and articulo_existente.get("publicado"):
+        if es_edicion and articulo_existente.get("publicado") and not esta_programado(articulo_existente):
             render_panel_difusion_redes(articulo_existente)
 
         with st.container(border=True):
@@ -1414,7 +1476,6 @@ def render_formulario_wordpress(articulo_existente: dict | None = None, articulo
                         foto_para_guardar = (foto_art_edit or foto_original).strip()
                         activar_bio_final = bool(mostrar_bio and (bio_para_guardar or foto_para_guardar))
                     else:
-                        # Autoría y bio/foto del autor original protegidas al editar notas ajenas
                         autor_final = (articulo_existente.get("autor") or autor).strip()
                         rol_autor_final = (articulo_existente.get("rol_autor") or rol_autor).strip() or None
                         bio_para_guardar = bio_original
@@ -1446,15 +1507,25 @@ def render_formulario_wordpress(articulo_existente: dict | None = None, articulo
                     "foto_autor": foto_para_guardar or None,
                 }
 
+                if publicado and programar and fecha_prog_iso:
+                    payload["created_at"] = fecha_prog_iso
+
                 if st.session_state.get("user_id") and not es_edicion:
                     payload["user_id"] = st.session_state["user_id"]
+
+                es_salida_inmediata = publicado and not programar
 
                 if es_edicion:
                     art_guardado = actualizar_articulo(art_id, payload)
                     if art_guardado:
-                        aplicar_cascada_portada(art_id, tipo_final, publicado)
-                        st.session_state["wp_flash_msg"] = "✅ Entrada actualizada correctamente en El Metropolitano."
-                        if publicado:
+                        if es_salida_inmediata:
+                            aplicar_cascada_portada(art_id, tipo_final, publicado)
+                        st.session_state["wp_flash_msg"] = (
+                            "🕒 Programación actualizada en El Metropolitano."
+                            if (publicado and programar)
+                            else "✅ Entrada actualizada correctamente en El Metropolitano."
+                        )
+                        if es_salida_inmediata:
                             st.session_state["wp_articulo_difundir"] = art_guardado
                         st.session_state["wp_id_cargado"] = None
                         st.rerun()
@@ -1462,18 +1533,18 @@ def render_formulario_wordpress(articulo_existente: dict | None = None, articulo
                     art_creado = guardar_articulo(payload)
                     if art_creado:
                         nuevo_id = art_creado.get("id")
-                        if nuevo_id:
+                        if nuevo_id and es_salida_inmediata:
                             aplicar_cascada_portada(nuevo_id, tipo_final, publicado)
-                        st.session_state["wp_flash_msg"] = (
-                            "✅ Publicada correctamente en la sección Opinión de El Metropolitano."
-                            if (publicado and solo_opinion)
-                            else (
-                                "✅ Entrada publicada correctamente en El Metropolitano."
-                                if publicado
-                                else "📝 Borrador guardado correctamente en El Metropolitano."
-                            )
-                        )
-                        if publicado:
+                        if publicado and programar:
+                            st.session_state["wp_flash_msg"] = "🕒 Publicación programada correctamente en El Metropolitano."
+                        elif publicado and solo_opinion:
+                            st.session_state["wp_flash_msg"] = "✅ Publicada correctamente en la sección Opinión de El Metropolitano."
+                        elif publicado:
+                            st.session_state["wp_flash_msg"] = "✅ Entrada publicada correctamente en El Metropolitano."
+                        else:
+                            st.session_state["wp_flash_msg"] = "📝 Borrador guardado correctamente en El Metropolitano."
+
+                        if es_salida_inmediata:
                             st.session_state["wp_articulo_difundir"] = art_creado
                         st.session_state[f"wp_quill_seed_{scope}"] = ""
                         st.session_state[f"wp_quill_live_{scope}"] = ""
@@ -1485,7 +1556,7 @@ def render_formulario_wordpress(articulo_existente: dict | None = None, articulo
 # MÓDULO DE PORTADA Y ANALÍTICA (DÍA, SEMANA Y MES)
 # ==============================================================================
 def render_modulo_portada_analitica(articulos: list[dict]):
-    publicados = [a for a in articulos if a.get("publicado")]
+    publicados = [a for a in articulos if a.get("publicado") and not esta_programado(a)]
     ahora = datetime.now(ZONA_CARACAS)
     inicio_hoy = ahora.replace(hour=0, minute=0, second=0, microsecond=0)
     hace_7_dias = ahora - timedelta(days=7)
@@ -1782,11 +1853,12 @@ with st.sidebar:
         st.rerun()
 
     st.divider()
-    total_pub = sum(1 for a in articulos_disponibles if a.get("publicado"))
-    total_borr = len(articulos_disponibles) - total_pub
-    total_vistas_sb = sum(int(a.get("vistas") or 0) for a in articulos_disponibles if a.get("publicado"))
+    total_pub = sum(1 for a in articulos_disponibles if a.get("publicado") and not esta_programado(a))
+    total_prog = sum(1 for a in articulos_disponibles if esta_programado(a))
+    total_borr = sum(1 for a in articulos_disponibles if not a.get("publicado"))
+    total_vistas_sb = sum(int(a.get("vistas") or 0) for a in articulos_disponibles if a.get("publicado") and not esta_programado(a))
     st.caption(f"Mostrando últimos: **{len(articulos_disponibles)}** {'columnas' if solo_opinion else 'entradas'}")
-    st.caption(f"Publicadas: **{total_pub}** · Borradores: **{total_borr}**")
+    st.caption(f"Publicadas: **{total_pub}** · Programadas: **{total_prog}** · Borradores: **{total_borr}**")
     st.caption(f"👁️ Vistas acumuladas: **{total_vistas_sb:,}**".replace(",", "."))
 
 vista_actual = st.session_state.get(
@@ -1820,7 +1892,7 @@ else:
     if solo_opinion:
         f1, f4 = st.columns([2, 5])
         with f1:
-            f_estado = st.selectbox("Estado", ["Todas", "Publicadas", "Borradores"], key="wp_flt_est")
+            f_estado = st.selectbox("Estado", ["Todas", "Publicadas", "Programadas", "Borradores"], key="wp_flt_est")
         with f4:
             f_q = st.text_input("Buscar en mis columnas", placeholder="Título o bajada...", key="wp_flt_q").strip().lower()
         f_sec = "Opinión"
@@ -1828,7 +1900,7 @@ else:
     else:
         f1, f2, f3, f4 = st.columns([2, 2, 2, 3])
         with f1:
-            f_estado = st.selectbox("Estado", ["Todas", "Publicadas", "Borradores"], key="wp_flt_est")
+            f_estado = st.selectbox("Estado", ["Todas", "Publicadas", "Programadas", "Borradores"], key="wp_flt_est")
         with f2:
             f_sec = st.selectbox("Sección", ["Todas"] + SECCIONES_DISPONIBLES, key="wp_flt_sec")
         with f3:
@@ -1842,7 +1914,10 @@ else:
 
     lista_filtrada = []
     for art in articulos_disponibles:
-        if f_estado == "Publicadas" and not art.get("publicado"):
+        es_prog = esta_programado(art)
+        if f_estado == "Publicadas" and (not art.get("publicado") or es_prog):
+            continue
+        if f_estado == "Programadas" and not es_prog:
             continue
         if f_estado == "Borradores" and art.get("publicado"):
             continue
@@ -1863,11 +1938,14 @@ else:
             with st.container(border=True):
                 c_info, c_meta, c_acc = st.columns([5, 3, 2], vertical_alignment="center")
                 with c_info:
-                    badge = (
-                        '<span class="wp-badge-pub">Publicada</span>'
-                        if art.get("publicado")
-                        else '<span class="wp-badge-borr">Borrador</span>'
-                    )
+                    if esta_programado(art):
+                        dt_p = parsear_fecha_iso(art.get("created_at"))
+                        txt_p = dt_p.strftime("%d/%m %H:%M") if dt_p else ""
+                        badge = f'<span class="wp-badge-prog">🕒 Programada · {txt_p}</span>'
+                    elif art.get("publicado"):
+                        badge = '<span class="wp-badge-pub">Publicada</span>'
+                    else:
+                        badge = '<span class="wp-badge-borr">Borrador</span>'
                     vistas_lista = int(art.get("vistas") or 0)
                     st.markdown(
                         f"**{art.get('titulo', 'Sin título')}** &nbsp; {badge} &nbsp; "
