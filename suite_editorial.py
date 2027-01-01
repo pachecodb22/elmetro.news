@@ -661,6 +661,26 @@ def subir_a_storage(archivo, max_ancho: int = 1280) -> str:
         return ""
 
 
+@st.cache_data(ttl=120, show_spinner=False)
+def obtener_perfiles_editoriales_map() -> dict[str, dict]:
+    """Devuelve un diccionario {nombre_firma_lower: {bio, foto_url, cargo_firma}}."""
+    mapa = {}
+    try:
+        sb = obtener_cliente_supabase()
+        res = sb.table("perfiles_editoriales").select("nombre_firma, cargo_firma, bio, foto_url").execute()
+        for p in (res.data or []):
+            nombre = (p.get("nombre_firma") or "").strip().lower()
+            if nombre:
+                mapa[nombre] = {
+                    "bio": (p.get("bio") or "").strip(),
+                    "foto_url": (p.get("foto_url") or "").strip(),
+                    "cargo_firma": (p.get("cargo_firma") or "").strip(),
+                }
+    except Exception:
+        pass
+    return mapa
+
+
 def guardar_perfil_autor(bio_texto: str, foto_url: str) -> bool:
     """Guarda bio y foto exclusivamente para el usuario autenticado en esta sesión."""
     bio_limpia = bio_texto.strip()
@@ -716,6 +736,7 @@ def guardar_perfil_autor(bio_texto: str, foto_url: str) -> bool:
     if guardado_ok:
         st.session_state["bio_redactor"] = bio_limpia
         st.session_state["foto_redactor"] = foto_limpia
+        obtener_perfiles_editoriales_map.clear()
     return guardado_ok
 
 
@@ -1167,7 +1188,7 @@ def render_formulario_wordpress(articulo_existente: dict | None = None, articulo
         titulo = st.text_input(
             "Título de la columna" if solo_opinion else "Titular",
             value=(articulo_existente.get("titulo") or "") if es_edicion else "",
-            placeholder="Escribe aquí el título de tu columna..." if solo_opinion else "Escribe aquí el titular de la noticia...",
+            placeholder="Escribe aquí el título de la columna..." if solo_opinion else "Escribe aquí el titular de la noticia...",
             key=f"wp_titulo_{scope}",
         )
         render_contador_seo(titulo, 50, 60, "SEO titular", f"seo_tit_{scope}")
@@ -1356,6 +1377,9 @@ def render_formulario_wordpress(articulo_existente: dict | None = None, articulo
 
             bio_sesion = (st.session_state.get("bio_redactor") or "").strip()
             foto_sesion = (st.session_state.get("foto_redactor") or "").strip()
+            perfiles_map = obtener_perfiles_editoriales_map()
+            autor_sel_key = (autor or "").strip().lower()
+            perfil_autor_sel = perfiles_map.get(autor_sel_key, {})
 
             if es_edicion:
                 bio_art_actual = (articulo_existente.get("bio_autor") or "").strip()
@@ -1384,24 +1408,29 @@ def render_formulario_wordpress(articulo_existente: dict | None = None, articulo
                     if bio_art_actual or foto_art_actual:
                         st.caption("🪪 Se conservan la biografía y foto originales de esta nota.")
             else:
-                if solo_opinion:
+                if autor_sel_key == "redacción el metropolitano":
+                    mostrar_bio = False
+                    bio_art_edit = ""
+                    foto_art_edit = ""
+                    st.caption("🗞️ Las notas de Redacción El Metropolitano se publican sin foto ni biografía de autor.")
+                elif solo_opinion:
                     mostrar_bio = True
-                    bio_art_edit = bio_sesion
-                    foto_art_edit = foto_sesion
-                    if bio_sesion or foto_sesion:
-                        st.caption("🪪 Tu foto y biografía de perfil aparecerán automáticamente al final de la columna.")
+                    bio_art_edit = perfil_autor_sel.get("bio") or bio_sesion
+                    foto_art_edit = perfil_autor_sel.get("foto_url") or foto_sesion
+                    if bio_art_edit or foto_art_edit:
+                        st.caption("🪪 Se usará la foto y biografía del autor seleccionado al final de la columna.")
                     else:
                         st.caption("💡 Agrega tu foto y reseña en la barra lateral (**🪪 Mi biografía y foto**).")
                 else:
                     mostrar_bio = st.toggle(
-                        "Mostrar mi biografía y foto al final",
+                        "Mostrar biografía y foto del autor al final",
                         value=False,
                         key=f"wp_mostrar_bio_{scope}",
                     )
-                    bio_art_edit = bio_sesion
-                    foto_art_edit = foto_sesion
-                    if mostrar_bio and not bio_sesion and not foto_sesion:
-                        st.caption("⚠️ Configura tu bio o foto en la barra lateral (**🪪 Mi biografía y foto**).")
+                    bio_art_edit = perfil_autor_sel.get("bio") or ""
+                    foto_art_edit = perfil_autor_sel.get("foto_url") or ""
+                    if mostrar_bio and not bio_art_edit and not foto_art_edit:
+                        st.caption("⚠️ El autor seleccionado no tiene bio o foto registrada en su perfil.")
 
         with st.container(border=True):
             st.markdown("#### Imagen destacada (opcional)")
@@ -1472,9 +1501,14 @@ def render_formulario_wordpress(articulo_existente: dict | None = None, articulo
                     if es_usuario_admin():
                         autor_final = autor.strip()
                         rol_autor_final = rol_autor.strip() or None
-                        bio_para_guardar = (bio_art_edit or bio_original).strip()
-                        foto_para_guardar = (foto_art_edit or foto_original).strip()
-                        activar_bio_final = bool(mostrar_bio and (bio_para_guardar or foto_para_guardar))
+                        if autor_final.lower() == "redacción el metropolitano":
+                            bio_para_guardar = ""
+                            foto_para_guardar = ""
+                            activar_bio_final = False
+                        else:
+                            bio_para_guardar = (bio_art_edit or bio_original).strip()
+                            foto_para_guardar = (foto_art_edit or foto_original).strip()
+                            activar_bio_final = bool(mostrar_bio and (bio_para_guardar or foto_para_guardar))
                     else:
                         autor_final = (articulo_existente.get("autor") or autor).strip()
                         rol_autor_final = (articulo_existente.get("rol_autor") or rol_autor).strip() or None
@@ -1486,9 +1520,22 @@ def render_formulario_wordpress(articulo_existente: dict | None = None, articulo
                 else:
                     autor_final = autor.strip()
                     rol_autor_final = rol_autor.strip() or None
-                    bio_para_guardar = bio_sesion
-                    foto_para_guardar = foto_sesion
-                    activar_bio_final = bool(mostrar_bio and (bio_para_guardar or foto_para_guardar))
+                    autor_key = autor_final.lower()
+                    nombre_sesion_key = (st.session_state.get("nombre_redactor") or "").strip().lower()
+
+                    if autor_key == "redacción el metropolitano":
+                        bio_para_guardar = ""
+                        foto_para_guardar = ""
+                        activar_bio_final = False
+                    elif autor_key == nombre_sesion_key:
+                        bio_para_guardar = bio_sesion
+                        foto_para_guardar = foto_sesion
+                        activar_bio_final = bool(mostrar_bio and (bio_para_guardar or foto_para_guardar))
+                    else:
+                        perfil_sel = perfiles_map.get(autor_key, {})
+                        bio_para_guardar = perfil_sel.get("bio", "")
+                        foto_para_guardar = perfil_sel.get("foto_url", "")
+                        activar_bio_final = bool(mostrar_bio and (bio_para_guardar or foto_para_guardar))
 
                 payload = {
                     "titulo": titulo.strip(),
@@ -1588,6 +1635,7 @@ def render_modulo_portada_analitica(articulos: list[dict]):
     with col_h2:
         if st.button("🔄 Actualizar datos", use_container_width=True):
             _cargar_articulos_cache.clear()
+            obtener_perfiles_editoriales_map.clear()
             st.rerun()
 
     st.caption(
